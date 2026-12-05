@@ -13,6 +13,7 @@ public static class DeathmatchIntegrationVerification
     static void Check(bool condition,string message) {if(!condition)throw new Exception(message);}
     public static void Run()
     {
+        VerifyExperience();
         // Authoring is a separate explicit step; validation must not rewrite the saved UI.
         EditorSceneManager.OpenScene("Assets/ProjectVector/Modules/Lobby/Scenes/Lobby.unity");
         var menu=Object.FindObjectsByType<NormalModeMenu>(FindObjectsInactive.Include,FindObjectsSortMode.None).Single();
@@ -33,6 +34,31 @@ public static class DeathmatchIntegrationVerification
         MatchResultCache.Clear();
         Capture(menu);
         Debug.Log("DEATHMATCH_CLIENT_VERIFY_PASS: saved menu references, selection, phase/store restrictions, stale states, shared victory");
+    }
+    static void VerifyExperience()
+    {
+        // Golden packet emitted by server Tests/MatchExperienceTests.cpp.
+        // Keep it versioned so client verification also runs on a fresh checkout.
+        var packet = File.ReadAllBytes(Path.Combine(Application.dataPath, "ProjectVector/Editor/Authoring/MatchExperienceResult.bytes"));
+        Check(packet.Length == 841 && BitConverter.ToUInt16(packet, 2) == 133, "Production result fixture");
+        var body = packet.Skip(4).ToArray();
+        uint local = BitConverter.ToUInt32(body, 5);
+        MatchResultCache.Clear();
+        Check(MatchResultExperience.Apply(body, local), "Production XP trailer");
+        Check(MatchResultCache.experienceReward == 150 && MatchResultCache.accountLevel == 2 &&
+            MatchResultCache.currentExp == 50 && MatchResultCache.requiredExp == 150, "Normal victory XP/level");
+        EditorSceneManager.OpenScene("Assets/ProjectVector/Modules/Results/Scenes/Result.unity");
+        var result = Object.FindObjectsByType<ResultVictorySequence>(FindObjectsInactive.Include, FindObjectsSortMode.None).Single();
+        Check(result.level && result.balance, "Saved result reward references");
+        result.level.text = MatchResultCache.ExperienceLevelText(1);
+        Check(result.level.GetPreferredValues(result.level.text).x <= result.level.rectTransform.rect.width, "XP text fits authored level field");
+        MatchResultCache.Clear();
+        Check(!MatchResultCache.hasExperience && MatchResultCache.experienceReward == 0, "Clear stale XP");
+        Check(!MatchResultExperience.Apply(body.Take(713).ToArray(), local), "Legacy result compatibility");
+        Check(!MatchResultExperience.Apply(body.Take(body.Length-1).ToArray(), local), "Truncated trailer");
+        Check(!MatchResultExperience.Apply(body, uint.MaxValue), "Observer cannot receive XP");
+        body[4] = 7; Check(!MatchResultExperience.Apply(body, local), "Invalid member count");
+        Debug.Log("MATCH_EXPERIENCE_CLIENT_PASS: production wire, local reward, level-up, legacy/truncated/observer packets, reset and authored text fit");
     }
     static void Capture(NormalModeMenu menu)
     {

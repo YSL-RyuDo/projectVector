@@ -69,6 +69,12 @@ public static class MatchResultCache
     public static int totalFreeCurrency;
     public static int totalVictoryCurrency;
 
+    public static bool hasExperience;
+    public static int experienceReward, accountLevel, currentExp, requiredExp;
+    public static string ExperienceLevelText(int fallbackLevel) => hasExperience
+        ? $"Lv.{accountLevel}  ·  EXP +{experienceReward:N0}"
+        : $"Lv.{fallbackLevel}";
+
     public static bool IsDeathmatch => matchType == 3;
     public static int LeadingKills { get { int best=0;foreach(var p in members)best=System.Math.Max(best,p.kills);return best; } }
     public static bool IsWinner(MatchResultMemberData p) => p!=null && (IsDeathmatch?p.kills==LeadingKills:p.team==winnerTeam && scoreA!=scoreB);
@@ -81,6 +87,8 @@ public static class MatchResultCache
 
     public static void Clear()
     {
+        hasExperience = false;
+        experienceReward = accountLevel = currentExp = requiredExp = 0;
         mapName = null;
         winnerTeam = 0;
         scoreA = 0;
@@ -98,5 +106,38 @@ public static class MatchResultCache
         totalFreeCurrency = 0;
         totalVictoryCurrency = 0;
         members.Clear();
+    }
+}
+
+// EXP1 is appended after all six legacy result slots, regardless of memberCount.
+// The trailer travels with result 133, including its existing reconnect journal.
+public static class MatchResultExperience
+{
+    public const int TrailerOffset = 5 + 6 * 118;
+    public const uint Tag = 0x31505845;
+    public static bool Apply(byte[] body, uint localPlayerId)
+    {
+        if (body == null || body.Length < TrailerOffset + 124 || body[4] > 6 ||
+            System.BitConverter.ToUInt32(body, TrailerOffset) != Tag) return false;
+        for (int i = 0; i < body[4]; ++i)
+        {
+            int at = TrailerOffset + 4 + i * 20;
+            uint id = System.BitConverter.ToUInt32(body, at);
+            if (id != localPlayerId) continue;
+            // Never show another participant's reward after reordered/invalid data.
+            if (id != System.BitConverter.ToUInt32(body, 5 + i * 118)) return false;
+            int award = System.BitConverter.ToInt32(body, at + 4);
+            int level = System.BitConverter.ToInt32(body, at + 8);
+            int current = System.BitConverter.ToInt32(body, at + 12);
+            int required = System.BitConverter.ToInt32(body, at + 16);
+            if (award < 0 || level < 1 || current < 0 || required < 1 || current >= required) return false;
+            MatchResultCache.hasExperience = true;
+            MatchResultCache.experienceReward = award;
+            MatchResultCache.accountLevel = level;
+            MatchResultCache.currentExp = current;
+            MatchResultCache.requiredExp = required;
+            return true;
+        }
+        return false; // Observer/legacy server: no account reward presentation.
     }
 }

@@ -20,6 +20,7 @@ public partial class NetworkManager
             return;
         }
 
+        if (body[4] > 6) return;
         int expectedSize = HeaderSize + body[4] * MemberEntrySize;
         if (body.Length < expectedSize)
         {
@@ -156,6 +157,8 @@ public partial class NetworkManager
                 );
             }
         }
+
+        MatchResultExperience.Apply(body, MyPlayerId);
 
         Debug.Log(
             $"[MATCH RESULT DETAIL] winner={MatchResultCache.winnerTeam}, " +

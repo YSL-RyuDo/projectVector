@@ -79,7 +79,7 @@ public sealed class ResultVictorySequence : MonoBehaviour
         profileIcon.sprite = appearance == null ? null : Resources.Load<Sprite>($"PlayerIcon/{appearance.playerIconId}");
         card.sprite = appearance == null ? null : Resources.Load<Sprite>($"IconCard/icon{appearance.playerIconId}_card");
         profileIcon.enabled = profileIcon.sprite != null; card.enabled = card.sprite != null;
-        level.text = appearance == null ? "" : $"Lv.{appearance.level}";
+        level.text = appearance == null && !MatchResultCache.hasExperience ? "" : MatchResultCache.ExperienceLevelText(appearance?.level ?? 1);
         celebrate = won || (me == null && mvp != null);
         characterStage.SelectMap(MatchResultCache.mapName);
         characterStage.Select(featured?.characterId ?? -1, false);
