@@ -26,6 +26,9 @@ public class GamePanelController : MonoBehaviour
     [Header("Game Mode Buttons")]
     [SerializeField] private Button normalGameButton;
     [SerializeField] private Button rankGameButton;
+    [SerializeField] private Button deathmatchButton;
+    [SerializeField] private TMP_Text modeDescription;
+    private string teamModeDescription;
     [SerializeField] private Button customRoomButton;
 
     [Header("Room Slot Admin Menu")]
@@ -79,7 +82,8 @@ public class GamePanelController : MonoBehaviour
     {
         OpenRoomList,
         EnterNormal,
-        EnterRank
+        EnterRank,
+        EnterDeathmatch
     }
 
     private enum GamePanelView
@@ -95,6 +99,7 @@ public class GamePanelController : MonoBehaviour
         None,
         Normal,
         Rank,
+        Deathmatch,
         Custom
     }
 
@@ -232,7 +237,7 @@ public class GamePanelController : MonoBehaviour
         else if (NetworkManager.Instance.ReturningToParty)
         {
             NetworkManager.Instance.ReturningToParty = false;
-            SelectGameMode(NetworkManager.Instance.LastMatchmakingMode == 1 ? GameMode.Rank : GameMode.Normal);
+            SelectGameMode(ModeFromQueue(NetworkManager.Instance.LastMatchmakingMode));
             OpenPartyLobby();
         }
         else
@@ -467,6 +472,20 @@ public class GamePanelController : MonoBehaviour
         NetworkManager.Instance?.SendTempGameRoomEnter();
     }
 
+    // 개인전도 기존 대기열 취소와 사용자 지정 방 퇴장 절차를 거친다.
+    public void OnClickDeathmatchButton()
+    {
+        if (RequestPartyLeaveBeforeModeChange(GameMode.Deathmatch) ||
+            RequestMatchmakingCancelBeforeModeChange(GameMode.Deathmatch)) return;
+        if (IsInCustomRoom()) RequestRoomLeave(AfterRoomLeaveAction.EnterDeathmatch);
+        else EnterSelectedGameMode(GameMode.Deathmatch);
+    }
+
+    private static GameMode ModeFromQueue(byte mode)
+    {
+        return mode == 3 ? GameMode.Deathmatch : mode == 1 ? GameMode.Rank : GameMode.Normal;
+    }
+
     public void OnClickRankGameButton()
     {
         Debug.Log("[GAME MODE] RankButton Click");
@@ -600,13 +619,18 @@ public class GamePanelController : MonoBehaviour
             return;
         }
 
-        if (currentGameMode != GameMode.Normal && currentGameMode != GameMode.Rank)
+        if (currentGameMode != GameMode.Normal && currentGameMode != GameMode.Rank && currentGameMode != GameMode.Deathmatch)
         {
             ShowRoomMessage("일반 또는 랭크 모드에서 매칭할 수 있습니다.");
             return;
         }
 
-        int mode = currentGameMode == GameMode.Rank ? 1 : 0;
+        int mode = currentGameMode == GameMode.Deathmatch ? 3 : currentGameMode == GameMode.Rank ? 1 : 0;
+        if (mode == 3 && NetworkManager.Instance.PartyPlayers.Count > 1)
+        {
+            ShowRoomMessage("데스매치는 혼자 매칭할 수 있습니다.");
+            return;
+        }
         if (!NetworkManager.Instance.IsPartyLeader)
         { LobbySocialController.Instance?.ReceiveResult(9); return; }
         if (!NetworkManager.Instance.PartyReadyToQueue)
@@ -672,7 +696,7 @@ public class GamePanelController : MonoBehaviour
         if (result == 0 && state == 0)
         {
             NetworkManager.Instance.LastMatchmakingMode = mode;
-            SelectGameMode(mode == 1 ? GameMode.Rank : GameMode.Normal);
+            SelectGameMode(ModeFromQueue(mode));
             isMatchmakingQueued = true;
             IsMatchmakingActive = true;
             matchmakingStartedRealtime = Time.realtimeSinceStartup - elapsedSeconds;
@@ -796,7 +820,7 @@ public class GamePanelController : MonoBehaviour
         {
             string modeName = nextMode == GameMode.Normal
                 ? "일반"
-                : nextMode == GameMode.Rank ? "랭크" : "사용자 설정";
+                : nextMode == GameMode.Deathmatch ? "데스매치" : nextMode == GameMode.Rank ? "랭크" : "사용자 설정";
             slotChangeConfirmText.text = $"매칭을 취소하고 {modeName} 모드로 이동하시겠습니까?";
         }
 
@@ -818,7 +842,7 @@ public class GamePanelController : MonoBehaviour
         }
 
         SelectGameMode(mode);
-        NetworkManager.Instance?.SendPartyMode(mode == GameMode.Rank ? (byte)1 : (byte)0);
+        if (mode != GameMode.Deathmatch) NetworkManager.Instance?.SendPartyMode(mode == GameMode.Rank ? (byte)1 : (byte)0);
         EnterTempGameRoom();
     }
 
@@ -829,8 +853,8 @@ public class GamePanelController : MonoBehaviour
         if (net == null || net.PartyPlayers.Count < 2 || currentGameMode == nextMode) return false;
         // Only the leader can change the shared normal/ranked selection.
         // Custom rooms are not a party matchmaking mode, so anyone must leave first.
-        if (net.IsPartyLeader && nextMode != GameMode.Custom) return false;
-        string modeName = nextMode == GameMode.Normal ? "일반" : nextMode == GameMode.Rank ? "랭크" : "사용자 지정";
+        if (net.IsPartyLeader && nextMode != GameMode.Custom && nextMode != GameMode.Deathmatch) return false;
+        string modeName = nextMode == GameMode.Normal ? "일반" : nextMode == GameMode.Deathmatch ? "데스매치" : nextMode == GameMode.Rank ? "랭크" : "사용자 지정";
         LobbySocialController.Instance?.Confirm($"파티에서 나가고 {modeName} 모드로 이동하시겠습니까?", () =>
         {
             pendingPartyModeAfterLeave = nextMode;
@@ -862,7 +886,7 @@ public class GamePanelController : MonoBehaviour
         }
         if (net.PartyPlayers.Count > 1)
         {
-            SelectGameMode(mode == 1 ? GameMode.Rank : GameMode.Normal);
+            SelectGameMode(ModeFromQueue(mode));
             UpdateMatchmakingButtonText(true);
         }
     }
@@ -1085,6 +1109,11 @@ public class GamePanelController : MonoBehaviour
             return;
         }
 
+        if (action == AfterRoomLeaveAction.EnterDeathmatch)
+        {
+            EnterSelectedGameMode(GameMode.Deathmatch);
+            return;
+        }
         if (action == AfterRoomLeaveAction.EnterRank)
         {
             SelectGameMode(GameMode.Rank);
@@ -1131,7 +1160,14 @@ public class GamePanelController : MonoBehaviour
 
     private void ApplyGameModeButtonState()
     {
+        if (modeDescription != null)
+        {
+            // 씬에 저장된 팀전 설명을 보관해 다른 탭으로 돌아갈 때 복원한다.
+            teamModeDescription ??= modeDescription.text;
+            modeDescription.text = currentGameMode == GameMode.Deathmatch ? "6인 개인전" : teamModeDescription;
+        }
         SetModeButtonState(normalGameButton, currentGameMode == GameMode.Normal);
+        SetModeButtonState(deathmatchButton, currentGameMode == GameMode.Deathmatch);
         SetModeButtonState(rankGameButton, currentGameMode == GameMode.Rank);
         SetModeButtonState(customRoomButton, currentGameMode == GameMode.Custom);
     }

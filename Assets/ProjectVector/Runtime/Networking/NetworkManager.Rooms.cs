@@ -25,8 +25,31 @@ public partial class NetworkManager
 
         BitConverter.GetBytes((ushort)buffer.Length).CopyTo(buffer, 0);
         BitConverter.GetBytes((ushort)PacketType.PKT_CS_TEMP_GAME_START).CopyTo(buffer, 2);
-        buffer[4] = (byte)Mathf.Clamp(mode, 0, 1);
+        if (mode != 0 && mode != 1 && mode != 3) return;
+        buffer[4] = (byte)mode;
 
+        client.Send(buffer);
+    }
+
+    private void HandleDeathmatchState(byte[] body)
+    {
+        var state = ClientMatchContext.State;
+        if (!state.IsDeathmatch || body == null || body.Length != 11 || body[10] > 1) return;
+        state.ApplySnapshot(BitConverter.ToUInt32(body, 0), BitConverter.ToUInt32(body, 4),
+            (ClientMatchPhase)body[8], (ClientLifeState)body[9], body[10] != 0);
+    }
+
+    public void SendDeathmatchWeapon(int weaponId)
+    {
+        var state = ClientMatchContext.State;
+        if (!IsConnected || !state.CanSelectDeathmatchWeapon || weaponId < 0 || weaponId > 12) return;
+        // 구매 요청은 현재 방과 개인 상태 순번에 연결한다.
+        byte[] buffer = new byte[13];
+        BitConverter.GetBytes((ushort)buffer.Length).CopyTo(buffer, 0);
+        BitConverter.GetBytes((ushort)PacketType.PKT_CS_DEATHMATCH_WEAPON).CopyTo(buffer, 2);
+        BitConverter.GetBytes((uint)state.MatchId).CopyTo(buffer, 4);
+        BitConverter.GetBytes(state.Revision).CopyTo(buffer, 8);
+        buffer[12] = (byte)weaponId;
         client.Send(buffer);
     }
 
