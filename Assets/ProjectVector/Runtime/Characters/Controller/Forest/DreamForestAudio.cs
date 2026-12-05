@@ -30,13 +30,20 @@ public sealed class DreamForestAudio : MonoBehaviour
         _inside = true;
         foreach (var source in FindObjectsByType<AudioSource>(FindObjectsSortMode.None))
         {
-            if (!source || source.spatialBlend < .5f || _sources.ContainsKey(source)) continue;
+            if (!source || source.spatialBlend < .5f || _sources.ContainsKey(source) || source.GetComponent<VectorAcousticEmitter>()) continue;
             var filter = source.GetComponent<AudioLowPassFilter>();
             var saved = new Saved { added = !filter, filter = filter, enabled = filter && filter.enabled, cutoff = filter ? filter.cutoffFrequency : 22000 };
             if (!filter) saved.filter = source.gameObject.AddComponent<AudioLowPassFilter>();
             saved.filter.enabled = true; saved.filter.cutoffFrequency = Mathf.Min(saved.enabled ? saved.cutoff : 22000, 1900);
             _sources[source] = saved;
         }
+    }
+    // Hand an already filtered source to the common spatial processor without destroying its filter.
+    public void TransferSource(AudioSource source)
+    {
+        if (!_sources.TryGetValue(source, out var saved)) return;
+        if (saved.filter) { saved.filter.enabled = saved.enabled; saved.filter.cutoffFrequency = saved.cutoff; }
+        _sources.Remove(source);
     }
     private void Restore()
     {

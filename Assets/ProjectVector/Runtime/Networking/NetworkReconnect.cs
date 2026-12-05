@@ -63,7 +63,7 @@ public partial class NetworkManager
         while (ReconnectBusy && !reconnectFailed && !reconnectLoading)
         {
             var connection = NewReconnectTransport();
-            var task = Task.Run(() => connection.Connect(host, port));
+            var task = connection.ConnectAsync(host, port);
             while (!task.IsCompleted && !reconnectFailed) yield return null;
             if (reconnectFailed) { connection.Close(); yield break; }
             if (task.IsFaulted) Debug.LogWarning("[RECONNECT] Transport setup failed: " + task.Exception.GetBaseException().GetType().Name);
@@ -98,7 +98,7 @@ public partial class NetworkManager
         lock (packetQueue) packetQueue.Clear();
         SceneNavigation.Load(ProjectVector.Core.ProjectScene.Login);
         var connection=NewReconnectTransport();
-        Task.Run(() => connection.Connect(host,port));
+        _ = connection.ConnectAsync(host,port);
     }
 
     void SendReconnectStage(byte stage) => client.Send(new byte[] {5,0,135,1,stage}); // 391
@@ -166,6 +166,7 @@ public partial class NetworkManager
     IEnumerator RequestReconnectSnapshot()
     {
         yield return null; yield return null;
+        while (matchBootstrapBusy) yield return null;
         if (MyPlayer==null || reconnectRoster==null || FindObjectsByType<PlayerIdentity>(FindObjectsSortMode.None).Length<reconnectRoster.members.Count)
         { FailReconnect(); yield break; }
         VectorReconnectView.Show(reconnectRoster,reconnectMessage,false);

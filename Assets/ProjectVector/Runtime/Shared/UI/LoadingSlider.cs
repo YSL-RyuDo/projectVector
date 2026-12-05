@@ -62,6 +62,10 @@ public class LoadingSlider : MonoBehaviour
         if (GameController.Instance != null)
             GameController.Instance.isLoading = true;
 
+        var manager = MatchManager.Instance;
+        Coroutine preparation = null;
+        if (manager && NetworkManager.Instance && !string.IsNullOrEmpty(NetworkManager.Instance.CurrentMatchMap))
+            preparation = manager.StartCoroutine(manager.PrepareMap(NetworkManager.Instance.CurrentMatchMap));
         float targetTotalTime = Random.Range(minTotalLoadTime, maxTotalLoadTime);
         float elapsedTotalTime = 0f;
 
@@ -130,6 +134,8 @@ public class LoadingSlider : MonoBehaviour
             }
         }
 
+        if (preparation != null) yield return preparation;
+        if (manager && !manager.MapPrepared) yield break;
         ApplyProgress(1f);
 
         if (GameController.Instance != null)
@@ -143,19 +149,44 @@ public class LoadingSlider : MonoBehaviour
     private IEnumerator MatchBriefing()
     {
         if (GameController.Instance != null) GameController.Instance.isLoading = true;
-        if (briefingStatus != null) briefingStatus.text = "전투 정보 확인 중";
-        if (ClientMatchContext.State.IsDeathmatch)
+        var manager = MatchManager.Instance;
+        var net = NetworkManager.Instance;
+        while (manager == null || net == null || string.IsNullOrEmpty(net.CurrentMatchMap))
+        {
+            if (briefingStatus) briefingStatus.text = "맵 정보를 기다리는 중";
+            yield return null;
+            manager = MatchManager.Instance; net = NetworkManager.Instance;
+        }
+        var preparation = manager.StartCoroutine(manager.PrepareMap(net.CurrentMatchMap));
+        if (ClientMatchContext.Presentation.FreeForAll)
             while (FindFirstObjectByType<MapIntroPresentation>()?.IsPlaying == true) yield return null;
-        yield return new WaitForSecondsRealtime(briefingSeconds);
-        if (briefingStatus != null) briefingStatus.text = "다른 플레이어를 기다리는 중";
+        // Keep the existing briefing duration; prepare actual content in parallel.
+        float until = Time.realtimeSinceStartup + briefingSeconds;
+        while (Time.realtimeSinceStartup < until)
+        {
+            ApplyProgress(manager.PreparationProgress);
+            if (briefingStatus) briefingStatus.text = manager.PreparationStatus;
+            yield return null;
+        }
+        while (manager.IsPreparing)
+        {
+            ApplyProgress(manager.PreparationProgress);
+            if (briefingStatus) briefingStatus.text = manager.PreparationStatus;
+            yield return null;
+        }
+        yield return preparation;
+        if (!manager.MapPrepared) { if (briefingStatus) briefingStatus.text = manager.PreparationStatus; yield break; }
+        ApplyProgress(1);
+        if (briefingStatus) briefingStatus.text = "다른 플레이어를 기다리는 중";
         SendReadyOnce();
-        // The server's GAME_ALL_READY, not a fake percentage, starts gameplay.
         loadingCoroutine = null;
     }
 
     private void ApplyProgress(float progress)
     {
         progress = Mathf.Clamp01(progress);
+        if (MatchManager.Instance && !MatchManager.Instance.MapPrepared)
+            progress = Mathf.Min(progress, MatchManager.Instance.PreparationProgress, .99f);
 
         if (loadingSlider != null)
             loadingSlider.value = progress;

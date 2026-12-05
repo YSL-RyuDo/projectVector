@@ -107,7 +107,7 @@ public class MatchLoadingPanelUI : MonoBehaviour
         slot.SetData(
             characterSprite,
             characterName,
-            ClientMatchContext.State.IsDeathmatch
+            ClientMatchContext.Presentation.FreeForAll
                 ? (member.playerId == NetworkManager.Instance?.MyPlayerId ? "[³ª] " : "[Àû] ") + member.nickname
                 : member.nickname,
             rankSprite

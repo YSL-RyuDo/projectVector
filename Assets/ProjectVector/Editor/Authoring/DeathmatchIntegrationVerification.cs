@@ -122,7 +122,7 @@ public static class DeathmatchIntegrationVerification
         {
             // Isolate local PlayerPrefs from the user's ordinary client accounts.
             PlayerSettings.companyName="ProjectVector QA";PlayerSettings.productName="DeathmatchSixClientQA";
-            var output=Path.Combine(Path.GetTempPath(),"VectorDeathmatchPlaytest","ProjectVector.exe");
+            var output=Environment.GetEnvironmentVariable("VECTOR_PLAYTEST_OUTPUT") ?? Path.Combine(Path.GetTempPath(),"VectorDeathmatchPlaytest","ProjectVector.exe");
             Directory.CreateDirectory(Path.GetDirectoryName(output));
             var report=BuildPipeline.BuildPlayer(new BuildPlayerOptions {scenes=EditorBuildSettings.scenes.Where(s=>s.enabled).Select(s=>s.path).ToArray(),locationPathName=output,target=BuildTarget.StandaloneWindows64,options=BuildOptions.Development|BuildOptions.CompressWithLz4});
             Check(report.summary.result==BuildResult.Succeeded,"Playtest build failed: "+report.summary.result);

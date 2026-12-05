@@ -16,6 +16,16 @@ public class Bullet : MonoBehaviour
     private int practiceDamage, practiceShot, practiceGeneration;
     private int practiceWeaponId = -1;
     private Vector3 damageOrigin;
+    Collider[] physicalColliders;
+    Rigidbody body;
+    void Awake() { physicalColliders = GetComponentsInChildren<Collider>(true); body = GetComponent<Rigidbody>(); }
+    void ResetShot()
+    {
+        enabled = true; finished = false;
+        LastImpactCollider = null; LastImpactPoint = default;
+        ownerIdentity = null; deviceImpact = null;
+        practiceDamage = 0; practiceShot = practiceGeneration = 0; practiceWeaponId = -1;
+    }
 
     public Collider LastImpactCollider { get; private set; }
     public Vector3 LastImpactPoint { get; private set; }
@@ -24,6 +34,7 @@ public class Bullet : MonoBehaviour
     public void Init(PlayerIdentity owner, float range, float speed, Vector3 dir, bool sendHitFromThisBullet,
         int mask = ~0, uint shot = 0, byte pellet = 0, Func<RaycastHit, bool> onDeviceImpact = null, Vector3? firedOrigin = null)
     {
+        ResetShot();
         ownerIdentity = owner;
         damageOrigin = firedOrigin ?? transform.position;
         remainingDistance = Mathf.Max(0f, range);
@@ -46,6 +57,7 @@ public class Bullet : MonoBehaviour
 
     public void InitVisual(Vector3 target, Vector3 normal, bool surface, float speed)
     {
+        ResetShot();
         visualOnly = true; finished = false; canSendHit = false;
         visualTarget = target; visualNormal = normal; visualSurface = surface;
         bulletSpeed = Mathf.Max(1f, speed);
@@ -56,8 +68,8 @@ public class Bullet : MonoBehaviour
     {
         // A sphere/CCD collision can hit a corner the aim ray missed. The swept
         // ray owns impact; this object is only its presentation, never a second hit.
-        foreach (var collider in GetComponentsInChildren<Collider>(true)) collider.enabled = false;
-        var body = GetComponent<Rigidbody>();
+        if (physicalColliders == null) Awake();
+        foreach (var collider in physicalColliders) if (collider) collider.enabled = false;
         if (body != null)
         {
             body.collisionDetectionMode = CollisionDetectionMode.Discrete;
@@ -118,7 +130,7 @@ public class Bullet : MonoBehaviour
             if (canSendHit && ownerIdentity != null && player.PlayerId != ownerIdentity.PlayerId &&
                 !ClientMatchContext.AreTeammates(player,ownerIdentity) && NetworkManager.Instance != null)
             {
-                NetworkManager.Instance.SendTrackedHit(player.PlayerId, WeaponShotTrace.GetHitZone(collider), shotId, pelletIndex, point);
+                NetworkManager.Instance.SendTrackedHit(player.PlayerId, WeaponShotTrace.GetHitZone(collider), shotId, pelletIndex, point, player.GetComponent<PlayerMovement>()?.RenderedSampleTime ?? 0);
             }
             return;
         }
@@ -129,14 +141,14 @@ public class Bullet : MonoBehaviour
     {
         finished = true;
         enabled = false;
-        if (Application.isPlaying) Destroy(gameObject);
+        if (Application.isPlaying) CombatEffectPool.Release(gameObject);
     }
 
     private void SpawnBulletHole(Vector3 point, Vector3 normal)
     {
         if (bulletHolePrefab == null || normal.sqrMagnitude < 0.01f) return;
-        var hole = Instantiate(bulletHolePrefab, point + normal * 0.001f,
-            Quaternion.LookRotation(normal) * Quaternion.Euler(0f, 180f, 0f));
+        var hole = CombatEffectPool.Rent(bulletHolePrefab, point + normal * 0.001f,
+            Quaternion.LookRotation(normal) * Quaternion.Euler(0f, 180f, 0f), 3f);
         hole.transform.SetParent(null);
     }
 }

@@ -1,4 +1,4 @@
-using System.Linq;
+using System.Collections.Generic;
 using UnityEngine;
 using UnityEngine.Audio;
 
@@ -8,6 +8,7 @@ public sealed class VectorAudio : MonoBehaviour
     public static readonly string[] Keys = { "WeaponVolume", "SkillVolume", "FootstepVolume", "InterfaceVolume", "EffectsVolume" };
     public AudioMixer mixer;
     static AudioMixer shared;
+    static readonly Dictionary<string, AudioMixerGroup> groups = new();
     bool started;
     public static AudioMixer Mixer => shared ? shared : shared = Resources.Load<AudioMixer>("VectorAudio");
     void Start() { shared=mixer;started=true;VectorSettingsData.Changed+=Apply;Apply(); }
@@ -23,13 +24,18 @@ public sealed class VectorAudio : MonoBehaviour
     }
     public static void Route(AudioSource source,string key)
     {
-        if(source && Mixer)source.outputAudioMixerGroup=Mixer.FindMatchingGroups(key).FirstOrDefault();
+        if (!source || !Mixer) return;
+        if (!groups.TryGetValue(key, out var group) || !group)
+        {
+            var matches = Mixer.FindMatchingGroups(key);
+            group = matches.Length > 0 ? matches[0] : null; groups[key] = group;
+        }
+        source.outputAudioMixerGroup = group;
+        if (source.spatialBlend > .5f && key != "InterfaceVolume")
+            VectorAcousticEmitter.Ensure(source);
     }
     public static void PlayAtPoint(AudioClip clip,Vector3 position,float volume,string key)
     {
-        if(!clip)return;
-        var instance=new GameObject("Vector positional sound");instance.transform.position=position;
-        var source=instance.AddComponent<AudioSource>();source.clip=clip;source.spatialBlend=1;source.volume=volume;
-        Route(source,key);source.Play();Destroy(instance,clip.length);
+        VectorSpatialSound.Play(clip, position, volume, key);
     }
 }

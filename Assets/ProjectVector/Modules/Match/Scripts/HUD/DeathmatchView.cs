@@ -48,7 +48,7 @@ public sealed class DeathmatchView : MonoBehaviour
 
     void Update()
     {
-        var net=NetworkManager.Instance;bool dm=ClientMatchContext.State.IsDeathmatch;
+        var net=NetworkManager.Instance;bool dm=ClientMatchContext.Presentation.FreeForAll;
         if(dm) {foreach(var visual in normalHudVisuals)visual.SetActive(false);normalBoardHost.SetActive(false);}
         bool playing=dm && net && net.MyPlayer && MatchManager.Instance && MatchManager.Instance.IsGameplayVisible;
         hudRoot.SetActive(playing);

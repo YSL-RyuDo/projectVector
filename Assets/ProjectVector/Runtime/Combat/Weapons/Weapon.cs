@@ -566,26 +566,7 @@ public class Weapon : Item
         if (clip == null)
             return;
 
-        GameObject soundObject =
-            new GameObject(objectName);
-
-        soundObject.transform.position =
-            position;
-
-        AudioSource source =
-            soundObject.AddComponent<AudioSource>();
-
-        source.clip = clip;
-        source.loop = false;
-
-        ConfigureWeaponAudioSource(source);
-
-        source.Play();
-
-        Destroy(
-            soundObject,
-            clip.length + 0.2f
-        );
+        VectorSpatialSound.Play(clip, position, gunVolume, "WeaponVolume", gunMinDistance, gunMaxDistance);
     }
 
     public void PlayKnifeAttackVisualFromServer()
@@ -799,7 +780,7 @@ public class Weapon : Item
         if (hp != null && hp.IsDead) return true;
         if (NetworkManager.Instance != null && _playerIdentity.PlayerId == NetworkManager.Instance.MyPlayerId)
         {
-            NetworkManager.Instance.SendTrackedHit(target.PlayerId, WeaponShotTrace.GetHitZone(collider), shotId, pellet, point);
+            NetworkManager.Instance.SendTrackedHit(target.PlayerId, WeaponShotTrace.GetHitZone(collider), shotId, pellet, point, target.GetComponent<PlayerMovement>()?.RenderedSampleTime ?? 0);
         }
         return true;
     }
@@ -807,7 +788,7 @@ public class Weapon : Item
     private void SpawnBulletVisual(Vector3 shootDir, Vector3 targetPoint, Vector3 normal, bool surfaceImpact)
     {
         if (bulletPrefab == null || firePoint == null) return;
-        var bullet = Instantiate(bulletPrefab, firePoint.position, Quaternion.LookRotation(shootDir));
+        var bullet = CombatEffectPool.Rent(bulletPrefab, firePoint.position, Quaternion.LookRotation(shootDir));
         var visual = bullet.GetComponent<Bullet>();
         if (visual != null) visual.InitVisual(targetPoint, normal, surfaceImpact, 1000f);
         else Destroy(bullet);
@@ -817,7 +798,7 @@ public class Weapon : Item
     {
         if (ShouldBlockWeaponInput() || cam == null || weaponData == null || bulletPrefab == null) return;
         Vector3 direction = GetSpreadDirection(cam.transform.forward);
-        var bullet = Instantiate(bulletPrefab, cam.transform.position, Quaternion.LookRotation(direction));
+        var bullet = CombatEffectPool.Rent(bulletPrefab, cam.transform.position, Quaternion.LookRotation(direction));
         var projectile = bullet.GetComponent<Bullet>();
         if (projectile == null) { Destroy(bullet); return; }
         bool owned = PracticePlayerContext.For(this) != null || (NetworkManager.Instance != null &&

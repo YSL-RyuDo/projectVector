@@ -39,7 +39,7 @@ namespace ProjectVector.Core
         public static bool CanShowVoice(string name, bool authenticated, bool gameplayVisible, bool readyRoom, bool privateRoom, bool deathmatch = false) =>
             authenticated && (Classify(name) switch
             {
-                ProjectScene.Match => gameplayVisible && !deathmatch,
+                ProjectScene.Match => gameplayVisible && MatchPresentationPolicy.For(deathmatch).TeamVoice,
                 ProjectScene.Lobby => readyRoom || privateRoom,
                 _ => false
             });

@@ -106,7 +106,7 @@ public sealed class DeathmatchPlaytest : MonoBehaviour
         foreach(var key in VectorAudio.Keys)
         {
             panel.rows.Single(r=>r.key==key).slider.value=25;
-            Check(VectorAudio.Mixer.GetFloat(key,out float db) && Mathf.Abs(db-20*Mathf.Log10(.25f))<.01f,"mixer gain "+key);
+            Check(VectorAudio.Mixer.GetFloat(key,out float db) && Mathf.Abs(db-20*Mathf.Log10(.25f))<.01f,"mixer gain "+key+" db="+db+" setting="+VectorSettingsData.Get(key)+" sources="+string.Join(",",FindObjectsByType<VectorAudio>(FindObjectsInactive.Include,FindObjectsSortMode.None).Select(a=>a.name+":"+a.isActiveAndEnabled+":"+typeof(VectorAudio).GetField("started",Private)?.GetValue(a))));
         }
         Shot("settings-audio");
         yield return Press(Key.Escape,.08f);Check(!panel.IsOpen && !VectorSettingsPanel.BlocksInput && Cursor.lockState==CursorLockMode.Locked,"Esc restores gameplay cursor/input");

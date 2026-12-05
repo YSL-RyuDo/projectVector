@@ -56,16 +56,26 @@ public partial class NetworkManager
         offset += 4;
 
         state.mapName = Packet.ReadFixedString(body, offset, 32);
+        CurrentMatchMap = state.mapName;
         offset += 32;
 
         byte team = body[offset];
-        if (team == 128 || team == 129 || LastMatchmakingMode == 3)
+        if (team == 128 || team == 129)
         {
             // 같은 경기의 상태 재전송으로 장비 선택 등을 초기화하지 않는다.
             var match = ClientMatchContext.State;
             if (!match.IsDeathmatch || match.MatchId != state.roomId)
                 match.BeginMatch(ClientMatchMode.Deathmatch, state.roomId);
+            LastMatchmakingMode = 3;
             team &= 0x7f;
+        }
+        else
+        {
+            // The authoritative pick packet wins over the previous lobby selection.
+            if (LastMatchmakingMode == 3) LastMatchmakingMode = 0;
+            var match = ClientMatchContext.State;
+            if (match.MatchId != state.roomId || match.IsDeathmatch)
+                match.BeginMatch(LastMatchmakingMode == 1 ? ClientMatchMode.Ranked : ClientMatchMode.Standard, state.roomId);
         }
         state.myTeam = (RoomSlotTeam)team;
         offset += 1;
