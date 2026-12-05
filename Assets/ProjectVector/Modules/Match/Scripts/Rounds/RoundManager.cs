@@ -17,7 +17,8 @@ public class RoundManager : MonoBehaviour
 
     public RoundState currentState = RoundState.Waiting;
 
-    public bool CanAttack =>
+    public bool CanAttack => ClientMatchContext.State.IsDeathmatch ?
+        ClientMatchContext.State.Phase == ClientMatchPhase.Playing :
         currentState == RoundState.Preparation ||
         currentState == RoundState.MainRound ||
         currentState == RoundState.SpikePlanted;
@@ -40,6 +41,15 @@ public class RoundManager : MonoBehaviour
         }
 
         Debug.Log("[ROUND] MapInfo registered");
+    }
+
+    public void ApplyDeathmatchPhase(ClientMatchPhase phase)
+    {
+        var next=phase==ClientMatchPhase.Preparing?RoundState.Preparation:phase==ClientMatchPhase.Playing?RoundState.MainRound:phase==ClientMatchPhase.Ended?RoundState.GameOver:RoundState.Waiting;
+        if(currentState!=next && StorePanelUI.Instance!=null)StorePanelUI.Instance.Close();
+        currentState=next;
+        IsBuyPhase=phase==ClientMatchPhase.Preparing;
+        if(currentMapInfo!=null)currentMapInfo.SetBarriersActive(false);
     }
 
     public void StartGame()

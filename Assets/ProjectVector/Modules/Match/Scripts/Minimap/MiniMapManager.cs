@@ -412,8 +412,7 @@ public class MiniMapManager : MonoBehaviour
             }
 
             bool isAlly =
-                identity.Team ==
-                _localPlayerIdentity.Team;
+                ClientMatchContext.AreTeammates(identity,_localPlayerIdentity);
 
             if (!isAlly)
             {
@@ -1077,7 +1076,7 @@ public class MiniMapManager : MonoBehaviour
         // Suppress existing enemy markers immediately, before this frame renders.
         if (ControllerSkill_E.IsSelectingSmoke && _localPlayerIdentity != null)
             foreach (var player in _registeredPlayers)
-                if (player && player.Identity && player.Identity.Team != _localPlayerIdentity.Team)
+                if (player && player.Identity && !ClientMatchContext.AreTeammates(player.Identity,_localPlayerIdentity))
                     HidePlayerMarkers(player);
 
         Debug.Log(

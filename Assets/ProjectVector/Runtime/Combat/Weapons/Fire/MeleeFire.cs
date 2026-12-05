@@ -62,7 +62,7 @@ public class MeleeFire : IFireStrategy
             if (targetIdentity.PlayerId == ownerIdentity.PlayerId)
                 continue;
 
-            if (targetIdentity.Team == ownerIdentity.Team)
+            if (ClientMatchContext.AreTeammates(targetIdentity,ownerIdentity))
             {
                 Debug.Log($"[MELEE] friendly ignored target={targetIdentity.PlayerId}");
                 continue;

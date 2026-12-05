@@ -353,7 +353,7 @@ public partial class NetworkManager
             // 킬러가 내 팀이면 OurKillLogPrefab
             // 킬러가 상대 팀이면 EnemyKillLogPrefab
             bool isOurKill =
-                killerTeam == myTeam;
+                ClientMatchContext.State.IsDeathmatch ? killerPlayerId == MyPlayerId : killerTeam == myTeam;
 
             KillLogManager.Instance.ShowDeath(
                 killerPlayerId, deadPlayerId, isOurKill,
@@ -444,7 +444,7 @@ public partial class NetworkManager
 
         if (SpectatorManager.Instance != null)
         {
-            SpectatorManager.Instance.StartSpectating();
+            if(!ClientMatchContext.State.IsDeathmatch) SpectatorManager.Instance.StartSpectating();
         }
         else
         {

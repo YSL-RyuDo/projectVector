@@ -1,4 +1,4 @@
-using System.Linq;
+﻿using System.Linq;
 using TMPro;
 using UnityEngine;
 using UnityEngine.UI;
@@ -63,10 +63,10 @@ public sealed class ResultVictorySequence : MonoBehaviour
         viewMvp.gameObject.SetActive(mvp != null && me != null && mvp.playerId != me.playerId);
         viewMvp.GetComponentInChildren<TMP_Text>().text = "MVP 보기";
         ranked = me != null && MatchResultCache.matchType == 1;
-        bool draw = MatchResultCache.scoreA == MatchResultCache.scoreB;
-        bool won = me != null && me.team == MatchResultCache.winnerTeam && !draw;
-        outcome.text = bannerTitle.text = me == null ? "경기 종료" : draw ? "무승부" : won ? "승리" : "패배";
-        scoreA.text = MatchResultCache.scoreA.ToString(); scoreB.text = MatchResultCache.scoreB.ToString();
+        bool draw = !MatchResultCache.IsDeathmatch && MatchResultCache.scoreA == MatchResultCache.scoreB;
+        bool won = MatchResultCache.IsWinner(me);
+        outcome.text = bannerTitle.text = MatchResultCache.IsDeathmatch ? MatchResultCache.DeathmatchOutcome(playerId) : me == null ? "경기 종료" : draw ? "무승부" : won ? "승리" : "패배";
+        scoreA.text = MatchResultCache.IsDeathmatch ? (me?.kills ?? 0).ToString() : MatchResultCache.scoreA.ToString(); scoreB.text = MatchResultCache.IsDeathmatch ? "30" : MatchResultCache.scoreB.ToString();
         localName.richText = mvpName.richText = false;
         localName.text = featured?.nickname ?? "";
         mvpName.text = mvp == null ? "" : $"MVP  {mvp.nickname}   {mvp.kills} / {mvp.deaths} / {mvp.assists}";

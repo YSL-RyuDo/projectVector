@@ -95,23 +95,24 @@ public class ResultUI : MonoBehaviour
 
     private void Draw()
     {
+        if(MatchResultCache.IsDeathmatch)currentViewType=ResultViewType.Total;
         if (resultTitleText != null)
         {
             byte team = GetMyTeam();
             bool myTeamWin = MatchResultCache.winnerTeam == team;
-            resultTitleText.text = team > 1 ? "경기 종료" : MatchResultCache.scoreA == MatchResultCache.scoreB ? "무승부" : myTeamWin ? "승리" : "패배";
+            resultTitleText.text = MatchResultCache.IsDeathmatch ? MatchResultCache.DeathmatchOutcome(NetworkManager.Instance!=null?NetworkManager.Instance.MyPlayerId:0) : team > 1 ? "경기 종료" : MatchResultCache.scoreA == MatchResultCache.scoreB ? "무승부" : myTeamWin ? "승리" : "패배";
         }
 
         if (blueTeamScoreText != null)
-            blueTeamScoreText.text = MatchResultCache.scoreA.ToString();
+            blueTeamScoreText.text = MatchResultCache.IsDeathmatch ? "데스매치" : MatchResultCache.scoreA.ToString();
 
         if (redTeamScoreText != null)
-            redTeamScoreText.text = MatchResultCache.scoreB.ToString();
+            redTeamScoreText.text = MatchResultCache.IsDeathmatch ? "개인 순위" : MatchResultCache.scoreB.ToString();
 
         ClearTeamRows();
         ClearSpawnedAllRows();
 
-        if (arrayByKdaOnly)
+        if (arrayByKdaOnly || MatchResultCache.IsDeathmatch)
             DrawAllSorted();
         else
             DrawTeamSorted();
@@ -148,7 +149,7 @@ public class ResultUI : MonoBehaviour
         for (int i = 0; i < all.Count; ++i)
         {
             MatchResultMemberData data = all[i];
-            ResultUserRowUI[] rows = data.team == 0 ? allBlueRows : allRedRows;
+            ResultUserRowUI[] rows = (MatchResultCache.IsDeathmatch ? data.playerId==(NetworkManager.Instance!=null?NetworkManager.Instance.MyPlayerId:0) : data.team==0) ? allBlueRows : allRedRows;
             if (rows != null && i < rows.Length) ApplyRow(rows[i], data);
         }
     }
@@ -212,6 +213,7 @@ public class ResultUI : MonoBehaviour
 
     private int GetKdaScore(MatchResultMemberData data)
     {
+        if(MatchResultCache.IsDeathmatch)return data.kills;
         int k = data.kills;
         int d = data.deaths;
         int a = data.assists;

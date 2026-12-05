@@ -10,7 +10,7 @@ public static class WeaponShotTrace
         if (collider == null || collider.GetComponentInParent<Bullet>() != null) return true;
         if (ownerRoot != null && collider.transform.IsChildOf(ownerRoot)) return true;
         var player = collider.GetComponentInParent<PlayerIdentity>();
-        if (owner != null && player != null && (player.PlayerId == owner.PlayerId || player.Team == owner.Team)) return true;
+        if (owner != null && player != null && (player.PlayerId == owner.PlayerId || ClientMatchContext.AreTeammates(player,owner))) return true;
         // Authored per-bone hitboxes replace the movement capsule for shooting.
         // Legacy actors/practice targets without HitCollider retain their old behavior.
         return player != null && collider.GetComponent<HitCollider>() == null &&

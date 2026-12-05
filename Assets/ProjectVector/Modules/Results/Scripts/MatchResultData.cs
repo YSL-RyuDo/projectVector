@@ -69,6 +69,16 @@ public static class MatchResultCache
     public static int totalFreeCurrency;
     public static int totalVictoryCurrency;
 
+    public static bool IsDeathmatch => matchType == 3;
+    public static int LeadingKills { get { int best=0;foreach(var p in members)best=System.Math.Max(best,p.kills);return best; } }
+    public static bool IsWinner(MatchResultMemberData p) => p!=null && (IsDeathmatch?p.kills==LeadingKills:p.team==winnerTeam && scoreA!=scoreB);
+    public static string DeathmatchOutcome(uint playerId)
+    {
+        var me=members.Find(p=>p.playerId==playerId);
+        if(!IsWinner(me))return "경기 종료";
+        return members.FindAll(IsWinner).Count>1?"공동 우승":"우승";
+    }
+
     public static void Clear()
     {
         mapName = null;

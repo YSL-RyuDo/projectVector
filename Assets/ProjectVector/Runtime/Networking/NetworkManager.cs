@@ -128,6 +128,7 @@ public partial class NetworkManager : MonoBehaviour
 
             HandlePacket(packet.Item1, packet.Item2);
         }
+        UpdateDeathmatch();
         AccountSettings?.Tick(IsConnected && IsAuthenticated && !ReconnectBusy, Time.unscaledTime);
     }
 
@@ -205,6 +206,7 @@ public partial class NetworkManager : MonoBehaviour
 
     void HandlePacket(ushort type, byte[] body)
     {
+        if (type == 440) { HandleDeathmatchState(body); return; }
         if (type == 433) { HandleAccountSettings(body); return; }
         if (type == 431) { HandleLobbyUtility(body); return; }
         if (HandleReconnectPacket(type, body)) return;

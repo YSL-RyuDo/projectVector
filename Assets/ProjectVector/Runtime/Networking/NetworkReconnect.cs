@@ -134,6 +134,7 @@ public partial class NetworkManager
         }
         if (type == 396)
         {
+            deathmatchSequence=0; // Server resets the sequence on this transport commit.
             ReconnectBusy=false; reconnectLoading=false; reconnectFailed=false; CompletedReconnects++;
             VectorReconnectView.Hide();
             if(MyPlayer!=null) {

@@ -116,7 +116,7 @@ public class Bullet : MonoBehaviour
             var hp = player.GetComponentInChildren<PlayerHP>(true);
             if (hp != null && hp.IsDead) return;
             if (canSendHit && ownerIdentity != null && player.PlayerId != ownerIdentity.PlayerId &&
-                player.Team != ownerIdentity.Team && NetworkManager.Instance != null)
+                !ClientMatchContext.AreTeammates(player,ownerIdentity) && NetworkManager.Instance != null)
             {
                 NetworkManager.Instance.SendTrackedHit(player.PlayerId, WeaponShotTrace.GetHitZone(collider), shotId, pelletIndex, point);
             }
