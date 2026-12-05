@@ -1,4 +1,4 @@
-using System.Collections;
+﻿using System.Collections;
 using System.Linq;
 using TMPro;
 using UnityEngine;
@@ -49,13 +49,13 @@ public sealed class MatchResultPresentation : MonoBehaviour
         if (MatchResultCache.members.Count == 0) { Dismiss(); return; }
         if (positions == null) positions = stages.Select(s => ((RectTransform)s.transform).anchoredPosition).ToArray();
         var me = MatchResultCache.members.FirstOrDefault(m => m.playerId == playerId && m.team < 2);
-        bool draw = MatchResultCache.scoreA == MatchResultCache.scoreB;
-        bool won = me != null && me.team == MatchResultCache.winnerTeam;
-        outcome.text = me == null ? "MATCH COMPLETE" : draw ? "DRAW" : won ? "VICTORY" : "DEFEAT";
+        bool draw = !MatchResultCache.IsDeathmatch && MatchResultCache.scoreA == MatchResultCache.scoreB;
+        bool won = MatchResultCache.IsWinner(me);
+        outcome.text = MatchResultCache.IsDeathmatch ? MatchResultCache.DeathmatchOutcome(playerId) : me == null ? "MATCH COMPLETE" : draw ? "DRAW" : won ? "VICTORY" : "DEFEAT";
         outcome.color = draw || me == null || won ? winColor : lossColor;
         accent.color = lossColor;
-        score.text = $"{MatchResultCache.scoreA:00}  :  {MatchResultCache.scoreB:00}";
-        mode.text = MatchResultCache.matchType == 1 ? "랭크전 · 경기 결과" : "경기 결과";
+        score.text = MatchResultCache.IsDeathmatch ? $"{me?.kills ?? 0} / 30 KILLS" : $"{MatchResultCache.scoreA:00}  :  {MatchResultCache.scoreB:00}";
+        mode.text = MatchResultCache.IsDeathmatch ? "데스매치 · 경기 결과" : MatchResultCache.matchType == 1 ? "랭크전 · 경기 결과" : "경기 결과";
         var star = MatchResultCache.members.FirstOrDefault(m => m.isMvp);
         // Never invent an MVP when the server has not awarded one.
         bool isMvp = star != null;

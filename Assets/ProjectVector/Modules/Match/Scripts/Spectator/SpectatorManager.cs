@@ -82,7 +82,7 @@ public class SpectatorManager : MonoBehaviour
 
     public void StartSpectating()
     {
-        if (isSpectating) return;
+        if (isSpectating || ClientMatchContext.State.IsDeathmatch) return;
         RestoreSpectatorTarget();
 
         myPlayer = FindMyPlayer();

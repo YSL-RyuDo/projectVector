@@ -62,6 +62,8 @@ public class NetworkClient
         if (buffer == null)
             return;
 
+        if (NetworkManager.Instance != null) buffer=NetworkManager.Instance.WrapDeathmatchInput(buffer);
+        if(buffer==null) return;
         lock (sendLock)
         {
             if (!isRunning)

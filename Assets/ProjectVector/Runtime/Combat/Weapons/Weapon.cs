@@ -793,7 +793,7 @@ public class Weapon : Item
         var target = collider != null ? collider.GetComponentInParent<PlayerIdentity>() : null;
         if (target == null) return false;
         if (_playerIdentity == null || target.PlayerId == _playerIdentity.PlayerId ||
-            target.Team == _playerIdentity.Team) return true;
+            ClientMatchContext.AreTeammates(target,_playerIdentity)) return true;
         var hp = target.GetComponentInChildren<PlayerHP>(true);
         if (hp != null && hp.IsDead) return true;
         if (NetworkManager.Instance != null && _playerIdentity.PlayerId == NetworkManager.Instance.MyPlayerId)

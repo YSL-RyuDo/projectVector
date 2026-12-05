@@ -118,6 +118,9 @@ public class MatchManager : MonoBehaviour
         }
 
         matchStarted = true;
+        // 서버가 실제 경기 시작을 확정하면 소개 카메라를 게임 화면에서 해제한다.
+        if (ClientMatchContext.State.IsDeathmatch)
+            FindFirstObjectByType<MapIntroPresentation>()?.Finish();
 
         FindMyTeam(data);
 
@@ -135,7 +138,7 @@ public class MatchManager : MonoBehaviour
 
         SetGamePlayVisibility(true);
 
-        SetTeamListVisible(true);
+        SetTeamListVisible(!ClientMatchContext.State.IsDeathmatch);
 
         if (topInfoUI != null)
         {
@@ -159,7 +162,7 @@ public class MatchManager : MonoBehaviour
         }
 
         // 1라운드 시작 시 바닥 스파이크 생성
-        if (SpikeSpawner.Instance != null && currentMapInfo.ActiveSpikeSpawnPoint != null)
+        if (!ClientMatchContext.State.IsDeathmatch && SpikeSpawner.Instance != null && currentMapInfo.ActiveSpikeSpawnPoint != null)
         {
             SpikeSpawner.Instance.ResetSpike(currentMapInfo.ActiveSpikeSpawnPoint);
             Debug.Log("[MATCH MANAGER] First round dropped spike spawned.");
@@ -536,7 +539,7 @@ public class MatchManager : MonoBehaviour
     NetworkManager.Instance.MyPlayerId;
 
             bool isMyTeam =
-                member.team == myTeam;
+                ClientMatchContext.State.IsDeathmatch ? isMine : member.team == myTeam;
 
             characterObj.tag =
                 isMyTeam ? "Player" : "Enemy";
@@ -842,7 +845,7 @@ public class MatchManager : MonoBehaviour
             return;
 
         Image[] images =
-            target.Team == myTeam
+            (ClientMatchContext.State.IsDeathmatch ? target.PlayerId == NetworkManager.Instance.MyPlayerId : target.Team == myTeam)
                 ? ourTeamImages
                 : enemyTeamImages;
 

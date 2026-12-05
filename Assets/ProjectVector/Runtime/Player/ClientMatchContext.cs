@@ -1,10 +1,13 @@
-using UnityEngine;
+﻿using UnityEngine;
 using UnityEngine.SceneManagement;
 
 // 입력 처리와 미리 작성된 상점 UI가 같은 클라이언트 경기 상태를 공유한다.
 public static class ClientMatchContext
 {
     public static ClientMatchState State { get; } = new ClientMatchState();
+
+    public static bool AreTeammates(PlayerIdentity a,PlayerIdentity b) => a && b &&
+        (a.PlayerId==b.PlayerId || (!State.IsDeathmatch && a.Team==b.Team));
 
     public static bool CanOpenStore(bool legacyBuyPhase)
     {

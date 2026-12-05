@@ -1,4 +1,4 @@
-using System;
+﻿using System;
 using TMPro;
 using UnityEngine;
 using UnityEngine.UI;
@@ -89,7 +89,7 @@ public sealed class LobbySocialController : MonoBehaviour
         leaveParty.interactable = !GamePanelController.IsMatchmakingActive && !readyPanel.activeSelf;
         for (int i = 0; i < inviteSlots.Length; ++i)
         {
-            inviteSlots[i].gameObject.SetActive(i + 1 >= count);
+            inviteSlots[i].gameObject.SetActive(!game.IsDeathmatchSelected && i + 1 >= count);
             inviteSlots[i].interactable = leader && !GamePanelController.IsMatchmakingActive;
         }
     }
