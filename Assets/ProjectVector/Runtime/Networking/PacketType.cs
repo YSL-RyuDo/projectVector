@@ -348,8 +348,6 @@ public enum PacketType : ushort
     PKT_CS_SENTINEL_GESTURE = 410,
     PKT_SC_SENTINEL_GESTURE = 411,
     PKT_CS_ENTRY_BLADE_BURST = 412,
-    PKT_SC_DEATHMATCH_STATE = 420,
-    PKT_CS_DEATHMATCH_WEAPON = 421,
 }
 
 public enum RegisterResult : byte

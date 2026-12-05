@@ -449,9 +449,6 @@ public partial class NetworkManager : MonoBehaviour
                 HandlePickTimer(body);
                 break;
 
-            case (ushort)PacketType.PKT_SC_DEATHMATCH_STATE:
-                HandleDeathmatchState(body);
-                break;
             case (ushort)PacketType.PKT_SC_MATCH_LOADING_INFO:
                 HandleMatchLoadingInfo(body);
                 break;
