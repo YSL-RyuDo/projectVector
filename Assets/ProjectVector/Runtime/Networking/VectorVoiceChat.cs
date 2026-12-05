@@ -28,8 +28,9 @@ public sealed class VectorVoiceChat : MonoBehaviour, IVivoxTokenProvider
     public int ChannelCapacity => Scope == 3 ? 8 : Scope == 4 ? 2 : 3;
     public string ChannelLabel => Scope == 3 ? "사설방 전체 음성" : Scope == 4 ? "관전자 음성" : Scope == 1 ? "파티 음성" : "팀 음성";
     public bool Ready => initialized && VivoxService.Instance.IsLoggedIn;
-    public string InputDevice => Ready ? VivoxService.Instance.EffectiveInputDevice?.DeviceName ?? "마이크 없음" : "연결 대기";
-    public string OutputDevice => Ready ? VivoxService.Instance.EffectiveOutputDevice?.DeviceName ?? "출력 장치 없음" : "연결 대기";
+    public bool DevicesReady => initialized;
+    public string InputDevice => VectorVoiceDevices.SelectionLabel(true);
+    public string OutputDevice => VectorVoiceDevices.SelectionLabel(false);
     public IReadOnlyList<VivoxParticipant> Participants => Ready && !string.IsNullOrEmpty(joinedChannel) &&
         VivoxService.Instance.ActiveChannels.TryGetValue(joinedChannel, out var members) ? members : Array.Empty<VivoxParticipant>();
 
@@ -157,7 +158,9 @@ public sealed class VectorVoiceChat : MonoBehaviour, IVivoxTokenProvider
                 Voice.SetTokenProvider(this);
                 Voice.MuteInputDevice();
                 Voice.AvailableInputDevicesChanged += DevicesChanged;
+                Voice.AvailableOutputDevicesChanged += DevicesChanged;
                 Voice.LoggedOut += LoggedOut;
+                await RestoreDevicesAsync();
             }
             if (!ContextMatches(context)) return;
             if (Voice.IsLoggedIn && loggedAccount != context.Account) await StopSessionAsync();
@@ -251,7 +254,7 @@ public sealed class VectorVoiceChat : MonoBehaviour, IVivoxTokenProvider
         disposed = true; Instance = null; SetTransmitting(false);
         SceneManager.activeSceneChanged -= SceneChanged;
         if (!initialized) return;
-        Voice.AvailableInputDevicesChanged -= DevicesChanged; Voice.LoggedOut -= LoggedOut;
+        Voice.AvailableInputDevicesChanged -= DevicesChanged; Voice.AvailableOutputDevicesChanged -= DevicesChanged; Voice.LoggedOut -= LoggedOut;
         try { await StopSessionAsync(); } catch { }
     }
 
@@ -275,7 +278,7 @@ public sealed class VectorVoiceChat : MonoBehaviour, IVivoxTokenProvider
         SetTransmitting(false);requireKeyRelease=true;
         Automatic=PlayerPrefs.GetInt("VectorVoice.Automatic",0)==1;MicrophoneMuted=PlayerPrefs.GetInt("VectorVoice.Muted",0)==1;
         InputVolume=Mathf.Clamp(PlayerPrefs.GetInt("VectorVoice.Input",0),-50,50);OutputVolume=Mathf.Clamp(PlayerPrefs.GetInt("VectorVoice.Output",0),-50,50);
-        if(!Ready)return;
+        if(!DevicesReady)return;
         try{Voice.SetInputDeviceVolume(InputVolume);Voice.SetOutputDeviceVolume(OutputVolume);await RestoreDevicesAsync();}catch{Status="오디오 장치를 확인해 주세요";}
     }
     public void ToggleParticipant(string account)
@@ -324,31 +327,29 @@ public sealed class VectorVoiceChat : MonoBehaviour, IVivoxTokenProvider
         ? Resources.Load<Sprite>("PlayerIcon/" + icon) : null;
     public async void CycleDevice(bool input)
     {
-        if (!Ready || changingDevice || reconciling || !NetworkManager.CanEditAccountSettings) return;
+        if (changingDevice || !NetworkManager.CanEditAccountSettings) return;
+        if(!input)
+        {
+            var output=VectorVoiceDevices.Next(false);
+            if(output!=null){VectorVoiceDevices.Save(false,output.Id);ReloadAccountPreferences();}
+            return;
+        }
         changingDevice = true; SetTransmitting(false);
         int generation = devicePreferenceGeneration;
         string account = NetworkManager.Instance?.AccountSettings?.Account;
         await deviceGate.WaitAsync();
         try
         {
-            if(disposed||!Ready||generation!=devicePreferenceGeneration||account!=NetworkManager.Instance?.AccountSettings?.Account)return;
-            if (input && Voice.AvailableInputDevices.Count > 0)
+            if(disposed||generation!=devicePreferenceGeneration||account!=NetworkManager.Instance?.AccountSettings?.Account)return;
+            var next=VectorVoiceDevices.Next(input);if(next==null)return;
+            if (DevicesReady)
             {
-                var devices = Voice.AvailableInputDevices;
-                int index = devices.ToList().FindIndex(d => d.DeviceID == Voice.ActiveInputDevice?.DeviceID);
-                var device = devices[(index + 1) % devices.Count];
+                var device=Voice.AvailableInputDevices.FirstOrDefault(d=>d.DeviceID==next.Id);
+                if(device==null)return;
                 await Voice.SetActiveInputDeviceAsync(device);
-                if(generation==devicePreferenceGeneration&&account==NetworkManager.Instance?.AccountSettings?.Account)PlayerPrefs.SetString("VectorVoice.InputDevice", device.DeviceID);
             }
-            else if (!input && Voice.AvailableOutputDevices.Count > 0)
-            {
-                var devices = Voice.AvailableOutputDevices;
-                int index = devices.ToList().FindIndex(d => d.DeviceID == Voice.ActiveOutputDevice?.DeviceID);
-                var device = devices[(index + 1) % devices.Count];
-                await Voice.SetActiveOutputDeviceAsync(device);
-                if(generation==devicePreferenceGeneration&&account==NetworkManager.Instance?.AccountSettings?.Account)PlayerPrefs.SetString("VectorVoice.OutputDevice", device.DeviceID);
-            }
-            PlayerPrefs.Save();
+            if(generation==devicePreferenceGeneration&&account==NetworkManager.Instance?.AccountSettings?.Account)
+                VectorVoiceDevices.Save(input,next.Id);
         }
         catch { Status = "장치를 연결한 뒤 다시 선택해 주세요"; }
         finally { deviceGate.Release(); changingDevice = false; requireKeyRelease = true; }
@@ -357,9 +358,9 @@ public sealed class VectorVoiceChat : MonoBehaviour, IVivoxTokenProvider
     {
         await deviceGate.WaitAsync();
         try{
-        if(disposed||!Ready)return;
-        var input = Voice.AvailableInputDevices.FirstOrDefault(d => d.DeviceID == PlayerPrefs.GetString("VectorVoice.InputDevice", "")) ?? Voice.AvailableInputDevices.FirstOrDefault();
-        var output = Voice.AvailableOutputDevices.FirstOrDefault(d => d.DeviceID == PlayerPrefs.GetString("VectorVoice.OutputDevice", "")) ?? Voice.AvailableOutputDevices.FirstOrDefault();
+        if(disposed||!DevicesReady)return;
+        var input = Voice.AvailableInputDevices.FirstOrDefault(d => d.DeviceID == VectorVoiceDevices.NormalizeId(VectorVoiceDevices.PreferredId(true))) ?? Voice.AvailableInputDevices.FirstOrDefault(d=>d.DeviceID==VectorWindowsAudioDevices.SystemDefault);
+        var output = Voice.AvailableOutputDevices.FirstOrDefault(d => d.DeviceID == VectorVoiceDevices.NormalizeId(VectorVoiceDevices.PreferredId(false))) ?? Voice.AvailableOutputDevices.FirstOrDefault(d=>d.DeviceID==VectorWindowsAudioDevices.SystemDefault);
         if (input != null) await Voice.SetActiveInputDeviceAsync(input);
         if (output != null) await Voice.SetActiveOutputDeviceAsync(output);
         }finally{deviceGate.Release();}

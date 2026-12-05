@@ -76,7 +76,8 @@ public sealed class VectorVoicePanel : MonoBehaviour
         outputDeviceText.text = service.OutputDevice;
         inputVolume.SetValueWithoutNotify(service.InputVolume);
         outputVolume.SetValueWithoutNotify(service.OutputVolume);
-        inputDeviceButton.interactable = outputDeviceButton.interactable = service.Ready;
+        inputDeviceButton.interactable = NetworkManager.CanEditAccountSettings && VectorVoiceDevices.Choices(true).Count>0;
+        outputDeviceButton.interactable = NetworkManager.CanEditAccountSettings && VectorVoiceDevices.Choices(false).Count>0;
         var members = service.Participants.OrderByDescending(p => p.IsSelf).ThenBy(p => p.PlayerId).Take(accounts.Length).ToArray();
         // A departure/reorder must not redirect an in-flight drag or button release to another teammate.
         bool pointerBusy = Mouse.current != null && (Mouse.current.leftButton.isPressed || Mouse.current.leftButton.wasReleasedThisFrame);

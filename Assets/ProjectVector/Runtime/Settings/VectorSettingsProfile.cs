@@ -71,6 +71,7 @@ public static class VectorSettingsProfile
             PlayerPrefs.SetInt("Vector.Display.Height",int.Parse(fields["DisplayHeight"],Culture));
             PlayerPrefs.SetInt("Vector.Display.Mode",int.Parse(fields["DisplayMode"],Culture));
             foreach(string device in new[]{"InputDevice","OutputDevice"})PlayerPrefs.SetString("VectorVoice."+device,Encoding.UTF8.GetString(Convert.FromBase64String(fields[device])));
+            VectorGameAudioOutput.Apply(VectorVoiceDevices.PreferredId(false));
             VectorVoiceChat.Instance?.ReloadAccountPreferences();
             VectorSettingsPanel.Instance?.ReloadAccountSettings();
             PlayerPrefs.Save();return true;
