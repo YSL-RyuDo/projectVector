@@ -811,6 +811,14 @@ public class PlayerItem : MonoBehaviour
     {
         if (GetComponent<PlayerHP>()?.IsDead == true || GetComponent<PlayerDeathController>()?.IsDead == true) return;
         SwitchWeaponVisualOnly(weaponId);
+        if (ClientMatchContext.State.IsDeathmatch && _playerIdentity != null &&
+            NetworkManager.Instance != null && _playerIdentity.PlayerId == NetworkManager.Instance.MyPlayerId)
+        {
+            var weapon = GetCurrentWeapon();
+            weapon?.OnEquip();
+            if (weapon != null) GetComponent<PlayerMovement>()?.SetWeaponWeight(weapon.GetWeight());
+            RefreshLocalInventoryHUD();
+        }
     }
 
     private void SwitchWeaponVisualOnly(int weaponId)
@@ -1198,15 +1206,15 @@ public class PlayerItem : MonoBehaviour
         InGameUIManager.Instance.SetBulletText(0, 0);
     }
 
-    public void ApplyPickedWeaponFromServer(WeaponData weaponData, int magAmmo, int reserveAmmo, int skinId = 0)
+    public void ApplyPickedWeaponFromServer(WeaponData weaponData, int magAmmo, int reserveAmmo, int skinId = 0, bool notifySwitch = true)
     {
         if (weaponData == null)
             return;
 
-        EquipWeaponByServerData(weaponData, magAmmo, reserveAmmo, skinId);
+        EquipWeaponByServerData(weaponData, magAmmo, reserveAmmo, skinId, notifySwitch);
     }
 
-    private void EquipWeaponByServerData(WeaponData weaponData, int magAmmo, int reserveAmmo, int skinId = 0)
+    private void EquipWeaponByServerData(WeaponData weaponData, int magAmmo, int reserveAmmo, int skinId = 0, bool notifySwitch = true)
     {
         int slot = GetSlotIndex(weaponData);
 
@@ -1248,7 +1256,8 @@ public class PlayerItem : MonoBehaviour
 
         if (isLocal)
         {
-            Switch(slot);
+            if (notifySwitch) Switch(slot);
+            else SwitchWeaponVisualOnlyBySlot(slot);
 
             if (InGameUIManager.Instance != null)
             {

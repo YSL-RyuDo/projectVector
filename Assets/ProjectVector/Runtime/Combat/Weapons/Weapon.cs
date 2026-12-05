@@ -504,6 +504,7 @@ public class Weapon : Item
         source.maxDistance = Mathf.Max(source.minDistance, gunMaxDistance);
         source.dopplerLevel = 0f;
         source.volume = gunVolume;
+        VectorAudio.Route(source,"WeaponVolume");
     }
 
     private void PlayLocalGunSound()

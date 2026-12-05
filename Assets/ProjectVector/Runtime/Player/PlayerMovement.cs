@@ -108,6 +108,21 @@ public class PlayerMovement : MonoBehaviour
         standingCapsuleCenter = _cc.center;
         standingStepOffset = _cc.stepOffset;
         _cam = GetComponentInChildren<FPSCameraLook>(true);
+        // Initial network respawn can run before Start. Cache authored eye height now.
+        if (_cam != null)
+        {
+            _standingPos =
+                _cam.transform.localPosition;
+
+            _crouchingPos =
+                _standingPos -
+                new Vector3(
+                    0f,
+                    _crouchHeightOffset / Mathf.Max(0.01f, Mathf.Abs(_cam.transform.parent.lossyScale.y)),
+                    0f
+                );
+        }
+
 
         // Older authored/test prefabs may not yet serialize the new model reference.
         if (modelTransform == null)
@@ -149,16 +164,6 @@ public class PlayerMovement : MonoBehaviour
             lastSentPitch = _cam.GetPitch();
             _targetPitch = _cam.GetPitch();
 
-            _standingPos =
-                _cam.transform.localPosition;
-
-            _crouchingPos =
-                _standingPos -
-                new Vector3(
-                    0f,
-                    _crouchHeightOffset / Mathf.Max(0.01f, Mathf.Abs(_cam.transform.parent.lossyScale.y)),
-                    0f
-                );
         }
         else
         {

@@ -59,7 +59,7 @@ public partial class NetworkManager
         offset += 32;
 
         byte team = body[offset];
-        if (team == 128 || team == 129)
+        if (team == 128 || team == 129 || LastMatchmakingMode == 3)
         {
             // 같은 경기의 상태 재전송으로 장비 선택 등을 초기화하지 않는다.
             var match = ClientMatchContext.State;
@@ -170,6 +170,8 @@ public partial class NetworkManager
 
         data.roomId = BitConverter.ToUInt32(body, offset);
         offset += 4;
+        if (LastMatchmakingMode == 3 && (!ClientMatchContext.State.IsDeathmatch || ClientMatchContext.State.MatchId != data.roomId))
+            ClientMatchContext.State.BeginMatch(ClientMatchMode.Deathmatch, data.roomId);
 
         data.attackTeam = body[offset];
         offset += 1;

@@ -96,6 +96,22 @@ public partial class NetworkManager
             }
         }
     }
+    public List<ScoreboardMemberData> GetDeathmatchStandings()
+    {
+        var rows=new List<ScoreboardMemberData>(6);
+        foreach(var member in deathmatchMembers)
+        {
+            var actor=FindPlayerIdentityById(member.id);
+            rows.Add(new ScoreboardMemberData {playerId=member.id, characterId=member.character,
+                nickname=actor?actor.Nickname:member.id.ToString(),kills=member.kills,deaths=member.deaths,
+                hasLifeState=true,equipmentAlive=member.alive});
+        }
+        rows.Sort((a,b)=>a.kills!=b.kills?b.kills.CompareTo(a.kills):a.playerId.CompareTo(b.playerId));
+        return rows;
+    }
+    public float DeathmatchSecondsRemaining => Mathf.Max(0,deathmatchRemaining-(Time.unscaledTime-deathmatchReceivedAt));
+    public float DeathmatchRespawnRemaining
+    { get {var me=deathmatchMembers.Find(p=>p.id==MyPlayerId);return me==null||me.alive?0:Mathf.Max(0,me.respawn-(Time.unscaledTime-deathmatchReceivedAt));} }
     void UpdateDeathmatch()
     {
         if(!ClientMatchContext.State.IsDeathmatch)return;

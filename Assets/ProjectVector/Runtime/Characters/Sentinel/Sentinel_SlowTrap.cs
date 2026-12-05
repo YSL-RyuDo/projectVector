@@ -251,6 +251,7 @@ public class Sentinel_SlowTrap : MonoBehaviour
         }
 
         _warningSource = gameObject.AddComponent<AudioSource>();
+        VectorAudio.Route(_warningSource,"SkillVolume");
         _warningSource.playOnAwake = false;
         _warningSource.loop = true;
         _warningSource.spatialBlend = 1f;

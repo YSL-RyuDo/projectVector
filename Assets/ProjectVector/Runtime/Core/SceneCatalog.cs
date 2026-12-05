@@ -36,10 +36,10 @@ namespace ProjectVector.Core
         public static bool CanReconnect(string name) => Classify(name) is
             ProjectScene.Match or ProjectScene.Result or ProjectScene.RankResult;
 
-        public static bool CanShowVoice(string name, bool authenticated, bool gameplayVisible, bool readyRoom, bool privateRoom) =>
+        public static bool CanShowVoice(string name, bool authenticated, bool gameplayVisible, bool readyRoom, bool privateRoom, bool deathmatch = false) =>
             authenticated && (Classify(name) switch
             {
-                ProjectScene.Match => gameplayVisible,
+                ProjectScene.Match => gameplayVisible && !deathmatch,
                 ProjectScene.Lobby => readyRoom || privateRoom,
                 _ => false
             });

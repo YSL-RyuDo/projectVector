@@ -124,10 +124,10 @@ public sealed class VectorVoicePanel : MonoBehaviour
         panel.SetActive(true); Cursor.lockState = CursorLockMode.None; Cursor.visible = true;
     }
     public static bool ShouldShow(string scene, bool authenticated, bool temporaryRoomVisible, bool privateRoomVisible) =>
-        ProjectVector.Core.SceneCatalog.CanShowVoice(scene, authenticated, true, temporaryRoomVisible, privateRoomVisible);
+        ProjectVector.Core.SceneCatalog.CanShowVoice(scene, authenticated, true, temporaryRoomVisible, privateRoomVisible, ClientMatchContext.State.IsDeathmatch);
 
     public static bool ShouldShowContext(string scene, bool authenticated, bool gameplayVisible, bool readyRoom, bool privateRoom) =>
-        ProjectVector.Core.SceneCatalog.CanShowVoice(scene, authenticated, gameplayVisible, readyRoom, privateRoom);
+        ProjectVector.Core.SceneCatalog.CanShowVoice(scene, authenticated, gameplayVisible, readyRoom, privateRoom, ClientMatchContext.State.IsDeathmatch);
 
     private bool RefreshVisibility()
     {

@@ -607,7 +607,7 @@ public partial class NetworkManager
         snapshot.isADS = false;
 
         // 로컬은 무기 Switch에서 이미 처리함
-        if (playerId == MyPlayerId)
+        if (playerId == MyPlayerId && !ClientMatchContext.State.IsDeathmatch)
         {
             Debug.Log(
                 $"[WEAPON SWITCH NOTIFY] " +

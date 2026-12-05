@@ -26,6 +26,7 @@ public class FootstepManager : MonoBehaviour
         if (_footstepClips == null || _footstepClips.Length == 0 || _audioSource == null) return;
 
         int randomIndex = Random.Range(0, _footstepClips.Length);
+        VectorAudio.Route(_audioSource,"FootstepVolume");
         _audioSource.PlayOneShot(_footstepClips[randomIndex]);
 
         _nextStepTime = Time.time + _stepInterval;

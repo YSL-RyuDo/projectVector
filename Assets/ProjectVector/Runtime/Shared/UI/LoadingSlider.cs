@@ -144,6 +144,8 @@ public class LoadingSlider : MonoBehaviour
     {
         if (GameController.Instance != null) GameController.Instance.isLoading = true;
         if (briefingStatus != null) briefingStatus.text = "전투 정보 확인 중";
+        if (ClientMatchContext.State.IsDeathmatch)
+            while (FindFirstObjectByType<MapIntroPresentation>()?.IsPlaying == true) yield return null;
         yield return new WaitForSecondsRealtime(briefingSeconds);
         if (briefingStatus != null) briefingStatus.text = "다른 플레이어를 기다리는 중";
         SendReadyOnce();

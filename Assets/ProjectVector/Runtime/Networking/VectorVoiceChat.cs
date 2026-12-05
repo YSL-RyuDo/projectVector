@@ -71,7 +71,7 @@ public sealed class VectorVoiceChat : MonoBehaviour, IVivoxTokenProvider
             desired = null; contextTime = -100; sessionPlayer = currentPlayer;
             requireKeyRelease = true; nextPoll = 0;
         }
-        if (authenticated && !polling && Time.unscaledTime >= nextPoll) _ = PollAsync(network, currentPlayer);
+        if (authenticated && !DeathmatchVoiceBlocked && !polling && Time.unscaledTime >= nextPoll) _ = PollAsync(network, currentPlayer);
         // Expired membership is fail-closed even while a native SDK operation is in flight.
         if (!FreshContext()) desired = null;
         if (initialized)
@@ -99,7 +99,9 @@ public sealed class VectorVoiceChat : MonoBehaviour, IVivoxTokenProvider
         if (reconciling && Time.unscaledTime - operationStarted > 20) Status = "음성 연결 지연 · 게임은 계속할 수 있습니다";
     }
 
-    private bool FreshContext() => desired != null && Time.unscaledTime - contextTime < 4f;
+    private static bool DeathmatchVoiceBlocked => ClientMatchContext.State.IsDeathmatch &&
+        ProjectVector.Core.SceneCatalog.CanReconnect(UnityEngine.SceneManagement.SceneManager.GetActiveScene().name);
+    private bool FreshContext() => !DeathmatchVoiceBlocked && desired != null && Time.unscaledTime - contextTime < 4f;
     public static bool TransmissionAllowed(bool channelReady, bool muted, bool hasFocus, bool inputBlocked,
         bool hasMicrophone, bool automatic, bool held, bool needsRelease) =>
         channelReady && !muted && hasFocus && !inputBlocked && hasMicrophone && (automatic || (held && !needsRelease));
@@ -120,7 +122,7 @@ public sealed class VectorVoiceChat : MonoBehaviour, IVivoxTokenProvider
         try
         {
             var context = await network.RequestVoiceAsync(0);
-            if (disposed || generation != contextGeneration || network != NetworkManager.Instance || !network.IsConnected || !network.IsAuthenticated || network.MyPlayerId != player) return;
+            if (DeathmatchVoiceBlocked || disposed || generation != contextGeneration || network != NetworkManager.Instance || !network.IsConnected || !network.IsAuthenticated || network.MyPlayerId != player) return;
             if (context.Status != 0)
             {
                 desired = null;

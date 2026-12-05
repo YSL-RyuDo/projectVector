@@ -434,7 +434,7 @@ public class MatchManager : MonoBehaviour
             GameReadyMemberData member = data.members[i];
 
             GameObject prefab = GetCharacterPrefab(member.characterId);
-            Transform spawnPoint = GetSpawnPoint(member.team, member.slotIndex);
+            Transform spawnPoint = GetInitialSpawnPoint(currentMapInfo, member.team, member.slotIndex, i);
 
             Debug.Log(
                 $"[SPAWN TRY] " +
@@ -688,15 +688,15 @@ public class MatchManager : MonoBehaviour
         }
     }
 
-    private Transform GetSpawnPoint(byte team, byte slotIndex)
+    public static Transform GetInitialSpawnPoint(MapInfo map, byte team, byte slotIndex, int rosterIndex)
     {
-        if (currentMapInfo == null)
-        {
-            Debug.LogError("[MATCH MANAGER] currentMapInfo is null");
-            return null;
-        }
-
-        return currentMapInfo.GetTeamSlotSpawnPoint(team, slotIndex);
+        if (!map) return null;
+        // The roster precedes the authoritative per-life snapshot. Create the
+        // actors at distinct DM anchors so that snapshot can place/equip them.
+        // Team spawn access deliberately returns null in deathmatch.
+        return ClientMatchContext.State.IsDeathmatch
+            ? map.GetDeathmatchSpawnPoint(rosterIndex)
+            : map.GetTeamSlotSpawnPoint(team, slotIndex);
     }
 
     private void DisableControlComponents(GameObject target)

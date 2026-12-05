@@ -16,6 +16,8 @@ public sealed class MatchLoadingPresentation : MonoBehaviour
     public void Present(MatchLoadingInfoData data)
     {
         var net=NetworkManager.Instance;
+        if ((ClientMatchContext.State.IsDeathmatch || net != null && net.LastMatchmakingMode == 3) && DeathmatchView.Instance != null)
+        { DeathmatchView.Instance.ShowLoading(data, this); return; }
         var pick=FindFirstObjectByType<PickMapBackdrop>(FindObjectsInactive.Include);
         mapTitle.text=(pick!=null && pick.SelectedMap==1?"DESERT":"TEST MAP")+"  /  3 대 3";
         bool solo = ClientMatchContext.State.IsDeathmatch;
