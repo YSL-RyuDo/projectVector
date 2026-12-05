@@ -1661,6 +1661,7 @@ public partial class NetworkManager : MonoBehaviour
 
         if (TopInfoUI.Instance != null)
         {
+            TopInfoUI.Instance.SetCurrentRoundRole(currentRound);
             TopInfoUI.Instance.SetScoreByTeam(scoreA, scoreB);
             TopInfoUI.Instance.SetGameDescription("구매 단계");
         }

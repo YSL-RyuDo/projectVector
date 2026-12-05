@@ -89,6 +89,9 @@ public static class InGameUiVerification
         foreach(var row in rows){row.SetData(dataBoard.members[0],null,1,true);Check(Field<Image>(row,"pistolImage").enabled && Field<Image>(row,"knifeImage").enabled && Field<Image>(row,"armorImage").enabled,"own team full inventory");Check(Field<GameObject>(row,"ultTextObject").GetComponent<TMP_Text>().text=="4 / 7","board ultimate points");row.SetData(dataBoard.members[0],null,1,false);Check(!Field<GameObject>(row,"weaponImageObject").activeSelf && !Field<Image>(row,"pistolImage").enabled && Field<GameObject>(row,"ultTextObject").GetComponent<TMP_Text>().text=="—","enemy private information hidden");row.Clear();Check(!row.gameObject.activeSelf,"clear stale row");}
         Check(NetworkManager.ApplyTeamLoadout(Packet(7,0,(1,-1,0,13,0,0,0,0,1)),dataBoard) && !dataBoard.members[1].hasLoadout,"partial snapshot clears prior members");
         foreach(var action in new[]{("무기 줍기",false),("디바이스 설치",true),("디바이스 해체",true)}){prompt.Show(action.Item1,action.Item2);Check(Field<GameObject>(prompt,"root").activeSelf && Field<TMP_Text>(prompt,"keyText").text=="F","F shown");Check(Field<TMP_Text>(prompt,"actionHint").text==(action.Item2?"길게 누르기":"누르기"),"tap/hold hint");prompt.Hide();Check(!Field<GameObject>(prompt,"root").activeSelf,"hide prompt");}
+        var feedback=roots.SelectMany(r=>r.GetComponentsInChildren<CombatFeedbackUI>(true)).Single();
+        var result=Field<GameObject>(feedback,"roundResultPanel");
+        Check(!result.transform.Find("ResultBackground").gameObject.activeSelf,"legacy white result background is disabled in the saved scene");
         var history=Field<RoundHistoryUI>(board,"roundHistoryUI");history.Init(0);
         for(byte round=1;round<=28;round++)history.SetRoundResult(round,(byte)(round%2),RoundWinReason.ATTACK_ELIMINATION,(byte)(round/2),(byte)((round+1)/2));
         var cols=new SerializedObject(history).FindProperty("authoredColumns");Check(cols.arraySize==24,"fixed round history pool");Check(Field<TMP_Text>(history,"currentRoundText").text.Contains("29"),"overtime display advanced");
@@ -124,9 +127,9 @@ public static class InGameUiVerification
         for(byte viewer=0;viewer<=1;viewer++)
         {
             history.Init(viewer);
-            for(byte round=1;round<=12;round++)
+            for(byte round=1;round<=18;round++)
             {
-                byte winner=(byte)(round%2);bool aAttack=round<=5 || round>=11 && (round-11)%2==0;
+                byte winner=(byte)(round%2);bool aAttack=round<=8 || round>=17 && (round-17)%2==0;
                 bool attacking=winner==0?aAttack:!aAttack;
                 history.SetRoundResult(round,winner,attacking?RoundWinReason.ATTACK_ELIMINATION:RoundWinReason.DEFENSE_ELIMINATION,2,2);
                 if(history.PageIndex!=(round-1)/10)history.PreviousPage();
@@ -168,7 +171,7 @@ public static class InGameUiVerification
         Check(history.PageIndex==0 && Field<TMP_Text>(columns[0],"winnerText").text=="패","round 1 survives after 120 completed rounds");
         for(int page=0;page<12;page++)history.NextPage();
         history.PreviousPage();Check(Field<TMP_Text>(columns[9],"roundNumber").text.StartsWith("120R") && Field<TMP_Text>(columns[9],"winnerText").text=="승","last completed round remains accessible");
-        history.ApplyRoundRules(5,5);history.Init(0);
+        history.ApplyRoundRules(8,8);history.Init(0);
         Check(history.PageIndex==0 && !Field<Image>(columns[0],"ourTeamResultIcon").enabled && !Field<Button>(history,"nextPageButton").interactable,"new match clears results and page selection");
         Check(roots.Sum(r=>r.GetComponentsInChildren<Transform>(true).Length)==count,"data updates never construct UI");
         history.Init(1);Check(Field<TMP_Text>(history,"ourTeamScoreText").text=="0" && Field<TMP_Text>(history,"ourTeamRoleText").text=="수비","round reset and team role");
@@ -186,7 +189,9 @@ public static class InGameUiVerification
         var boardRoot=Field<GameObject>(board,"rootPanel");Check(!boardRoot.transform.Find("ScoreboardContent/Footer").gameObject.activeSelf,"unnecessary privacy footer removed");Check(boardRoot.GetComponent<Image>().color.a==0 && boardRoot.transform.Find("ScoreboardContent").localScale.x<.85f,"compact board without full-screen shade");
         Check(Field<GameObject>(store,"storePanelRoot").GetComponent<Image>().color.a<.25f,"shop world remains visible");
         SkillInventoryState.Reset();Check(!SkillInventoryState.HasUltimateState && SkillInventoryState.Character==null,"new match clear");
-        File.WriteAllText(InGameUiAuthoring.Output+"/UI-Verification.txt","INGAME_UI_PASS checks="+checks+"\nSaved bindings, four character skill sets, ultimate states/prices, ally privacy, malformed packets, F prompts, overtime, purchases and no runtime UI creation.");
+        var output=Path.Combine(Path.GetTempPath(),"VectorInGameUiVerification");
+        Directory.CreateDirectory(output);
+        File.WriteAllText(Path.Combine(output,"UI-Verification.txt"),"INGAME_UI_PASS checks="+checks+"\nSaved bindings, four character skill sets, ultimate states/prices, ally privacy, malformed packets, F prompts, overtime, purchases and no runtime UI creation.");
         Debug.Log("INGAME_UI_PASS checks="+checks);
     }
 }
