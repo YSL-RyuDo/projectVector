@@ -182,7 +182,7 @@ public class PlayerDeathController : MonoBehaviour
         }
 
         if (playerSpike != null)
-            playerSpike.enabled = isMine;
+            playerSpike.enabled = isMine && !ClientMatchContext.State.IsDeathmatch;
 
         if (weaponViewController != null)
             weaponViewController.ResetVisibilityForRespawn();

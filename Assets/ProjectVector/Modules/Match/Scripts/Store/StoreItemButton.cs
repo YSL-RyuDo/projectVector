@@ -205,7 +205,7 @@ public class StoreItemButton : MonoBehaviour, IPointerEnterHandler, ISelectHandl
         if (ClientMatchContext.State.IsDeathmatch)
         {
             if (IsWeaponButton() && purchasable && ClientMatchContext.CanOpenStore(false))
-                ClientMatchContext.State.TrySelectWeapon(itemId);
+                NetworkManager.Instance?.SendDeathmatchWeaponSelection(itemId);
             return;
         }
         if (owned)

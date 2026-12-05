@@ -19,6 +19,7 @@ public class PlayerMovement : MonoBehaviour
 
     // Network (Receive - 원격 플레이어 동기화용 변수)
     private Vector3 _targetPosition;
+    public double RenderedSampleTime { get; private set; }
     private readonly RemoteMotionBuffer remoteMotion = new RemoteMotionBuffer();
     private float _targetYaw;
     private float _targetPitch;
@@ -108,6 +109,21 @@ public class PlayerMovement : MonoBehaviour
         standingCapsuleCenter = _cc.center;
         standingStepOffset = _cc.stepOffset;
         _cam = GetComponentInChildren<FPSCameraLook>(true);
+        // Initial network respawn can run before Start. Cache authored eye height now.
+        if (_cam != null)
+        {
+            _standingPos =
+                _cam.transform.localPosition;
+
+            _crouchingPos =
+                _standingPos -
+                new Vector3(
+                    0f,
+                    _crouchHeightOffset / Mathf.Max(0.01f, Mathf.Abs(_cam.transform.parent.lossyScale.y)),
+                    0f
+                );
+        }
+
 
         // Older authored/test prefabs may not yet serialize the new model reference.
         if (modelTransform == null)
@@ -149,16 +165,6 @@ public class PlayerMovement : MonoBehaviour
             lastSentPitch = _cam.GetPitch();
             _targetPitch = _cam.GetPitch();
 
-            _standingPos =
-                _cam.transform.localPosition;
-
-            _crouchingPos =
-                _standingPos -
-                new Vector3(
-                    0f,
-                    _crouchHeightOffset / Mathf.Max(0.01f, Mathf.Abs(_cam.transform.parent.lossyScale.y)),
-                    0f
-                );
         }
         else
         {
@@ -310,8 +316,7 @@ public class PlayerMovement : MonoBehaviour
 
         if (isGrounded && !chatOpen &&
                  Keyboard.current != null &&
-                 Keyboard.current.leftCtrlKey
-                     .wasPressedThisFrame)
+                 VectorInput.Down("Crouch"))
         {
             TrySetCrouching(!_isCrouching);
         }
@@ -319,8 +324,7 @@ public class PlayerMovement : MonoBehaviour
         if (!chatOpen && GameplayActionPolicy.CanAct(this, GameplayAction.Fire) &&
             !StorePanelUI.IsBlockingGameplayInput &&
             Mouse.current != null &&
-            Mouse.current.leftButton
-                .wasPressedThisFrame)
+            VectorInput.Down("Fire"))
         {
             if (_playerItem != null)
             {
@@ -354,8 +358,7 @@ public class PlayerMovement : MonoBehaviour
 
             if (!chatOpen &&
                 Keyboard.current != null &&
-                Keyboard.current.spaceKey
-                    .wasPressedThisFrame && TrySetCrouching(false))
+                VectorInput.Down("Jump") && TrySetCrouching(false))
             {
                 _verticalVelocity =
                     CalculateJumpSpeed();
@@ -412,13 +415,7 @@ public class PlayerMovement : MonoBehaviour
             _isCrouching
         );
 
-        if (_isMine && isGrounded && isMoving)
-        {
-            if (_footstepManager != null)
-            {
-                _footstepManager.PlayFootstep();
-            }
-        }
+        if (_isMine) _footstepManager?.UpdateMotion(isGrounded, isMoving, _isCrouching, PlanarSpeed);
     }
 
     private float GetPlanarMoveSpeed()
@@ -579,15 +576,6 @@ public class PlayerMovement : MonoBehaviour
         // Applying fresh packets here replays jump triggers against older poses.
 
         // 발소리 처리
-        bool remoteIsGrounded = (serverAnimIndex % 6 != 5);
-
-        if (remoteIsGrounded && _remoteIsMoving)
-        {
-            if (_footstepManager != null)
-            {
-                _footstepManager.PlayFootstep();
-            }
-        }
     }
 
     private void ApplyAnimationIndexFromServer(byte animIndex)
@@ -744,6 +732,7 @@ public class PlayerMovement : MonoBehaviour
     private void SyncRemotePlayerMovement()
     {
         if (!remoteMotion.Sample(Time.realtimeSinceStartupAsDouble, out var pose)) return;
+        RenderedSampleTime=pose.time;
         _targetPosition=pose.position; _targetYaw=pose.yaw; _targetPitch=pose.pitch;
         _targetAnimIndex=pose.animation; _isCrouching=pose.crouching;
         ApplyCapsulePosture();
@@ -787,6 +776,8 @@ public class PlayerMovement : MonoBehaviour
                 );
         }
 
+        float renderedSpeed = Vector3.Distance(prevPosition, transform.position) / Mathf.Max(Time.deltaTime, .001f);
+        _footstepManager?.UpdateMotion(_targetAnimIndex % 6 != 5, renderedSpeed > .1f, _isCrouching, renderedSpeed);
         ApplyAnimationIndexFromServer(_targetAnimIndex);
     }
 
@@ -923,16 +914,16 @@ public class PlayerMovement : MonoBehaviour
         Vector2 input =
             Vector2.zero;
 
-        if (keyboard.aKey.isPressed)
+        if (VectorInput.Held("Left"))
             input.x -= 1f;
 
-        if (keyboard.dKey.isPressed)
+        if (VectorInput.Held("Right"))
             input.x += 1f;
 
-        if (keyboard.sKey.isPressed)
+        if (VectorInput.Held("Back"))
             input.y -= 1f;
 
-        if (keyboard.wKey.isPressed)
+        if (VectorInput.Held("Forward"))
             input.y += 1f;
 
         return input;
@@ -1037,7 +1028,7 @@ public class PlayerMovement : MonoBehaviour
 
         bool crouchingChanged =_isCrouching !=lastSentCrouching;
 
-        if (!positionChanged &&!yawChanged &&!pitchChanged &&!animChanged &&!crouchingChanged && now-lastSendTime<0.20f)
+        if (!positionChanged &&!yawChanged &&!pitchChanged &&!animChanged &&!crouchingChanged && now-lastSendTime<0.10f)
         {
             return;
         }
@@ -1102,12 +1093,12 @@ public class PlayerMovement : MonoBehaviour
 
     public void ResetNetworkInterpolation()
     {
-        remoteMotion.Clear();
+        remoteMotion.Clear(); RenderedSampleTime=0;
     }
 
     public void ResetAfterRespawn(float spawnYaw)
     {
-        remoteMotion.Clear();
+        remoteMotion.Clear(); RenderedSampleTime=0;
         _verticalVelocity = -2f;
         _isCrouching = false;
         PlanarSpeed = 0f;

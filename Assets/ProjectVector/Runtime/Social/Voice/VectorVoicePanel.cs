@@ -35,7 +35,7 @@ public sealed class VectorVoicePanel : MonoBehaviour
     private bool previousCursor;
     private static int closedFrame = -1;
     public static bool IsAnyOpen => activePanels.Any(p => p != null && p.panel != null && p.panel.activeInHierarchy);
-    public static bool BlocksGameplayInput => IsAnyOpen || Time.frameCount <= closedFrame;
+    public static bool BlocksGameplayInput => VectorSettingsPanel.BlocksInput || IsAnyOpen || Time.frameCount <= closedFrame;
     public static bool HasBlockingPopup => activePanels.Any(p => p != null && p.blockingPopups.Any(g => g != null && g.activeInHierarchy));
 
     private void Awake()
@@ -62,7 +62,7 @@ public sealed class VectorVoicePanel : MonoBehaviour
     private void OnDisable() { Close(); activePanels.Remove(this); }
     private void Update()
     {
-        if (!RefreshVisibility()) return;
+        if (!RefreshVisibility() || VectorSettingsPanel.BlocksInput) return;
         if (Keyboard.current?.f10Key.wasPressedThisFrame == true) Toggle();
         if (panel.activeSelf && Keyboard.current?.escapeKey.wasPressedThisFrame == true) Close();
         if (Time.unscaledTime < nextRefresh) return;
@@ -76,7 +76,8 @@ public sealed class VectorVoicePanel : MonoBehaviour
         outputDeviceText.text = service.OutputDevice;
         inputVolume.SetValueWithoutNotify(service.InputVolume);
         outputVolume.SetValueWithoutNotify(service.OutputVolume);
-        inputDeviceButton.interactable = outputDeviceButton.interactable = service.Ready;
+        inputDeviceButton.interactable = NetworkManager.CanEditAccountSettings && VectorVoiceDevices.Choices(true).Count>0;
+        outputDeviceButton.interactable = NetworkManager.CanEditAccountSettings && VectorVoiceDevices.Choices(false).Count>0;
         var members = service.Participants.OrderByDescending(p => p.IsSelf).ThenBy(p => p.PlayerId).Take(accounts.Length).ToArray();
         // A departure/reorder must not redirect an in-flight drag or button release to another teammate.
         bool pointerBusy = Mouse.current != null && (Mouse.current.leftButton.isPressed || Mouse.current.leftButton.wasReleasedThisFrame);
@@ -118,16 +119,16 @@ public sealed class VectorVoicePanel : MonoBehaviour
     public void Toggle()
     {
         if (panel.activeSelf) { Close(); return; }
-        if (!RefreshVisibility()) return;
+        if (!RefreshVisibility() || VectorSettingsPanel.BlocksInput) return;
         if (HasBlockingPopup || InGameChatUI.IsChatOpen) return;
         previousLock = Cursor.lockState; previousCursor = Cursor.visible;
         panel.SetActive(true); Cursor.lockState = CursorLockMode.None; Cursor.visible = true;
     }
     public static bool ShouldShow(string scene, bool authenticated, bool temporaryRoomVisible, bool privateRoomVisible) =>
-        ProjectVector.Core.SceneCatalog.CanShowVoice(scene, authenticated, true, temporaryRoomVisible, privateRoomVisible);
+        ProjectVector.Core.SceneCatalog.CanShowVoice(scene, authenticated, true, temporaryRoomVisible, privateRoomVisible, ClientMatchContext.Presentation.FreeForAll);
 
     public static bool ShouldShowContext(string scene, bool authenticated, bool gameplayVisible, bool readyRoom, bool privateRoom) =>
-        ProjectVector.Core.SceneCatalog.CanShowVoice(scene, authenticated, gameplayVisible, readyRoom, privateRoom);
+        ProjectVector.Core.SceneCatalog.CanShowVoice(scene, authenticated, gameplayVisible, readyRoom, privateRoom, ClientMatchContext.Presentation.FreeForAll);
 
     private bool RefreshVisibility()
     {

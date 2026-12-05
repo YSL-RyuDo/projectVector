@@ -63,6 +63,13 @@ public sealed class ClientMatchState
         return true;
     }
 
+    public void ApplyConfirmedSelection(int pistol,int primary)
+    {
+        if(!IsDeathmatch || pistol<0 || pistol>2 || primary < -1 || primary>12 || (primary>=0 && primary<3)) return;
+        if(SelectedPistol==pistol && SelectedPrimary==primary)return;
+        SelectedPistol=pistol;SelectedPrimary=primary;Changed?.Invoke();
+    }
+
     public bool IsSelected(int weaponId) => weaponId >= 0 &&
         (weaponId == SelectedPrimary || weaponId == SelectedPistol || weaponId == SelectedMelee);
 

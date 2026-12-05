@@ -1,4 +1,4 @@
-using TMPro;
+﻿using TMPro;
 using UnityEngine;
 using UnityEngine.UI;
 
@@ -24,7 +24,8 @@ public class ResultUserRowUI : MonoBehaviour
 
         if (nickNameText != null)
         {
-            nickNameText.text = data.nickname;
+            nickNameText.richText=false;
+            nickNameText.text = (MatchResultCache.IsDeathmatch?(data.playerId==myPlayerId?"[나] ":"[적] "):"")+data.nickname;
             nickNameText.color = data.playerId == myPlayerId
                 ? myNicknameColor
                 : normalNicknameColor;

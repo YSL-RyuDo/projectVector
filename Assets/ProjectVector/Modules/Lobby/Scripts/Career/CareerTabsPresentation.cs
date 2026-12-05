@@ -1,4 +1,4 @@
-using System;
+﻿using System;
 using System.Collections.Generic;
 using System.Linq;
 using TMPro;
@@ -156,7 +156,15 @@ public sealed class CareerTabsPresentation : MonoBehaviour
         }
     }
 
-    public static string Outcome(CareerMatchData match) => match.winnerTeam > 1 ? "무승부" : match.winnerTeam == match.myTeam ? "승리" : "패배";
+    public static string Outcome(CareerMatchData match)
+    {
+        if(!match.isDeathmatch)return match.winnerTeam>1?"무승부":match.winnerTeam==match.myTeam?"승리":"패배";
+        var me=match.players?.Find(p=>p.userId==NetworkManager.Instance?.MyUserId);
+        if(me==null)return "경기 종료";
+        int best=match.players.Max(p=>p.kills);
+        if(me.kills!=best)return "경기 종료";
+        return match.players.Count(p=>p.kills==best)>1?"공동 우승":"우승";
+    }
     static string Date(long unix)
     {
         if (unix <= 0) return "날짜 정보 없음";
@@ -173,7 +181,7 @@ public sealed class CareerTabsPresentation : MonoBehaviour
             if (i >= count) continue;
             var m = matches[i]; var card = matchCards[i];
             card.artwork.sprite = MapArt(m.mapName); card.artwork.enabled = card.artwork.sprite != null;
-            card.summary.text = $"{(m.myTeam == 0 ? m.scoreA : m.scoreB)} : {(m.myTeam == 0 ? m.scoreB : m.scoreA)}   ·   {m.durationSeconds / 60:D2}:{m.durationSeconds % 60:D2}\n<size=17>{Date(m.startedAtUnix)}</size>";
+            card.summary.text = m.isDeathmatch ? $"데스매치 · {m.durationSeconds/60:D2}:{m.durationSeconds%60:D2}\n<size=17>{Date(m.startedAtUnix)}</size>" : $"{(m.myTeam == 0 ? m.scoreA : m.scoreB)} : {(m.myTeam == 0 ? m.scoreB : m.scoreA)}   ·   {m.durationSeconds / 60:D2}:{m.durationSeconds % 60:D2}\n<size=17>{Date(m.startedAtUnix)}</size>";
             card.accent.color = m.winnerTeam == m.myTeam ? new Color32(78, 117, 108, 255) : accent;
         }
         if (count == 0)
@@ -183,7 +191,7 @@ public sealed class CareerTabsPresentation : MonoBehaviour
     }
     public void SelectMatch(CareerMatchData match, int index, List<Transform> friendly, List<Transform> opponents, List<CareerMatchPlayerData> friendlyPlayers, List<CareerMatchPlayerData> enemyPlayers)
     {
-        matchResult.text = $"{Outcome(match)}   {(match.myTeam == 0 ? match.scoreA : match.scoreB)} : {(match.myTeam == 0 ? match.scoreB : match.scoreA)}";
+        matchResult.text = match.isDeathmatch ? $"데스매치 · {Outcome(match)}" : $"{Outcome(match)}   {(match.myTeam == 0 ? match.scoreA : match.scoreB)} : {(match.myTeam == 0 ? match.scoreB : match.scoreA)}";
         matchResult.color = match.winnerTeam == match.myTeam ? new Color32(55, 101, 88, 255) : accent;
         matchDate.text = Date(match.startedAtUnix);
         matchArtwork.sprite = MapArt(match.mapName); matchArtwork.enabled = matchArtwork.sprite != null;

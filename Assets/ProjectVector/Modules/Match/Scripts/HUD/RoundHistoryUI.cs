@@ -32,8 +32,8 @@ public class RoundHistoryUI : MonoBehaviour
     [SerializeField] private Sprite enemyTeamTimeOutIcon;
 
     [Header("Round Setting")]
-    [SerializeField] private int firstHalfRoundCount = 5;
-    [SerializeField] private int secondHalfRoundCount = 5;
+    [SerializeField] private int firstHalfRoundCount = 8;
+    [SerializeField] private int secondHalfRoundCount = 8;
 
     [SerializeField] private RoundHistoryColumnUI[] authoredColumns;
     private readonly Dictionary<int, (byte winner, RoundWinReason reason)> results = new();

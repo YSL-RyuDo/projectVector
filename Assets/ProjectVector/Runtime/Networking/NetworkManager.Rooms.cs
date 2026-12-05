@@ -25,7 +25,7 @@ public partial class NetworkManager
 
         BitConverter.GetBytes((ushort)buffer.Length).CopyTo(buffer, 0);
         BitConverter.GetBytes((ushort)PacketType.PKT_CS_TEMP_GAME_START).CopyTo(buffer, 2);
-        buffer[4] = (byte)Mathf.Clamp(mode, 0, 1);
+        buffer[4] = (byte)(mode == 3 ? 3 : Mathf.Clamp(mode, 0, 1));
 
         client.Send(buffer);
     }

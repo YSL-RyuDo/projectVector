@@ -154,31 +154,31 @@ public class PlayerItem : MonoBehaviour
         if (Keyboard.current == null)
             return;
 
-        if (Keyboard.current.digit1Key.wasPressedThisFrame)
+        if (VectorInput.Down("Primary"))
         {
             RequestWeaponSwitch(0);
             return;
         }
 
-        if (Keyboard.current.digit2Key.wasPressedThisFrame)
+        if (VectorInput.Down("Secondary"))
         {
             RequestWeaponSwitch(1);
             return;
         }
 
-        if (Keyboard.current.digit3Key.wasPressedThisFrame)
+        if (VectorInput.Down("Melee"))
         {
             RequestWeaponSwitch(2);
             return;
         }
 
-        if (Keyboard.current.digit4Key.wasPressedThisFrame)
+        if (VectorInput.Down("Spike"))
         {
             RequestWeaponSwitch(4);
             return;
         }
 
-        if (Keyboard.current.rKey.wasPressedThisFrame)
+        if (VectorInput.Down("Reload"))
         {
             TryStartReload();
             return;
@@ -188,7 +188,7 @@ public class PlayerItem : MonoBehaviour
             return;
 
         if (practice != null) return; // Practice weapon changes use the authored armory, not server drop requests.
-        if (Keyboard.current.gKey.wasPressedThisFrame)
+        if (VectorInput.Down("Drop"))
         {
             DropCurrentItem();
             Debug.Log("g");
@@ -811,6 +811,14 @@ public class PlayerItem : MonoBehaviour
     {
         if (GetComponent<PlayerHP>()?.IsDead == true || GetComponent<PlayerDeathController>()?.IsDead == true) return;
         SwitchWeaponVisualOnly(weaponId);
+        if (ClientMatchContext.State.IsDeathmatch && _playerIdentity != null &&
+            NetworkManager.Instance != null && _playerIdentity.PlayerId == NetworkManager.Instance.MyPlayerId)
+        {
+            var weapon = GetCurrentWeapon();
+            weapon?.OnEquip();
+            if (weapon != null) GetComponent<PlayerMovement>()?.SetWeaponWeight(weapon.GetWeight());
+            RefreshLocalInventoryHUD();
+        }
     }
 
     private void SwitchWeaponVisualOnly(int weaponId)
@@ -1198,15 +1206,15 @@ public class PlayerItem : MonoBehaviour
         InGameUIManager.Instance.SetBulletText(0, 0);
     }
 
-    public void ApplyPickedWeaponFromServer(WeaponData weaponData, int magAmmo, int reserveAmmo, int skinId = 0)
+    public void ApplyPickedWeaponFromServer(WeaponData weaponData, int magAmmo, int reserveAmmo, int skinId = 0, bool notifySwitch = true)
     {
         if (weaponData == null)
             return;
 
-        EquipWeaponByServerData(weaponData, magAmmo, reserveAmmo, skinId);
+        EquipWeaponByServerData(weaponData, magAmmo, reserveAmmo, skinId, notifySwitch);
     }
 
-    private void EquipWeaponByServerData(WeaponData weaponData, int magAmmo, int reserveAmmo, int skinId = 0)
+    private void EquipWeaponByServerData(WeaponData weaponData, int magAmmo, int reserveAmmo, int skinId = 0, bool notifySwitch = true)
     {
         int slot = GetSlotIndex(weaponData);
 
@@ -1248,7 +1256,8 @@ public class PlayerItem : MonoBehaviour
 
         if (isLocal)
         {
-            Switch(slot);
+            if (notifySwitch) Switch(slot);
+            else SwitchWeaponVisualOnlyBySlot(slot);
 
             if (InGameUIManager.Instance != null)
             {

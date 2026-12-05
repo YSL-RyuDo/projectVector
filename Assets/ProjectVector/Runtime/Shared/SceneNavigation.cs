@@ -7,6 +7,6 @@ using UnityEngine.SceneManagement;
 public static class SceneNavigation
 {
     public static ProjectScene Current => SceneCatalog.Classify(SceneManager.GetActiveScene().name);
-    public static void Load(ProjectScene destination) => SceneManager.LoadScene(SceneCatalog.Name(destination));
+    public static void Load(ProjectScene destination) => LoadAsync(destination);
     public static AsyncOperation LoadAsync(ProjectScene destination) => SceneManager.LoadSceneAsync(SceneCatalog.Name(destination));
 }

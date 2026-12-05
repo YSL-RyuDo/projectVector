@@ -492,7 +492,8 @@ public partial class NetworkManager
             data,
             magAmmo,
             reserveAmmo,
-            skinId
+            skinId,
+            !(ClientMatchContext.State.IsDeathmatch && dropId == 0)
         );
 
         PlayerCombatSnapshot snapshot =

@@ -1,9 +1,7 @@
 using UnityEngine;
-
 public class BulletHole : MonoBehaviour
 {
-    void Start()
-    {
-        Destroy(gameObject, 3f); // 3초 뒤 삭제
-    }
+    float expires;
+    void OnEnable() => expires = Time.time + 3f;
+    void Update() { if (Time.time >= expires) CombatEffectPool.Release(gameObject); }
 }

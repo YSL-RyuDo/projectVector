@@ -1,4 +1,4 @@
-using System.Collections;
+﻿using System.Collections;
 using TMPro;
 using UnityEngine;
 using UnityEngine.UI;
@@ -8,7 +8,7 @@ public class TopInfoUI : MonoBehaviour
     [SerializeField] private TMP_Text ourTeamScoreText,enemyTeamScoreText,roundLabel,phaseHint,announcementText;
     [SerializeField] private Image phaseAccent;
     public static TopInfoUI Instance;
-    Coroutine timerRoutine; byte myTeam,currentRound=1; int firstHalf=5,secondHalf=5;
+    Coroutine timerRoutine; byte myTeam,currentRound=1; int firstHalf=8,secondHalf=8;
     bool playing,planted; string phase=""; float announcementUntil;
     static readonly Color Ice=new(.62f,.87f,1), Warm=new(1,.78f,.36f);
     void Awake(){Instance=this;}
@@ -52,4 +52,16 @@ public class TopInfoUI : MonoBehaviour
     public void SetCurrentRoundRole(byte round){bool changed=playing && currentRound+1==round && IsATeamAttackRound(currentRound)!=IsATeamAttackRound(round);currentRound=round;playing=true;RefreshRole();if(changed)Announce("공수 교대  /  "+(OurAttack()?"공격 시작":"수비 시작"));}
     void RefreshRole(){if(ourTeamRoleText)ourTeamRoleText.text=OurAttack()?"공격":"수비";if(enemyTeamRoleText)enemyTeamRoleText.text=OurAttack()?"수비":"공격";if(roundLabel)roundLabel.text=currentRound>firstHalf+secondHalf?$"연장  {currentRound-firstHalf-secondHalf}":$"ROUND  {currentRound:00}";}
     public void SetUnknownTimer(){StopLocalCountdown();if(timerText){timerText.text=planted?"접속 중":"—";timerText.fontSize=23;timerText.color=Warm;}}
+    public void SetDeathmatch(ClientMatchPhase matchPhase,float remaining,int kills,int leader,float respawn,float protection,bool winner)
+    {
+        StopLocalCountdown(); planted=false;
+        if(ourTeamRoleText)ourTeamRoleText.text="나";
+        if(enemyTeamRoleText)enemyTeamRoleText.text="최다 킬";
+        if(ourTeamScoreText)ourTeamScoreText.text=kills.ToString();
+        if(enemyTeamScoreText)enemyTeamScoreText.text=leader.ToString();
+        if(roundLabel)roundLabel.text="데스매치 · 30킬";
+        SetTimer((ushort)Mathf.CeilToInt(remaining));
+        if(gameDescriptionText)gameDescriptionText.text=matchPhase==ClientMatchPhase.Preparing?"무기 준비":matchPhase==ClientMatchPhase.Ended?(winner?"우승":"경기 종료"):"개인전";
+        if(phaseHint)phaseHint.text=matchPhase==ClientMatchPhase.Preparing?"B  장비 선택":matchPhase==ClientMatchPhase.Ended?"":respawn>0?$"{respawn:0.0}초 후 부활 · B 장비 선택":protection>0?$"부활 보호 {protection:0.0}초 · 공격 시 해제":"30킬을 먼저 달성하세요";
+    }
 }

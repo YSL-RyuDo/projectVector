@@ -67,7 +67,7 @@ public class InGameScoreboardUI : MonoBehaviour
         bool tabPressed =
             IsTabPressed();
 
-        if ((StorePanelUI.Instance != null && StorePanelUI.Instance.IsOpen()) || InGameChatUI.IsChatOpen ||
+        if (VectorSettingsPanel.BlocksInput || (StorePanelUI.Instance != null && StorePanelUI.Instance.IsOpen()) || InGameChatUI.IsChatOpen ||
             InGameChatUI.WasTabConsumedThisFrame)
         {
             suppressTabUntilReleased = true;
@@ -227,7 +227,7 @@ public class InGameScoreboardUI : MonoBehaviour
         foreach (ScoreboardMemberData member
                  in currentData.members)
         {
-            if (ClientMatchContext.State.IsDeathmatch)
+            if (ClientMatchContext.Presentation.FreeForAll)
             {
                 if (member.playerId == NetworkManager.Instance?.MyPlayerId) ourTeam.Add(member);
                 else enemyTeam.Add(member);
@@ -248,7 +248,7 @@ public class InGameScoreboardUI : MonoBehaviour
                 ? NetworkManager.Instance.MyPlayerId
                 : 0;
 
-        if (ClientMatchContext.State.IsDeathmatch)
+        if (ClientMatchContext.Presentation.FreeForAll)
         {
             // 저장된 여섯 행을 사용하고 적에게는 아군 장비 정보를 표시하지 않는다.
             ourTeam.AddRange(enemyTeam);

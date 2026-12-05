@@ -33,6 +33,15 @@ public class CombatFeedbackUI : MonoBehaviour
 
     private Coroutine objectiveNoticeCoroutine;
     private Coroutine roundResultCoroutine;
+    private bool roundResultPending;
+
+    private void LateUpdate()
+    {
+        if (roundResultPanel == null) return;
+        bool visible = roundResultPending &&
+            (InGameScoreboardUI.Instance == null || !InGameScoreboardUI.Instance.IsOpen());
+        if (roundResultPanel.activeSelf != visible) roundResultPanel.SetActive(visible);
+    }
 
     private void Awake()
     {
@@ -234,14 +243,16 @@ public class CombatFeedbackUI : MonoBehaviour
             resultScoreText.text = $"{ourScore} : {enemyScore}";
         }
 
+        roundResultPending = true;
         if (roundResultPanel != null)
         {
-            roundResultPanel.SetActive(true);
+            roundResultPanel.SetActive(InGameScoreboardUI.Instance == null || !InGameScoreboardUI.Instance.IsOpen());
             roundResultPanel.transform.SetAsLastSibling();
         }
 
         yield return new WaitForSecondsRealtime(roundResultDuration);
 
+        roundResultPending = false;
         if (roundResultPanel != null)
             roundResultPanel.SetActive(false);
 
@@ -274,6 +285,7 @@ public class CombatFeedbackUI : MonoBehaviour
 
     public void ResetAll()
     {
+        roundResultPending = false;
         if (objectiveNoticeCoroutine != null)
         {
             StopCoroutine(objectiveNoticeCoroutine);

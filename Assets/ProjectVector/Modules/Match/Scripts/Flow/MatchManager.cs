@@ -39,6 +39,42 @@ public class MatchManager : MonoBehaviour
     [SerializeField] private GameObject gameUIs;
 
     private GameObject spawnedMap;
+    public GameObject[] warmupEffects;
+    AsyncInstantiateOperation<GameObject> mapOperation;
+    bool mapPreparing;
+    public bool MapPrepared => spawnedMap && currentMapInfo && !mapPreparing;
+    public bool IsPreparing => mapPreparing;
+    public float PreparationProgress { get; private set; }
+    public string PreparationStatus { get; private set; } = "맵 준비 중";
+    public IEnumerator PrepareMap(string mapName)
+    {
+        if (MapPrepared) yield break;
+        if (mapPreparing) { while (mapPreparing) yield return null; yield break; }
+        mapPreparing = true;
+        try
+        {
+            GameObject selected = null;
+            foreach (var candidate in maps) if (candidate && string.Equals(candidate.name, mapName, System.StringComparison.OrdinalIgnoreCase)) { selected = candidate; break; }
+            if (!selected) { PreparationStatus = "맵 정보를 확인할 수 없습니다"; Debug.LogError("[MAP PRELOAD] Unknown map: " + mapName); yield break; }
+            AsyncInstantiateOperation.SetIntegrationTimeMS(2);
+            mapOperation = InstantiateAsync(selected, Vector3.zero, Quaternion.identity);
+            while (!mapOperation.isDone) { PreparationProgress = mapOperation.progress * .85f; yield return null; }
+            spawnedMap = mapOperation.Result[0]; mapOperation = null;
+            currentMapInfo = spawnedMap.GetComponent<MapInfo>();
+            spawnedMap.SetActive(false);
+            PreparationProgress = .85f; PreparationStatus = "전투 효과 준비 중";
+            if (warmupEffects != null)
+                for (int i = 0; i < warmupEffects.Length; i++)
+                    for (int count = 4; count <= 32; count += 4)
+                    {
+                        CombatEffectPool.Prewarm(warmupEffects[i], count);
+                        PreparationProgress = .85f + .15f * (i + count / 32f) / warmupEffects.Length;
+                        yield return null;
+                    }
+            PreparationProgress = 1; PreparationStatus = "준비 완료";
+        }
+        finally { mapPreparing = false; }
+    }
     private MapInfo currentMapInfo;
 
     [Header("Camera")]
@@ -83,6 +119,7 @@ public class MatchManager : MonoBehaviour
 
     private void OnDestroy()
     {
+        if (mapOperation != null && !mapOperation.isDone) mapOperation.Cancel();
         if (NetworkManager.Instance != null)
             NetworkManager.Instance.ClearMatchManager(this);
 
@@ -138,7 +175,7 @@ public class MatchManager : MonoBehaviour
 
         SetGamePlayVisibility(true);
 
-        SetTeamListVisible(true);
+        SetTeamListVisible(!ClientMatchContext.State.IsDeathmatch);
 
         if (topInfoUI != null)
         {
@@ -162,7 +199,7 @@ public class MatchManager : MonoBehaviour
         }
 
         // 1라운드 시작 시 바닥 스파이크 생성
-        if (SpikeSpawner.Instance != null && currentMapInfo.ActiveSpikeSpawnPoint != null)
+        if (!ClientMatchContext.State.IsDeathmatch && SpikeSpawner.Instance != null && currentMapInfo.ActiveSpikeSpawnPoint != null)
         {
             SpikeSpawner.Instance.ResetSpike(currentMapInfo.ActiveSpikeSpawnPoint);
             Debug.Log("[MATCH MANAGER] First round dropped spike spawned.");
@@ -326,7 +363,11 @@ public class MatchManager : MonoBehaviour
     private void SpawnMapIfNeeded(string mapName)
     {
         if (spawnedMap != null)
+        {
+            spawnedMap.SetActive(true);
+            if (RoundManager.Instance != null) RoundManager.Instance.SetMapInfo(currentMapInfo);
             return;
+        }
 
         if (maps == null || maps.Length == 0)
         {
@@ -434,7 +475,7 @@ public class MatchManager : MonoBehaviour
             GameReadyMemberData member = data.members[i];
 
             GameObject prefab = GetCharacterPrefab(member.characterId);
-            Transform spawnPoint = GetSpawnPoint(member.team, member.slotIndex);
+            Transform spawnPoint = GetInitialSpawnPoint(currentMapInfo, member.team, member.slotIndex, i);
 
             Debug.Log(
                 $"[SPAWN TRY] " +
@@ -539,7 +580,7 @@ public class MatchManager : MonoBehaviour
     NetworkManager.Instance.MyPlayerId;
 
             bool isMyTeam =
-                member.team == myTeam;
+                ClientMatchContext.State.IsDeathmatch ? isMine : member.team == myTeam;
 
             characterObj.tag =
                 isMyTeam ? "Player" : "Enemy";
@@ -688,15 +729,15 @@ public class MatchManager : MonoBehaviour
         }
     }
 
-    private Transform GetSpawnPoint(byte team, byte slotIndex)
+    public static Transform GetInitialSpawnPoint(MapInfo map, byte team, byte slotIndex, int rosterIndex)
     {
-        if (currentMapInfo == null)
-        {
-            Debug.LogError("[MATCH MANAGER] currentMapInfo is null");
-            return null;
-        }
-
-        return currentMapInfo.GetTeamSlotSpawnPoint(team, slotIndex);
+        if (!map) return null;
+        // The roster precedes the authoritative per-life snapshot. Create the
+        // actors at distinct DM anchors so that snapshot can place/equip them.
+        // Team spawn access deliberately returns null in deathmatch.
+        return ClientMatchContext.State.IsDeathmatch
+            ? map.GetDeathmatchSpawnPoint(rosterIndex)
+            : map.GetTeamSlotSpawnPoint(team, slotIndex);
     }
 
     private void DisableControlComponents(GameObject target)
@@ -845,7 +886,7 @@ public class MatchManager : MonoBehaviour
             return;
 
         Image[] images =
-            target.Team == myTeam
+            (ClientMatchContext.State.IsDeathmatch ? target.PlayerId == NetworkManager.Instance.MyPlayerId : target.Team == myTeam)
                 ? ourTeamImages
                 : enemyTeamImages;
 
@@ -1131,6 +1172,9 @@ public class MatchManager : MonoBehaviour
     private IEnumerator RefreshLocalPlayerAmmoAfterSpawn(
     GameObject playerObject)
     {
+        // Deathmatch already pushes its authoritative loadout and ammo.
+        // A delayed default-weapon request can overwrite a newer shop selection.
+        if (ClientMatchContext.Presentation.FreeForAll) yield break;
         yield return null;
 
         if (playerObject == null)
