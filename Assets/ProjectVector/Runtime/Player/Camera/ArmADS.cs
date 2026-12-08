@@ -120,6 +120,8 @@ public class ArmADS : MonoBehaviour
 
     private void Update()
     {
+        // Observer input must never animate the spectated player.
+        if (playerItem != null && playerItem.GetComponent<PlayerMovement>()?.IsMine != true) return;
         if (InGameChatUI.IsChatOpen)
         {
             isADS = false;
@@ -168,7 +170,7 @@ public class ArmADS : MonoBehaviour
     private void LateUpdate()
     {
         Weapon weapon = playerItem != null ? playerItem.GetCurrentWeapon() : null;
-        isADS = weapon != null && weapon.IsAiming && !playerItem.IsReloading;
+        isADS = weapon != null && weapon.IsAiming && !playerItem.IsReloading && !playerItem.IsRemoteReloading;
         UpdateWeaponTypeAndTransform();
         transform.localPosition = Vector3.Lerp(
             transform.localPosition,

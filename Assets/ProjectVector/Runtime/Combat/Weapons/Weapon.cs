@@ -247,6 +247,16 @@ public class Weapon : Item
         StopAllCoroutines();
     }
 
+    public void SetADSVisualFromServer(bool value)
+    {
+        if (playerMovement != null && playerMovement.IsMine) return;
+        isADS = value && weaponData != null && weaponData.weaponType != WeaponData.WeaponType.Knife &&
+            weaponData.weaponType != WeaponData.WeaponType.Pistol && weaponData.weaponType != WeaponData.WeaponType.Shotgun;
+        playerMovement?.SetADS(isADS);
+        cameraLook?.SetADSFromServer(isADS);
+        SetCrosshairActive(!isADS);
+    }
+
     public void ForceCancelADS()
     {
         if (!isADS)
@@ -418,7 +428,7 @@ public class Weapon : Item
     private void SetCrosshairActive(bool active)
     {
 
-        if (crosshair != null)
+        if (crosshair != null && ShouldUpdateAmmoUI())
             crosshair.SetActive(active);
     }
 

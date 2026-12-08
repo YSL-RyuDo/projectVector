@@ -143,6 +143,7 @@ public class MiniMapManager : MonoBehaviour
 
     private void Update()
     {
+        if (StorePanelUI.Instance != null && StorePanelUI.Instance.IsOpen()) return;
         if (ControllerSkill_E.IsBlockingWeaponInput) return;
         if (InGameChatUI.BlocksGameplayInput)
             return;
@@ -1035,8 +1036,24 @@ public class MiniMapManager : MonoBehaviour
             ShowOverlayMiniMap();
     }
 
+    private bool storeSuppressed, restoreHud, restoreOverlay;
+    public void SetStoreSuppressed(bool suppressed)
+    {
+        if (storeSuppressed == suppressed) return;
+        storeSuppressed = suppressed;
+        if (suppressed)
+        {
+            restoreHud = _miniMapHUD != null && _miniMapHUD.gameObject.activeSelf;
+            restoreOverlay = _miniMapOverlay != null && _miniMapOverlay.gameObject.activeSelf;
+            HideAllMiniMaps();
+        }
+        else if (restoreOverlay) ShowOverlayMiniMap();
+        else if (restoreHud) ShowHUDMiniMap();
+    }
+
     public void ShowHUDMiniMap()
     {
+        if (storeSuppressed) { restoreHud = true; restoreOverlay = false; return; }
         _isOverlayOpen = false;
 
         if (MiniMapCamera.Instance != null)
@@ -1057,6 +1074,7 @@ public class MiniMapManager : MonoBehaviour
 
     public void ShowOverlayMiniMap()
     {
+        if (storeSuppressed) { restoreHud = false; restoreOverlay = true; return; }
         _isOverlayOpen = true;
 
         if (MiniMapCamera.Instance != null)

@@ -48,7 +48,7 @@ public class InteractionPromptUI : MonoBehaviour
         if (keyImage != null)
             keyImage.gameObject.SetActive(true);
 
-        if (keyText) keyText.text = "F";
+        if (keyText) keyText.text = VectorInput.Label("Interact");
         if (actionHint) actionHint.text = hold ? "길게 누르기" : "누르기";
         if (promptText != null) promptText.text = message;
     }

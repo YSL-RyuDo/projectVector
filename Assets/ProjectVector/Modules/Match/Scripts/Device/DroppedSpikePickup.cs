@@ -27,7 +27,7 @@ private float pickupEnableTime;
         CancelInvoke(nameof(ResetPickupRequest));
 
         // 새로 생성된 스파이크는 항상 보이도록 설정
-        SetVisible(true);
+        // Preserve the authored renderer state; the disabled root mesh is a collision placeholder.
 
         Collider col = GetComponent<Collider>();
 

@@ -110,8 +110,8 @@ public partial class NetworkManager : MonoBehaviour
             }
         };
 
-        client.Connect("127.0.0.1", 9000);
-        //client.Connect("211.247.47.240", 9000);
+        //client.Connect("127.0.0.1", 9000);
+        client.Connect("211.247.47.240", 9000);
     }
 
     public void RetryInitialConnection()

@@ -185,6 +185,7 @@ public class PlayerMovement : MonoBehaviour
     
     void Update()
     {
+        RestoreAimPose();
         // Menus block local input, never remote simulation or state replication.
         if (_isMine)
         {
@@ -198,6 +199,38 @@ public class PlayerMovement : MonoBehaviour
             SyncRemotePlayerMovement();
         }
     }
+
+    private Transform aimChest;
+    private Quaternion chestBaseRotation;
+    private bool chestCorrected;
+
+    private void RestoreAimPose()
+    {
+        if (chestCorrected && aimChest != null) aimChest.localRotation = chestBaseRotation;
+        chestCorrected = false;
+    }
+
+    private void LateUpdate()
+    {
+        if (_animator == null || _cam == null || _playerItem == null || !_playerItem.IsHeldWeaponVisible) return;
+        var weapon = _playerItem.GetCurrentWeapon();
+        if (weapon == null || weapon.GetWeaponType() == WeaponData.WeaponType.Knife) return;
+        if (aimChest == null)
+        {
+            if (_animator.isHuman) aimChest = _animator.GetBoneTransform(HumanBodyBones.Chest);
+            if (aimChest == null)
+                foreach (var bone in _animator.GetComponentsInChildren<Transform>())
+                    if (bone.name == "CH_Chest" || bone.name == "Spine1" || bone.name == "mixamorig:Spine1" || bone.name == "Character1_Spine1" || bone.name == "Chest")
+                    { aimChest = bone; break; }
+        }
+        if (aimChest == null) return;
+        chestBaseRotation = aimChest.localRotation;
+        float pitch = Mathf.DeltaAngle(0, _cam.transform.localEulerAngles.x);
+        aimChest.rotation = Quaternion.AngleAxis(Mathf.Clamp(pitch, -60f, 60f), transform.right) * aimChest.rotation;
+        chestCorrected = true;
+    }
+
+    private void OnDisable() => RestoreAimPose();
 
     private void CacheElectricShockIfNeeded()
     {
@@ -756,12 +789,8 @@ public class PlayerMovement : MonoBehaviour
                     0f
                 );
 
-            camTransform.localRotation =
-                Quaternion.Lerp(
-                    camTransform.localRotation,
-                    targetCamRot,
-                    Time.deltaTime * _lerpSpeed
-                );
+            // Position, yaw and pitch already share the interpolated network sample.
+            camTransform.localRotation = targetCamRot;
 
             Vector3 targetCameraPosition =
                 _isCrouching

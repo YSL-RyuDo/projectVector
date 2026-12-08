@@ -78,7 +78,7 @@ public class WeaponDropSpawner : MonoBehaviour
             Quaternion.identity
         );
 
-        int droppedItemLayer = LayerMask.NameToLayer("DroppedItem");
+        int droppedItemLayer = LayerMask.NameToLayer("Item");
 
         if (droppedItemLayer != -1)
             SetLayerRecursively(obj, droppedItemLayer);
@@ -144,6 +144,8 @@ public class WeaponDropSpawner : MonoBehaviour
 
         rb.isKinematic = false;
         rb.useGravity = true;
+        rb.collisionDetectionMode = CollisionDetectionMode.ContinuousDynamic;
+        rb.interpolation = RigidbodyInterpolation.Interpolate;
         rb.constraints = RigidbodyConstraints.None;
         rb.linearVelocity = Vector3.zero;
         rb.angularVelocity = Vector3.zero;
@@ -152,7 +154,12 @@ public class WeaponDropSpawner : MonoBehaviour
         if (throwDir.sqrMagnitude < 0.01f)
             throwDir = Vector3.forward;
 
-        rb.AddForce(throwDir * 3f + Vector3.up * 1.5f, ForceMode.Impulse);
+        rb.AddForce(throwDir * 1.2f + Vector3.up * .4f, ForceMode.Impulse);
+        // Body overlap must not fling a small dropped item out of view.
+        foreach (var actor in FindObjectsByType<PlayerIdentity>(FindObjectsSortMode.None))
+            foreach (var actorCollider in actor.GetComponentsInChildren<Collider>(true))
+                foreach (var dropCollider in obj.GetComponentsInChildren<Collider>(true))
+                    Physics.IgnoreCollision(dropCollider, actorCollider);
         rb.WakeUp();
 
         spawnedDrops.Add(dropId, obj);

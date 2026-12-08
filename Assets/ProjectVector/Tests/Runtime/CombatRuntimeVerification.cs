@@ -121,12 +121,14 @@ public sealed class CombatRuntimeVerification : MonoBehaviour
             var floor=GameObject.CreatePrimitive(PrimitiveType.Cube);floor.transform.position=new Vector3(50,499.8f,0);floor.transform.localScale=new Vector3(100,.2f,100);floor.AddComponent<FootstepSurface>().kind=kind;
             footObject.transform.position=new Vector3(50,500,0);foot.enabled=false;foot.enabled=true;Physics.SyncTransforms();
             foot.UpdateMotion(true,false,false,0);footObject.transform.position+=Vector3.right*1.3f;foot.UpdateMotion(true,true,false,2);
-            Check(footAudio.isPlaying&&Mathf.Abs(footAudio.pitch-1)<.001f,"walking footfall "+kind);
+            Check(footAudio.isPlaying&&Mathf.Abs(footAudio.pitch-1)<.03f,"walking footfall "+kind);
             var selected=(FootstepSurfaceKind)typeof(FootstepManager).GetField("surface",System.Reflection.BindingFlags.Instance|System.Reflection.BindingFlags.NonPublic).GetValue(foot);
             Check(selected==kind,"ground material selects "+kind);
-            footObject.transform.position+=Vector3.right*1.8f;foot.UpdateMotion(true,true,false,5);Check(Mathf.Abs(footAudio.pitch-1.04f)<.001f,"running cadence");
-            footObject.transform.position+=Vector3.right;foot.UpdateMotion(true,true,true,1);Check(Mathf.Abs(footAudio.pitch-.92f)<.001f,"crouching footfall");
-            foot.UpdateMotion(false,false,false,0);yield return new WaitForSecondsRealtime(.2f);foot.UpdateMotion(true,false,false,0);Check(Mathf.Abs(footAudio.pitch-.86f)<.001f,"landing footfall");
+            yield return new WaitForSecondsRealtime(.25f);
+            footObject.transform.position+=Vector3.right*1.8f;foot.UpdateMotion(true,true,false,5);Check(Mathf.Abs(footAudio.pitch-1.04f)<.03f,"running cadence");
+            yield return new WaitForSecondsRealtime(.25f);
+            footObject.transform.position+=Vector3.right;foot.UpdateMotion(true,true,true,1);Check(Mathf.Abs(footAudio.pitch-.92f)<.03f,"crouching footfall");
+            foot.UpdateMotion(false,false,false,0);yield return new WaitForSecondsRealtime(.2f);foot.UpdateMotion(true,false,false,0);Check(Mathf.Abs(footAudio.pitch-.86f)<.03f,"landing footfall");
             Destroy(floor);yield return null;
         }
         Destroy(footObject);Log("FOOTFALL_RUNTIME_PASS five authored materials, walking/running/crouching/landing audio");

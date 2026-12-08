@@ -15,6 +15,7 @@ public class PlayerCameraController : MonoBehaviour
     private bool isSpectatorView;
     private bool isDroneBodyView;
 
+    public bool IsFirstPersonView => isLocalView || isSpectatorView;
     public Camera PlayerCamera => playerCamera;
     public FPSCameraLook CameraLook => cameraLook;
 

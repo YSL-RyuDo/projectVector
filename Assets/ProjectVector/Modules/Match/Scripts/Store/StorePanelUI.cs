@@ -154,6 +154,7 @@ public class StorePanelUI : MonoBehaviour
         if (ClientMatchContext.State.AllowsTeamPurchases)
             NetworkManager.Instance?.SendTeamPurchase(3);
         storePanelRoot.SetActive(true);
+        MiniMapManager.Instance?.SetStoreSuppressed(true);
         storePanelRoot.transform.SetAsLastSibling();
 
         Cursor.visible = true;
@@ -172,6 +173,7 @@ public class StorePanelUI : MonoBehaviour
         if (GameController.Instance != null) GameController.Instance.isLoading = false;
 
         storePanelRoot.SetActive(false);
+        MiniMapManager.Instance?.SetStoreSuppressed(false);
 
         if (!SettingsMenu.PreserveOpenMenuCursor())
         {
