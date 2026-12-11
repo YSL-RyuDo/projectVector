@@ -71,6 +71,7 @@ public class PlayerDeathController : MonoBehaviour
         GetComponent<ElectricShock>()?.ClearElectricState();
         GetComponent<EmpCastVfx>()?.ResetPresentation();
         IsDead = true;
+        SetModelVisible(false);
         _playerHp.SetHp(0);
         SuspendSkills();
 

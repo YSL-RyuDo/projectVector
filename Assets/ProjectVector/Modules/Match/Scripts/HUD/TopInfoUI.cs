@@ -8,7 +8,7 @@ public class TopInfoUI : MonoBehaviour
     [SerializeField] private TMP_Text ourTeamScoreText,enemyTeamScoreText,roundLabel,phaseHint,announcementText;
     [SerializeField] private Image phaseAccent;
     public static TopInfoUI Instance;
-    Coroutine timerRoutine; byte myTeam,currentRound=1; int firstHalf=5,secondHalf=5;
+    Coroutine timerRoutine; byte myTeam,currentRound=1; int firstHalf=8,secondHalf=8;
     bool playing,planted; string phase=""; float announcementUntil;
     static readonly Color Ice=new(.62f,.87f,1), Warm=new(1,.78f,.36f);
     void Awake(){Instance=this;}

@@ -9,7 +9,7 @@ public sealed class SwampAffectedFeedback : MonoBehaviour
     {
         if(!_sources.Add(source)||_sources.Count!=1)return;
         if(prefab)_effect=Instantiate(prefab,transform);
-        if(sound)AudioSource.PlayClipAtPoint(sound,transform.position+Vector3.up,.35f);
+        if(sound)VectorAudio.PlayAtPoint(sound,transform.position+Vector3.up,.35f,"SkillVolume");
     }
     public void Exit(SwampArea source){_sources.Remove(source);if(_sources.Count==0)ClearEffect();}
     private void LateUpdate()

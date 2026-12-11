@@ -184,14 +184,14 @@ public class PlayerItem : MonoBehaviour
             return;
         }
 
-        if (isReloading)
-            return;
-
         if (practice != null) return; // Practice weapon changes use the authored armory, not server drop requests.
-        if (VectorInput.Down("Drop"))
+        if (VectorInput.Down("Interact") && !StorePanelUI.IsBlockingGameplayInput &&
+            GameplayActionPolicy.CanAct(this, GameplayAction.Interact))
         {
-            DropCurrentItem();
-            Debug.Log("g");
+            // One owner for the shared key: pickup/objective first, drop only in empty space.
+            if (TryPickupLookedItem()) return;
+            if (playerSpike != null && playerSpike.TryBeginContextInteraction()) return;
+            if (!isReloading) DropCurrentItem();
         }
     }
 
@@ -346,13 +346,14 @@ public class PlayerItem : MonoBehaviour
         if (NetworkManager.Instance == null)
             return;
 
-        Vector3 dropPosition = dropPoint != null
-            ? dropPoint.position
-            : transform.position + transform.forward * 0.8f + Vector3.up * 0.5f;
-
-        Vector3 dropDirection = dropPoint != null
-            ? dropPoint.forward
-            : transform.forward;
+        // Animated hand sockets can point inside the body/wall. Drop in front of the actor.
+        Vector3 dropDirection = transform.forward;
+        Vector3 dropOrigin = transform.position + Vector3.up * .6f;
+        float forwardDistance = .7f;
+        int worldMask = ~LayerMask.GetMask("Player", "LocalPlayer", "Enemy", "PlayerBody", "HitBox", "FirstPersonArms", "Item");
+        if (Physics.SphereCast(dropOrigin, .15f, dropDirection, out var wall, forwardDistance, worldMask, QueryTriggerInteraction.Ignore))
+            forwardDistance = Mathf.Max(0, wall.distance - .05f);
+        Vector3 dropPosition = dropOrigin + dropDirection * forwardDistance;
 
         NetworkManager.Instance.SendWeaponDropRequest(
             weapon.GetWeaponId(),
@@ -811,6 +812,14 @@ public class PlayerItem : MonoBehaviour
     {
         if (GetComponent<PlayerHP>()?.IsDead == true || GetComponent<PlayerDeathController>()?.IsDead == true) return;
         SwitchWeaponVisualOnly(weaponId);
+        if (ClientMatchContext.State.IsDeathmatch && _playerIdentity != null &&
+            NetworkManager.Instance != null && _playerIdentity.PlayerId == NetworkManager.Instance.MyPlayerId)
+        {
+            var weapon = GetCurrentWeapon();
+            weapon?.OnEquip();
+            if (weapon != null) GetComponent<PlayerMovement>()?.SetWeaponWeight(weapon.GetWeight());
+            RefreshLocalInventoryHUD();
+        }
     }
 
     private void SwitchWeaponVisualOnly(int weaponId)
@@ -853,7 +862,7 @@ public class PlayerItem : MonoBehaviour
         if (currentWeapon == null)
             return;
 
-        WeaponADS weaponADS = currentWeapon.GetComponent<WeaponADS>();
+        currentWeapon.SetADSVisualFromServer(isADS);
     }
 
     public void RemoveWeaponFromServer(int weaponId)
@@ -1198,15 +1207,15 @@ public class PlayerItem : MonoBehaviour
         InGameUIManager.Instance.SetBulletText(0, 0);
     }
 
-    public void ApplyPickedWeaponFromServer(WeaponData weaponData, int magAmmo, int reserveAmmo, int skinId = 0)
+    public void ApplyPickedWeaponFromServer(WeaponData weaponData, int magAmmo, int reserveAmmo, int skinId = 0, bool notifySwitch = true)
     {
         if (weaponData == null)
             return;
 
-        EquipWeaponByServerData(weaponData, magAmmo, reserveAmmo, skinId);
+        EquipWeaponByServerData(weaponData, magAmmo, reserveAmmo, skinId, notifySwitch);
     }
 
-    private void EquipWeaponByServerData(WeaponData weaponData, int magAmmo, int reserveAmmo, int skinId = 0)
+    private void EquipWeaponByServerData(WeaponData weaponData, int magAmmo, int reserveAmmo, int skinId = 0, bool notifySwitch = true)
     {
         int slot = GetSlotIndex(weaponData);
 
@@ -1248,7 +1257,8 @@ public class PlayerItem : MonoBehaviour
 
         if (isLocal)
         {
-            Switch(slot);
+            if (notifySwitch) Switch(slot);
+            else SwitchWeaponVisualOnlyBySlot(slot);
 
             if (InGameUIManager.Instance != null)
             {

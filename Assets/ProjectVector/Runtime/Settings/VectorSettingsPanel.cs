@@ -59,7 +59,7 @@ public sealed class VectorSettingsPanel : MonoBehaviour
         keepDisplay.onClick.AddListener(KeepDisplay);revertDisplay.onClick.AddListener(RevertDisplay);
         copyCode.onClick.AddListener(()=>{crosshairCode.text=VectorCrosshairCode.Export();GUIUtility.systemCopyBuffer=crosshairCode.text;status.text="조준선 코드를 복사했습니다.";});
         importCode.onClick.AddListener(()=>{if(!NetworkManager.CanEditAccountSettings)return;bool ok=VectorCrosshairCode.Import(crosshairCode.text);status.text=ok?"조준선을 가져왔습니다.":"올바른 Project Vector 조준선 코드가 아닙니다.";RefreshRows();});
-        inputDevice.onClick.AddListener(()=>VectorVoiceChat.Instance?.CycleDevice(true));outputDevice.onClick.AddListener(()=>VectorVoiceChat.Instance?.CycleDevice(false));
+        inputDevice.onClick.AddListener(()=>VectorVoiceDevices.Cycle(true));outputDevice.onClick.AddListener(()=>VectorVoiceDevices.Cycle(false));
         redeemSubmit.onClick.AddListener(()=>SendUtility(1,redeemCode.text.Trim(),""));
         supportSubmit.onClick.AddListener(()=>SendUtility(2,supportTitle.text.Trim(),supportBody.text.Trim()));
         for(int i=0;i<noticeButtons.Length;i++){int n=i;noticeButtons[i].onClick.AddListener(()=>ShowNotice(n));}
@@ -81,13 +81,14 @@ public sealed class VectorSettingsPanel : MonoBehaviour
     void Update()
     {
         if(Instance!=this)return;
+        VectorGameAudioOutput.Refresh();
         string syncStatus=NetworkManager.Instance?.AccountSettings?.Status;
         if(syncStatus!=lastSyncStatus){lastSyncStatus=syncStatus;RefreshRows();if(mode==1&&!string.IsNullOrEmpty(syncStatus))status.text=syncStatus;}
         if(subscribedNetwork!=NetworkManager.Instance){if(subscribedNetwork!=null)subscribedNetwork.LobbyUtilityReceived-=ReceiveUtility;subscribedNetwork=NetworkManager.Instance;if(subscribedNetwork!=null)subscribedNetwork.LobbyUtilityReceived+=ReceiveUtility;}
         if(confirmDeadline>0){confirmText.text="이 화면 설정을 유지할까요?  "+Mathf.CeilToInt(confirmDeadline-Time.unscaledTime)+"초";if(Time.unscaledTime>=confirmDeadline)RevertDisplay();}
         if(awaitingReply&&Time.unscaledTime>replyDeadline){awaitingReply=false;utilityStatus.text="응답이 지연되고 있습니다. 다시 시도하면 같은 요청을 확인합니다.";SetSubmitEnabled(true);}
         if(Time.unscaledTime>=perfNext){perfNext=Time.unscaledTime+.3f;bool fps=VectorSettingsData.Get("ShowFPS")==1,ms=VectorSettingsData.Get("ShowFrameTime")==1;performance.gameObject.SetActive(fps||ms);performance.text=(fps?Mathf.RoundToInt(1f/Mathf.Max(.0001f,Time.smoothDeltaTime))+" FPS":"")+(fps&&ms?"  |  ":"")+(ms?(Time.smoothDeltaTime*1000).ToString("F1")+" ms":"");}
-        if(mode==1&&Time.unscaledTime>=voiceNext){voiceNext=Time.unscaledTime+.5f;var v=VectorVoiceChat.Instance;voiceDevices.text=v==null?"음성 연결 대기":v.InputDevice+"\n"+v.OutputDevice;inputDevice.interactable=outputDevice.interactable=v?.Ready==true;}
+        if(mode==1&&Time.unscaledTime>=voiceNext){voiceNext=Time.unscaledTime+.5f;RefreshAudioDevices();}
         var keyboard=Keyboard.current;
         if(captureRow!=null){CaptureBinding();return;}
         if(keyboard?.escapeKey.wasPressedThisFrame!=true)return;
@@ -102,8 +103,15 @@ public sealed class VectorSettingsPanel : MonoBehaviour
     void LateUpdate(){if(IsOpen){Cursor.lockState=CursorLockMode.None;Cursor.visible=true;}}
     void OnApplicationFocus(bool focus){VectorSettingsData.ApplyRuntime();}
     void SceneLoaded(Scene s,LoadSceneMode load){if(IsOpen)Close(false);}
-    void OnDestroy(){if(Instance!=this)return;SceneManager.sceneLoaded-=SceneLoaded;if(subscribedNetwork!=null)subscribedNetwork.LobbyUtilityReceived-=ReceiveUtility;if(snapshot)Destroy(snapshot);VectorSettingsData.Release();PlayerPrefs.Save();Instance=null;}
+    void OnDestroy(){if(Instance!=this)return;SceneManager.sceneLoaded-=SceneLoaded;if(subscribedNetwork!=null)subscribedNetwork.LobbyUtilityReceived-=ReceiveUtility;if(snapshot)Destroy(snapshot);VectorGameAudioOutput.Release();VectorSettingsData.Release();PlayerPrefs.Save();Instance=null;}
     public void OpenSettings(){Open(1);RefreshRows();status.text=string.IsNullOrEmpty(NetworkManager.Instance?.AccountSettings?.Status)?"변경 내용은 즉시 반영됩니다. 화면 모드와 해상도는 적용 후 확인합니다.":NetworkManager.Instance.AccountSettings.Status;}
+    public void RefreshAudioDevices()
+    {
+        voiceDevices.text="마이크 입력: "+VectorVoiceDevices.SelectionLabel(true)+"\n게임 소리 출력: "+VectorVoiceDevices.SelectionLabel(false);
+        if(VectorGameAudioOutput.Error!=null)status.text=VectorGameAudioOutput.Error;
+        inputDevice.interactable=NetworkManager.CanEditAccountSettings&&VectorVoiceDevices.Choices(true).Count>0;
+        outputDevice.interactable=NetworkManager.CanEditAccountSettings&&VectorVoiceDevices.Choices(false).Count>0;
+    }
     public void ReloadAccountSettings(){captureRow=null;confirmDeadline=0;displayConfirm.SetActive(false);InitDisplayChoices();RefreshRows();}
     public void OpenMenu()=>Open(2);
     public void OpenNotices(){Open(3);SetNotices(Array.Empty<Notice>());SendUtility(0,"","");}

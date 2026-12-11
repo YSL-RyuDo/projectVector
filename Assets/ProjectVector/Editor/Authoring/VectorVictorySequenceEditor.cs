@@ -224,7 +224,7 @@ public static class VectorVictorySequenceEditor
     {
         var root=scene.GetRootGameObjects().FirstOrDefault(r=>r.name=="Result3DStage") ?? new GameObject("Result3DStage");
         var stage=Ensure<ResultCharacterStage>(root);
-        root.transform.position=new Vector3(10000,10000,10000);
+        root.transform.position=new Vector3(0,-100,0);
         var modelRoot=Child(root.transform,"AuthoredCharacters").transform;
         stage.models=new GameObject[4]; stage.animators=new Animator[4];
         string[] names={"unitychan","Controller","Casual1","PicoChan"};

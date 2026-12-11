@@ -1,4 +1,4 @@
-﻿using UnityEngine;
+using UnityEngine;
 using UnityEngine.SceneManagement;
 using TMPro;
 using UnityEngine.UI;
@@ -134,6 +134,13 @@ public class LoginUI : MonoBehaviour
 
     public void OnClickSend()
     {
+        var network = NetworkManager.Instance;
+        if (network == null || !network.IsConnected)
+        {
+            ShowError(network != null && network.IsConnecting ? "서버에 연결하고 있습니다. 잠시 기다려 주세요." : "서버에 연결하지 못했습니다. 다시 시도해 주세요.");
+            network?.RetryInitialConnection();
+            return;
+        }
         if (mode == LoginMode.Login)
             TryLogin();
         else

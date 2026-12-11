@@ -1,6 +1,6 @@
 using UnityEngine;
 
-// Corrects only the local first-person presentation; shot direction, spread and network data stay unchanged.
+// Corrects local and spectated first-person presentation; shot direction, spread and network data stay unchanged.
 // The rig component and optical reference are authored in the character/weapon prefabs before Play.
 [DefaultExecutionOrder(1000)]
 public sealed class FirstPersonAimAlignment : MonoBehaviour
@@ -31,11 +31,11 @@ public sealed class FirstPersonAimAlignment : MonoBehaviour
         if (GetComponentInParent<ControllerDecoyMotion>()?.Active == true) { weight=0; return; }
         if (GetComponentInParent<ControllerForestMotion>()?.Active == true) { weight=0; return; }
         if (GetComponentInParent<InitiatorSkill_E>()?.BlocksActions == true) { weight=0; return; }
-        if (movement == null || !movement.IsMine || aimCamera == null || inventory == null) return;
+        if (movement == null || !(movement.IsMine || movement.GetComponent<PlayerCameraController>()?.IsFirstPersonView == true) || aimCamera == null || inventory == null) return;
         var weapon = inventory.GetCurrentWeapon();
         if (weapon != previousWeapon) { weight = 0; previousWeapon = weapon; }
         var sight = weapon != null ? weapon.GetComponent<WeaponADS>()?.SightReference : null;
-        bool aiming = weapon != null && weapon.IsAiming && !inventory.IsReloading && sight != null;
+        bool aiming = weapon != null && weapon.IsAiming && !inventory.IsReloading && !inventory.IsRemoteReloading && sight != null;
         weight = Mathf.Lerp(weight, aiming ? 1 : 0, 1 - Mathf.Exp(-blendSpeed * Time.deltaTime));
         if (weight < .0001f || sight == null || !sight.IsChildOf(transform)) return;
 

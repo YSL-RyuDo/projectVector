@@ -23,7 +23,7 @@ public sealed class MapIntroPresentation : MonoBehaviour
         map=state.mapName=="Desert"?1:state.mapName=="TestMap"?0:state.mapName=="Construction"?2:state.mapName=="City"?3:-1;
         if(map<0) { Finish(); return; }
         elapsed=0; IsPlaying=true; mapTitle.text=state.mapName=="City"?"CITY":state.mapName=="Construction"?"CONSTRUCTION":state.mapName=="Desert"?"DESERT":"TEST MAP";
-        modeTitle.text=ClientMatchContext.State.IsDeathmatch ? "데스매치  /  개인전" : NetworkManager.Instance!=null && NetworkManager.Instance.LastMatchmakingMode==1?"랭크전  /  3 대 3":"팀 전투  /  3 대 3";
+        modeTitle.text=ClientMatchContext.Presentation.FreeForAll ? "데스매치  /  개인전" : NetworkManager.Instance!=null && NetworkManager.Instance.LastMatchmakingMode==1?"랭크전  /  3 대 3":"팀 전투  /  3 대 3";
         overlay.SetActive(true); overlay.transform.SetAsLastSibling(); overviewCamera.enabled=true; Evaluate(0);
     }
     public void Evaluate(float t)

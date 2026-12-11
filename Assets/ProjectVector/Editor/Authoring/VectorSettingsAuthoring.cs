@@ -91,7 +91,7 @@ public static class VectorSettingsAuthoring
             float y=0;section="";
             if(tab==1){Section(content,"이동 · 전투 · 스킬 · 음성",0,1060);y=62;for(int i=0;i<VectorInput.Actions.Length;i++){BindingRow(content,i,y);y+=72;}}
             else foreach(var d in definitions){if(section!=d.section){Section(content,d.section,y,1060);y+=62;section=d.section;}SettingRow(content,d,y);y+=76;}
-            if(tab==5){panel.voiceDevices=Text(content,"Voice devices","음성 연결 대기",10,y,1040,90,23,Ink);panel.inputDevice=Button(content,"Input device","입력 장치 변경",10,y+100,490,54,Control);panel.outputDevice=Button(content,"Output device","출력 장치 변경",530,y+100,490,54,Control);}
+            if(tab==5){panel.voiceDevices=Text(content,"Voice devices","마이크 입력 장치 확인 중\n게임 소리 출력 장치 확인 중",10,y,1040,90,23,Ink);panel.inputDevice=Button(content,"Input device","마이크 입력 장치 변경",10,y+100,490,54,Control);panel.outputDevice=Button(content,"Output device","게임 소리 출력 장치 변경",530,y+100,490,54,Control);}
         }
         var help=Box(panel.settings.transform,"Description",1215,145,635,815,new Color(.64f,.68f,.72f,.35f));
         Box(help.transform,"Rule",30,32,48,4,Red);panel.descriptionTitle=Text(help.transform,"Title","",30,60,575,100,39,Ink);

@@ -87,33 +87,6 @@ public class PlayerSpike : MonoBehaviour
 
         UpdateInteractionPrompt();
 
-        if (RoundManager.Instance != null &&
-            RoundManager.Instance.currentState == RoundManager.RoundState.Preparation)
-        {
-            if (VectorInput.Down("Interact"))
-                playerItem?.TryPickupLookedItem();
-
-            return;
-        }
-
-        if (VectorInput.Down("Interact"))
-        {
-            if (playerItem != null && playerItem.TryPickupLookedItem())
-                return;
-
-            if (hasSpike)
-            {
-                TryStartPlant();
-                return;
-            }
-
-            if (spikeInRange != null)
-            {
-                spikeInRange.TryStartDefuse();
-                return;
-            }
-        }
-
         if (VectorInput.Held("Interact"))
         {
             if (playerItem != null && playerItem.IsLookingAtPickupItem())
@@ -133,6 +106,18 @@ public class PlayerSpike : MonoBehaviour
             if (spikeInRange != null)
                 spikeInRange.CancelDefuse();
         }
+    }
+
+    // Called by PlayerItem so a single press cannot both drop and start an objective.
+    public bool TryBeginContextInteraction()
+    {
+        if (!isActiveAndEnabled || !IsLocalPlayer() || ClientMatchContext.State.IsDeathmatch) return false;
+        if (IsInteracting) return true;
+        if (RoundManager.Instance == null || RoundManager.Instance.currentState == RoundManager.RoundState.Preparation) return false;
+        SetPlantZone(SpikePlantZone.Contains(transform.position));
+        if (hasSpike && isInsidePlantZone) { TryStartPlant(); return true; }
+        if (!hasSpike && spikeInRange != null) { spikeInRange.TryStartDefuse(); return true; }
+        return false;
     }
 
     private void UpdateInteractionPrompt()

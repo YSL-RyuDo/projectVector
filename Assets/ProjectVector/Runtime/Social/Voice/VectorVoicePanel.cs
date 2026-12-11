@@ -76,7 +76,8 @@ public sealed class VectorVoicePanel : MonoBehaviour
         outputDeviceText.text = service.OutputDevice;
         inputVolume.SetValueWithoutNotify(service.InputVolume);
         outputVolume.SetValueWithoutNotify(service.OutputVolume);
-        inputDeviceButton.interactable = outputDeviceButton.interactable = service.Ready;
+        inputDeviceButton.interactable = NetworkManager.CanEditAccountSettings && VectorVoiceDevices.Choices(true).Count>0;
+        outputDeviceButton.interactable = NetworkManager.CanEditAccountSettings && VectorVoiceDevices.Choices(false).Count>0;
         var members = service.Participants.OrderByDescending(p => p.IsSelf).ThenBy(p => p.PlayerId).Take(accounts.Length).ToArray();
         // A departure/reorder must not redirect an in-flight drag or button release to another teammate.
         bool pointerBusy = Mouse.current != null && (Mouse.current.leftButton.isPressed || Mouse.current.leftButton.wasReleasedThisFrame);
@@ -124,10 +125,10 @@ public sealed class VectorVoicePanel : MonoBehaviour
         panel.SetActive(true); Cursor.lockState = CursorLockMode.None; Cursor.visible = true;
     }
     public static bool ShouldShow(string scene, bool authenticated, bool temporaryRoomVisible, bool privateRoomVisible) =>
-        ProjectVector.Core.SceneCatalog.CanShowVoice(scene, authenticated, true, temporaryRoomVisible, privateRoomVisible);
+        ProjectVector.Core.SceneCatalog.CanShowVoice(scene, authenticated, true, temporaryRoomVisible, privateRoomVisible, ClientMatchContext.Presentation.FreeForAll);
 
     public static bool ShouldShowContext(string scene, bool authenticated, bool gameplayVisible, bool readyRoom, bool privateRoom) =>
-        ProjectVector.Core.SceneCatalog.CanShowVoice(scene, authenticated, gameplayVisible, readyRoom, privateRoom);
+        ProjectVector.Core.SceneCatalog.CanShowVoice(scene, authenticated, gameplayVisible, readyRoom, privateRoom, ClientMatchContext.Presentation.FreeForAll);
 
     private bool RefreshVisibility()
     {
@@ -138,7 +139,8 @@ public sealed class VectorVoicePanel : MonoBehaviour
             network && network.CurrentLobbyRoomChatKind == LobbyRoomChatKind.ReadyRoom && partyView && partyView.activeInHierarchy,
             network && network.CurrentLobbyRoomChatKind == LobbyRoomChatKind.PrivateRoom && privateRoomView && privateRoomView.activeInHierarchy);
         if (openButton) openButton.gameObject.SetActive(show);
-        if (partyButton) partyButton.gameObject.SetActive(show && SceneNavigation.Current == ProjectVector.Core.ProjectScene.Lobby);
+        if (partyButton) partyButton.gameObject.SetActive(show && SceneNavigation.Current == ProjectVector.Core.ProjectScene.Lobby &&
+            !(privateRoomView && privateRoomView.activeInHierarchy));
         if (!show)
         {
             Close();

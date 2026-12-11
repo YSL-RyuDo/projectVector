@@ -16,9 +16,11 @@ public sealed class MatchLoadingPresentation : MonoBehaviour
     public void Present(MatchLoadingInfoData data)
     {
         var net=NetworkManager.Instance;
+        if (ClientMatchContext.Presentation.FreeForAll && DeathmatchView.Instance != null)
+        { DeathmatchView.Instance.ShowLoading(data, this); return; }
         var pick=FindFirstObjectByType<PickMapBackdrop>(FindObjectsInactive.Include);
-        mapTitle.text=(pick!=null && pick.SelectedMap==1?"DESERT":"TEST MAP")+"  /  3 대 3";
-        bool solo = ClientMatchContext.State.IsDeathmatch;
+        mapTitle.text=(net != null && !string.IsNullOrEmpty(net.CurrentMatchMap) ? net.CurrentMatchMap.ToUpperInvariant() : "MAP")+"  /  "+ClientMatchContext.Presentation.ModeLabel;
+        bool solo = ClientMatchContext.Presentation.FreeForAll;
         var roster = solo ? data.attackMembers.Concat(data.defenseMembers)
             .OrderByDescending(p => net != null && p.playerId == net.MyPlayerId).ToArray() : null;
         if (solo)
@@ -36,7 +38,7 @@ public sealed class MatchLoadingPresentation : MonoBehaviour
             cards[i].Present(member?.nickname??"",appearance,true,member!=null && net!=null && member.playerId==net.MyPlayerId);
             // Custom rooms/old servers may have no cosmetics snapshot. Never invent one.
             cards[i].nickname.text=member?.nickname??"빈 자리";
-            cards[i].caption.text=member==null?"":solo ? (net!=null && member.playerId==net.MyPlayerId?"나":"적") : i<3?"선 공격":"선 수비";
+            cards[i].caption.text=member==null?"":ClientMatchContext.Presentation.Role(net!=null && member.playerId==net.MyPlayerId, i<3);
             cards[i].concealed.SetActive(false);
             int id=member?.characterId??-1;
             portraits[i].sprite=id>=0&&id<characterArt.Length?characterArt[id]:null;

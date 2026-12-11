@@ -34,7 +34,13 @@ public sealed class VectorSettingRow : MonoBehaviour, IPointerEnterHandler, IPoi
     {
         bool editable=NetworkManager.CanEditAccountSettings;
         foreach(var control in new Selectable[]{slider,number,previous,next,capture})if(control!=null)control.interactable=editable;
-        if(binding){value.text=VectorInput.Label(key);return;}
+        if(binding){
+            // Preserve the saved legacy field while presenting the shared interaction binding.
+            if(key=="Drop"){gameObject.SetActive(false);return;}
+            int index=System.Array.IndexOf(VectorInput.Actions,key);
+            if(index>=0 && title!=null)title.text=VectorInput.Labels[index];
+            value.text=VectorInput.Label(key);return;
+        }
         var d=VectorSettingsData.Find(key);float v=VectorSettingsData.Get(key);
         if(slider!=null)slider.SetValueWithoutNotify(v);
         if(choiceMarks!=null)for(int i=0;i<choiceMarks.Length;i++)choiceMarks[i].color=i==Mathf.Clamp((int)v,0,choiceMarks.Length-1)?new Color(.94f,.23f,.32f):new Color(.25f,.28f,.32f);

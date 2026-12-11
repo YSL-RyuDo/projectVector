@@ -34,6 +34,8 @@ public partial class NetworkManager : MonoBehaviour
     private MatchManager matchManager;
     private ScoreboardData latestScoreboardData;
 
+    private bool matchBootstrapBusy;
+    public string CurrentMatchMap { get; private set; }
     private uint myPlayerId;
     public uint MyPlayerId => myPlayerId;
     public PlayerIdentity MyPlayer => FindPlayerIdentityById(myPlayerId);
@@ -41,6 +43,7 @@ public partial class NetworkManager : MonoBehaviour
     private string myUserId = "";
     public string MyUserId => myUserId;
     public bool IsConnected => client != null && client.IsConnected;
+    public bool IsConnecting => client != null && client.IsConnecting;
     public bool IsAuthenticated { get; private set; }
 
     private uint pendingReturnRoomId = 0;
@@ -107,15 +110,26 @@ public partial class NetworkManager : MonoBehaviour
             }
         };
 
-        client.Connect("127.0.0.1", 9000);
-        //client.Connect("211.247.47.240", 9000);
+        //client.Connect("127.0.0.1", 9000);
+        client.Connect("211.247.47.240", 9000);
+    }
+
+    public void RetryInitialConnection()
+    {
+        if (!IsConnected && !IsConnecting && !ReconnectBusy)
+            client.Connect(client.LastHost ?? "127.0.0.1", client.LastPort > 0 ? client.LastPort : 9000);
     }
 
     void Update()
     {
         UpdateReconnect();
-        while (true)
+        long packetStart = System.Diagnostics.Stopwatch.GetTimestamp();
+        int handled = 0;
+        // A minimum batch prevents low-FPS clients starving behind six movement streams.
+        // Beyond that batch, use a four-millisecond budget and preserve reliable FIFO order.
+        while (!matchBootstrapBusy && handled < 256 && (handled < 16 || (System.Diagnostics.Stopwatch.GetTimestamp() - packetStart) * 1000.0 / System.Diagnostics.Stopwatch.Frequency < 4.0))
         {
+            handled++;
             (ushort, byte[]) packet;
 
             lock (packetQueue)
@@ -913,6 +927,23 @@ public partial class NetworkManager : MonoBehaviour
             return;
         }
 
+        if (!matchManager.MapPrepared) { StartCoroutine(PrepareAndApplyMatch(data)); return; }
+        ApplyPreparedMatch(data);
+    }
+
+    System.Collections.IEnumerator PrepareAndApplyMatch(GameAllReadyData data)
+    {
+        matchBootstrapBusy = true;
+        try {
+            yield return matchManager.PrepareMap(data.mapName);
+            if (!matchManager.MapPrepared) { Debug.LogError("[MAP PRELOAD] Match setup failed"); yield break; }
+            ApplyPreparedMatch(data);
+        }
+        finally { matchBootstrapBusy = false; }
+    }
+
+    void ApplyPreparedMatch(GameAllReadyData data)
+    {
         matchManager.OnRecvGameAllReady(
             data
         );
@@ -1405,10 +1436,11 @@ public partial class NetworkManager : MonoBehaviour
         => SendTrackedHit(targetPlayerId, isHeadshot ? (byte)1 : (byte)0, shot, pellet);
 
     // Wire regions stay 0=body, 1=head, 2=legs; authored HitPart values differ.
-    public void SendTrackedHit(uint targetPlayerId, byte hitZone, uint shot, byte pellet, Vector3? point = null)
+    public void SendTrackedHit(uint targetPlayerId, byte hitZone, uint shot, byte pellet, Vector3? point = null, double targetSample = 0)
     {
         if (shot == 0 || hitZone > 2) return;
-        byte[] packet = new byte[point.HasValue ? 26 : 14];
+        bool rewound = point.HasValue && targetSample > 0 && double.IsFinite(targetSample);
+        byte[] packet = new byte[point.HasValue ? (rewound ? 34 : 26) : 14];
         Buffer.BlockCopy(BitConverter.GetBytes((ushort)packet.Length), 0, packet, 0, 2);
         Buffer.BlockCopy(BitConverter.GetBytes((ushort)PacketType.PKT_CS_HIT), 0, packet, 2, 2);
         Buffer.BlockCopy(BitConverter.GetBytes(targetPlayerId), 0, packet, 4, 4);
@@ -1420,6 +1452,7 @@ public partial class NetworkManager : MonoBehaviour
             Buffer.BlockCopy(BitConverter.GetBytes(point.Value.x), 0, packet, 14, 4);
             Buffer.BlockCopy(BitConverter.GetBytes(point.Value.y), 0, packet, 18, 4);
             Buffer.BlockCopy(BitConverter.GetBytes(point.Value.z), 0, packet, 22, 4);
+            if (rewound) Buffer.BlockCopy(BitConverter.GetBytes(targetSample), 0, packet, 26, 8);
         }
         // Bounded even if a server rejects all requests; no speculative player hit marker.
         if (pendingTrackedHits.Count >= 2048) pendingTrackedHits.Clear();
@@ -1628,6 +1661,7 @@ public partial class NetworkManager : MonoBehaviour
 
         if (TopInfoUI.Instance != null)
         {
+            TopInfoUI.Instance.SetCurrentRoundRole(currentRound);
             TopInfoUI.Instance.SetScoreByTeam(scoreA, scoreB);
             TopInfoUI.Instance.SetGameDescription("구매 단계");
         }
@@ -2225,6 +2259,7 @@ public partial class NetworkManager : MonoBehaviour
         AccountSettings?.Tick(IsConnected && IsAuthenticated && !ReconnectBusy, Time.unscaledTime);
         AccountSettings?.Store();
         Debug.Log("[NETWORK] OnApplicationQuit");
+        client?.FlushBeforeExit(250);
         client?.Close();
     }
 

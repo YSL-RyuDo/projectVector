@@ -56,6 +56,7 @@ public partial class NetworkManager
         offset += 4;
 
         state.mapName = Packet.ReadFixedString(body, offset, 32);
+        CurrentMatchMap = state.mapName;
         offset += 32;
 
         byte team = body[offset];
@@ -65,7 +66,16 @@ public partial class NetworkManager
             var match = ClientMatchContext.State;
             if (!match.IsDeathmatch || match.MatchId != state.roomId)
                 match.BeginMatch(ClientMatchMode.Deathmatch, state.roomId);
+            LastMatchmakingMode = 3;
             team &= 0x7f;
+        }
+        else
+        {
+            // The authoritative pick packet wins over the previous lobby selection.
+            if (LastMatchmakingMode == 3) LastMatchmakingMode = 0;
+            var match = ClientMatchContext.State;
+            if (match.MatchId != state.roomId || match.IsDeathmatch)
+                match.BeginMatch(LastMatchmakingMode == 1 ? ClientMatchMode.Ranked : ClientMatchMode.Standard, state.roomId);
         }
         state.myTeam = (RoomSlotTeam)team;
         offset += 1;
@@ -170,6 +180,8 @@ public partial class NetworkManager
 
         data.roomId = BitConverter.ToUInt32(body, offset);
         offset += 4;
+        if (LastMatchmakingMode == 3 && (!ClientMatchContext.State.IsDeathmatch || ClientMatchContext.State.MatchId != data.roomId))
+            ClientMatchContext.State.BeginMatch(ClientMatchMode.Deathmatch, data.roomId);
 
         data.attackTeam = body[offset];
         offset += 1;

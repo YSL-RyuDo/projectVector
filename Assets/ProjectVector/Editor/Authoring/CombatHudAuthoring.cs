@@ -194,6 +194,7 @@ public static class CombatHudAuthoring
         if(slider.handleRect)slider.handleRect.gameObject.SetActive(false);
         MoveText(feedback,"spikeProgressText",progress.transform,0,30,400,34,22,Color.white);
         var result=Get<GameObject>(feedback,"roundResultPanel");Move(result.transform,result.transform.parent,0,245,520,136);ClearFace(result.transform);
+        var legacyResult=result.transform.Find("ResultBackground");if(legacyResult)legacyResult.gameObject.SetActive(false);
         Shape(result.transform,"ResultPlate",0,0,520,136,Dark).transform.SetAsFirstSibling();Box(result.transform,"ResultRule",0,64,440,2,Muted);
         MoveText(feedback,"resultTitleText",result.transform,-40,25,390,48,34,Ice);MoveText(feedback,"resultReasonText",result.transform,0,-22,460,30,19,Muted);MoveText(feedback,"resultScoreText",result.transform,200,25,90,42,24,Color.white);
         var root=Get<GameObject>(prompt,"root");Move(root.transform,root.transform.parent,0,-282,420,72);ClearFace(root.transform);Shape(root.transform,"PromptPlate",0,0,420,72,Dark).transform.SetAsFirstSibling();

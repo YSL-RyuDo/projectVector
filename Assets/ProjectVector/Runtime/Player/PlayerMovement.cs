@@ -8,24 +8,25 @@ using static UnityEngine.Rendering.DebugUI;
 [DefaultExecutionOrder(-100)]
 public class PlayerMovement : MonoBehaviour
 {
-    #region ë³€ìˆ˜, í”„ë¡œí¼í‹°
+    #region º¯¼ö, ÇÁ·ÎÆÛÆ¼
     // Movement
     [SerializeField] private float _speed = 5f;
     [SerializeField] private float _gravity = -20f;
     [SerializeField] private float _jumpPower = 8f;
 
-    // ì™¸ë¶€ ë³€ê²½ìš©
+    // ¿ÜºÎ º¯°æ¿ë
     public bool CanMove = true;
 
-    // Network (Receive - ì›ê²© í”Œë ˆì´ì–´ ë™ê¸°í™”ìš© ë³€ìˆ˜)
+    // Network (Receive - ¿ø°İ ÇÃ·¹ÀÌ¾î µ¿±âÈ­¿ë º¯¼ö)
     private Vector3 _targetPosition;
+    public double RenderedSampleTime { get; private set; }
     private readonly RemoteMotionBuffer remoteMotion = new RemoteMotionBuffer();
     private float _targetYaw;
     private float _targetPitch;
     private float lastSentPitch;
 
     [SerializeField] private float pitchSendThreshold = 1.0f;
-    [SerializeField] private float _lerpSpeed = 15f; // ì›ê²© ìºë¦­í„° ì´ë™ ë¶€ë“œëŸ¬ì›€ ê°•ë„
+    [SerializeField] private float _lerpSpeed = 15f; // ¿ø°İ Ä³¸¯ÅÍ ÀÌµ¿ ºÎµå·¯¿ò °­µµ
 
     private CharacterController _cc;
     private FPSCameraLook _cam;
@@ -35,7 +36,7 @@ public class PlayerMovement : MonoBehaviour
     private FootstepManager _footstepManager;
 
     private float _verticalVelocity;
-    [SerializeField] private bool _isMine; // ë‚´ ìºë¦­í„°ì¸ì§€ ì—¬ë¶€ ì €ì¥
+    [SerializeField] private bool _isMine; // ³» Ä³¸¯ÅÍÀÎÁö ¿©ºÎ ÀúÀå
 
     public event Action OnJumpEvent;
 
@@ -56,14 +57,14 @@ public class PlayerMovement : MonoBehaviour
     private Vector3 _standingPos;
     private Vector3 _crouchingPos;
 
-    [Header("ì¹´ë©”ë¼ ë†’ì´ ì„¤ì •")]
-    [SerializeField] private float _crouchHeightOffset = 0.5f; // ì–¼ë§ˆë‚˜ ë‚´ë¦´ì§€
-    [SerializeField] private float _crouchSpeed = 8f;         // ì¹´ë©”ë¼ ì›€ì§ì„ ì†ë„
+    [Header("Ä«¸Ş¶ó ³ôÀÌ ¼³Á¤")]
+    [SerializeField] private float _crouchHeightOffset = 0.5f; // ¾ó¸¶³ª ³»¸±Áö
+    [SerializeField] private float _crouchSpeed = 8f;         // Ä«¸Ş¶ó ¿òÁ÷ÀÓ ¼Óµµ
 
-    [Header("1ì¸ì¹­ íŒ” ëª¨ë¸")]
+    [Header("1ÀÎÄª ÆÈ ¸ğµ¨")]
     [SerializeField] private GameObject firstPersonArmModel;
 
-    [Header("3ì¸ì¹­ ëª¨ë¸")]
+    [Header("3ÀÎÄª ¸ğµ¨")]
     [SerializeField] private GameObject modelTransform;
 
     private int _currentAnimIndex = -1;
@@ -108,6 +109,21 @@ public class PlayerMovement : MonoBehaviour
         standingCapsuleCenter = _cc.center;
         standingStepOffset = _cc.stepOffset;
         _cam = GetComponentInChildren<FPSCameraLook>(true);
+        // Initial network respawn can run before Start. Cache authored eye height now.
+        if (_cam != null)
+        {
+            _standingPos =
+                _cam.transform.localPosition;
+
+            _crouchingPos =
+                _standingPos -
+                new Vector3(
+                    0f,
+                    _crouchHeightOffset / Mathf.Max(0.01f, Mathf.Abs(_cam.transform.parent.lossyScale.y)),
+                    0f
+                );
+        }
+
 
         // Older authored/test prefabs may not yet serialize the new model reference.
         if (modelTransform == null)
@@ -149,16 +165,6 @@ public class PlayerMovement : MonoBehaviour
             lastSentPitch = _cam.GetPitch();
             _targetPitch = _cam.GetPitch();
 
-            _standingPos =
-                _cam.transform.localPosition;
-
-            _crouchingPos =
-                _standingPos -
-                new Vector3(
-                    0f,
-                    _crouchHeightOffset / Mathf.Max(0.01f, Mathf.Abs(_cam.transform.parent.lossyScale.y)),
-                    0f
-                );
         }
         else
         {
@@ -172,26 +178,59 @@ public class PlayerMovement : MonoBehaviour
             _targetPitch = 0f;
 
             Debug.LogError(
-                $"[PLAYER MOVEMENT] FPSCameraLookê°€ ì—†ìŠµë‹ˆë‹¤. object={name}"
+                $"[PLAYER MOVEMENT] FPSCameraLook°¡ ¾ø½À´Ï´Ù. object={name}"
             );
         }
     }
     
     void Update()
     {
+        RestoreAimPose();
         // Menus block local input, never remote simulation or state replication.
         if (_isMine)
         {
-            // "ë‚´ ìºë¦­í„°"ë¼ë©´ ì§ì ‘ ì¡°ì¢…í•˜ê³  ì„œë²„ë¡œ íŒ¨í‚· ì „ì†¡
+            // "³» Ä³¸¯ÅÍ"¶ó¸é Á÷Á¢ Á¶Á¾ÇÏ°í ¼­¹ö·Î ÆĞÅ¶ Àü¼Û
             movement();
             TrySendMoveState();
         }
         else
         {
-            // "ì›ê²© ìºë¦­í„°"ë¼ë©´ ì„œë²„ì—ì„œ ë°›ì€ ì •ë³´ë¡œ ë¶€ë“œëŸ½ê²Œ ì´ë™
+            // "¿ø°İ Ä³¸¯ÅÍ"¶ó¸é ¼­¹ö¿¡¼­ ¹ŞÀº Á¤º¸·Î ºÎµå·´°Ô ÀÌµ¿
             SyncRemotePlayerMovement();
         }
     }
+
+    private Transform aimChest;
+    private Quaternion chestBaseRotation;
+    private bool chestCorrected;
+
+    private void RestoreAimPose()
+    {
+        if (chestCorrected && aimChest != null) aimChest.localRotation = chestBaseRotation;
+        chestCorrected = false;
+    }
+
+    private void LateUpdate()
+    {
+        if (_animator == null || _cam == null || _playerItem == null || !_playerItem.IsHeldWeaponVisible) return;
+        var weapon = _playerItem.GetCurrentWeapon();
+        if (weapon == null || weapon.GetWeaponType() == WeaponData.WeaponType.Knife) return;
+        if (aimChest == null)
+        {
+            if (_animator.isHuman) aimChest = _animator.GetBoneTransform(HumanBodyBones.Chest);
+            if (aimChest == null)
+                foreach (var bone in _animator.GetComponentsInChildren<Transform>())
+                    if (bone.name == "CH_Chest" || bone.name == "Spine1" || bone.name == "mixamorig:Spine1" || bone.name == "Character1_Spine1" || bone.name == "Chest")
+                    { aimChest = bone; break; }
+        }
+        if (aimChest == null) return;
+        chestBaseRotation = aimChest.localRotation;
+        float pitch = Mathf.DeltaAngle(0, _cam.transform.localEulerAngles.x);
+        aimChest.rotation = Quaternion.AngleAxis(Mathf.Clamp(pitch, -60f, 60f), transform.right) * aimChest.rotation;
+        chestCorrected = true;
+    }
+
+    private void OnDisable() => RestoreAimPose();
 
     private void CacheElectricShockIfNeeded()
     {
@@ -235,7 +274,7 @@ public class PlayerMovement : MonoBehaviour
                     _gravity * Time.deltaTime;
             }
 
-            // ìˆ˜í‰ ì´ë™ì€ ë§‰ê³ , ê³µì¤‘ì´ë©´ ì¤‘ë ¥ë§Œ ì ìš©
+            // ¼öÆò ÀÌµ¿Àº ¸·°í, °øÁßÀÌ¸é Áß·Â¸¸ Àû¿ë
             MoveAndResolveCeiling(
                 Vector3.up *
                 _verticalVelocity *
@@ -270,7 +309,7 @@ public class PlayerMovement : MonoBehaviour
         );
     }
 
-    // ë¡œì»¬ í”Œë ˆì´ì–´(ë‚˜)ì˜ ì§ì ‘ì ì¸ ì¡°ì¢… ë¡œì§
+    // ·ÎÄÃ ÇÃ·¹ÀÌ¾î(³ª)ÀÇ Á÷Á¢ÀûÀÎ Á¶Á¾ ·ÎÁ÷
     private void movement()
     {
         PlanarSpeed = 0f;
@@ -409,13 +448,7 @@ public class PlayerMovement : MonoBehaviour
             _isCrouching
         );
 
-        if (_isMine && isGrounded && isMoving)
-        {
-            if (_footstepManager != null)
-            {
-                _footstepManager.PlayFootstep();
-            }
-        }
+        if (_isMine) _footstepManager?.UpdateMotion(isGrounded, isMoving, _isCrouching, PlanarSpeed);
     }
 
     private float GetPlanarMoveSpeed()
@@ -491,13 +524,13 @@ public class PlayerMovement : MonoBehaviour
             return;
         }
 
-        // ì¹¼ ì• ë‹ˆë©”ì´ì…˜ êµ¬ì—­ìœ¼ë¡œ ë§ì¶¤
+        // Ä® ¾Ö´Ï¸ŞÀÌ¼Ç ±¸¿ªÀ¸·Î ¸ÂÃã
         _animator.SetInteger(
             "WeaponType",
             2
         );
 
-        // ì´ì „ Triggerê°€ ë‚¨ì•„ ìˆì„ ê²½ìš° ì •ë¦¬
+        // ÀÌÀü Trigger°¡ ³²¾Æ ÀÖÀ» °æ¿ì Á¤¸®
         _animator.ResetTrigger(
             "Knife_Attack"
         );
@@ -514,7 +547,7 @@ public class PlayerMovement : MonoBehaviour
         );
     }
 
-    // ì™¸ë¶€(NetworkManager ë“± íŒ¨í‚· ìˆ˜ì‹ ë¶€)ì—ì„œ í˜¸ì¶œí•´ ì¤„ í•¨ìˆ˜
+    // ¿ÜºÎ(NetworkManager µî ÆĞÅ¶ ¼ö½ÅºÎ)¿¡¼­ È£ÃâÇØ ÁÙ ÇÔ¼ö
     public void OnReceiveRemoteMove(
     Vector3 serverPos,
     float serverYaw,
@@ -575,16 +608,7 @@ public class PlayerMovement : MonoBehaviour
         // Animation follows the buffered pose in SyncRemotePlayerMovement only.
         // Applying fresh packets here replays jump triggers against older poses.
 
-        // ë°œì†Œë¦¬ ì²˜ë¦¬
-        bool remoteIsGrounded = (serverAnimIndex % 6 != 5);
-
-        if (remoteIsGrounded && _remoteIsMoving)
-        {
-            if (_footstepManager != null)
-            {
-                _footstepManager.PlayFootstep();
-            }
-        }
+        // ¹ß¼Ò¸® Ã³¸®
     }
 
     private void ApplyAnimationIndexFromServer(byte animIndex)
@@ -605,23 +629,23 @@ public class PlayerMovement : MonoBehaviour
         int weaponTypeForAnimator;
         int rawMoveState;
 
-        // ì• ë‹ˆë©”ì´ì…˜ ì¸ë±ìŠ¤ ìì²´ì—ì„œ
-        // ë¬´ê¸° ì¢…ë¥˜ì™€ ì´ë™ ìƒíƒœë¥¼ ë¶„ë¦¬í•œë‹¤.
+        // ¾Ö´Ï¸ŞÀÌ¼Ç ÀÎµ¦½º ÀÚÃ¼¿¡¼­
+        // ¹«±â Á¾·ù¿Í ÀÌµ¿ »óÅÂ¸¦ ºĞ¸®ÇÑ´Ù.
         if (animIndex <= 5)
         {
-            // 0 ~ 5: ê¶Œì´
+            // 0 ~ 5: ±ÇÃÑ
             weaponTypeForAnimator = 0;
             rawMoveState = animIndex;
         }
         else if (animIndex <= 11)
         {
-            // 6 ~ 11: ê¸´ ì´
+            // 6 ~ 11: ±ä ÃÑ
             weaponTypeForAnimator = 1;
             rawMoveState = animIndex - 6;
         }
         else
         {
-            // 12 ~ 17: ì¹¼
+            // 12 ~ 17: Ä®
             weaponTypeForAnimator = 2;
             rawMoveState = animIndex - 12;
         }
@@ -637,10 +661,10 @@ public class PlayerMovement : MonoBehaviour
             weaponTypeForAnimator
         );
 
-        // ì„ì‹œ ì£¼ì„ ì²˜ë¦¬: íŒ” ëª¨ë¸ê¹Œì§€ ì• ë‹ˆë©”ì´ì…˜ì´ ë³€ê²½ë˜ì–´ ì¡°ì¤€ ì‹œ ìœ„ì¹˜ê°€ ë§ì§€ ì•ŠëŠ” ë¬¸ì œ ë°œìƒ.
+        // ÀÓ½Ã ÁÖ¼® Ã³¸®: ÆÈ ¸ğµ¨±îÁö ¾Ö´Ï¸ŞÀÌ¼ÇÀÌ º¯°æµÇ¾î Á¶ÁØ ½Ã À§Ä¡°¡ ¸ÂÁö ¾Ê´Â ¹®Á¦ ¹ß»ı.
         //_armAnimator?.SetInteger("WeaponType", weaponTypeForAnimator);
 
-        // í˜„ì¬ êµ¬ì¡°ì—ì„œ 10ë²ˆì€ ê¸´ ì´ ì¡°ì¤€ ìƒíƒœ
+        // ÇöÀç ±¸Á¶¿¡¼­ 10¹øÀº ±ä ÃÑ Á¶ÁØ »óÅÂ
         bool isAiming = animIndex == 10;
 
         _animator.SetBool(
@@ -674,12 +698,12 @@ public class PlayerMovement : MonoBehaviour
             }
             else
             {
-                // ì›ê²© í”Œë ˆì´ì–´ì—ê²Œ ë‚´ í‚¤ë³´ë“œ ì…ë ¥ì„ ì‚¬ìš©í•˜ë©´ ì•ˆ ëœë‹¤.
+                // ¿ø°İ ÇÃ·¹ÀÌ¾î¿¡°Ô ³» Å°º¸µå ÀÔ·ÂÀ» »ç¿ëÇÏ¸é ¾È µÈ´Ù.
                 rawMoveState = _remoteIsMoving ? 1 : 0;
             }
         }
 
-        // 5ëŠ” ê° ë¬´ê¸° êµ¬ì—­ì˜ ì í”„ ìƒíƒœë‹¤.
+        // 5´Â °¢ ¹«±â ±¸¿ªÀÇ Á¡ÇÁ »óÅÂ´Ù.
         if (rawMoveState == 5)
         {
             if (isIndexChanged)
@@ -720,7 +744,7 @@ public class PlayerMovement : MonoBehaviour
 
         if (isWeaponChanged)
         {
-            // ë¬´ê¸°ê°€ ë³€ê²½ëœ ìˆœê°„ì—ëŠ” ì¦‰ì‹œ ë³€ê²½
+            // ¹«±â°¡ º¯°æµÈ ¼ø°£¿¡´Â Áï½Ã º¯°æ
             _animator.SetFloat(
                 "MoveState",
                 targetMoveStateValue
@@ -728,7 +752,7 @@ public class PlayerMovement : MonoBehaviour
         }
         else
         {
-            // ê°™ì€ ë¬´ê¸° ë‚´ ì´ë™ ë³€ê²½ì€ ë¶€ë“œëŸ½ê²Œ ì²˜ë¦¬
+            // °°Àº ¹«±â ³» ÀÌµ¿ º¯°æÀº ºÎµå·´°Ô Ã³¸®
             _animator.SetFloat(
                 "MoveState",
                 targetMoveStateValue,
@@ -741,6 +765,7 @@ public class PlayerMovement : MonoBehaviour
     private void SyncRemotePlayerMovement()
     {
         if (!remoteMotion.Sample(Time.realtimeSinceStartupAsDouble, out var pose)) return;
+        RenderedSampleTime=pose.time;
         _targetPosition=pose.position; _targetYaw=pose.yaw; _targetPitch=pose.pitch;
         _targetAnimIndex=pose.animation; _isCrouching=pose.crouching;
         ApplyCapsulePosture();
@@ -764,12 +789,8 @@ public class PlayerMovement : MonoBehaviour
                     0f
                 );
 
-            camTransform.localRotation =
-                Quaternion.Lerp(
-                    camTransform.localRotation,
-                    targetCamRot,
-                    Time.deltaTime * _lerpSpeed
-                );
+            // Position, yaw and pitch already share the interpolated network sample.
+            camTransform.localRotation = targetCamRot;
 
             Vector3 targetCameraPosition =
                 _isCrouching
@@ -784,6 +805,8 @@ public class PlayerMovement : MonoBehaviour
                 );
         }
 
+        float renderedSpeed = Vector3.Distance(prevPosition, transform.position) / Mathf.Max(Time.deltaTime, .001f);
+        _footstepManager?.UpdateMotion(_targetAnimIndex % 6 != 5, renderedSpeed > .1f, _isCrouching, renderedSpeed);
         ApplyAnimationIndexFromServer(_targetAnimIndex);
     }
 
@@ -806,12 +829,12 @@ public class PlayerMovement : MonoBehaviour
 
         if (_currentAnimIndex % 6 != newIndex)
         {
-            string stateName = "ì •ì§€";
-            if (newIndex == 1) stateName = "ê±·ê¸°";
-            if (newIndex == 2) stateName = "ì•‰ê¸°";
-            if (newIndex == 3) stateName = "ì•‰ì•„ì„œ ê±·ê¸°";
+            string stateName = "Á¤Áö";
+            if (newIndex == 1) stateName = "°È±â";
+            if (newIndex == 2) stateName = "¾É±â";
+            if (newIndex == 3) stateName = "¾É¾Æ¼­ °È±â";
 
-            Debug.Log($"[{gameObject.name}] ì• ë‹ˆë©”ì´ì…˜ ìƒíƒœ ë³€ê²½ -> {stateName} | IsMine: {_isMine}");
+            Debug.Log($"[{gameObject.name}] ¾Ö´Ï¸ŞÀÌ¼Ç »óÅÂ º¯°æ -> {stateName} | IsMine: {_isMine}");
         }
     }
 
@@ -822,7 +845,7 @@ public class PlayerMovement : MonoBehaviour
             int weaponOffset =
                 GetWeaponAnimOffset();
 
-            // ìŠ¤í„´ ì¤‘ì—ëŠ” í˜„ì¬ ë¬´ê¸° ê¸°ì¤€ Idle ì• ë‹ˆë©”ì´ì…˜ ê³ ì •
+            // ½ºÅÏ Áß¿¡´Â ÇöÀç ¹«±â ±âÁØ Idle ¾Ö´Ï¸ŞÀÌ¼Ç °íÁ¤
             if (IsStunned())
                 return weaponOffset + 0;
 
@@ -962,7 +985,7 @@ public class PlayerMovement : MonoBehaviour
         SetFirstPersonArmsVisible(isMine);
 
         Debug.Log(
-            $"[ì™¸ë¶€ í˜¸ì¶œ] SetLocalPlayer í˜¸ì¶œ. " +
+            $"[¿ÜºÎ È£Ãâ] SetLocalPlayer È£Ãâ. " +
             $"object={gameObject.name}, " +
             $"isMine={isMine}"
         );
@@ -1034,7 +1057,7 @@ public class PlayerMovement : MonoBehaviour
 
         bool crouchingChanged =_isCrouching !=lastSentCrouching;
 
-        if (!positionChanged &&!yawChanged &&!pitchChanged &&!animChanged &&!crouchingChanged && now-lastSendTime<0.20f)
+        if (!positionChanged &&!yawChanged &&!pitchChanged &&!animChanged &&!crouchingChanged && now-lastSendTime<0.10f)
         {
             return;
         }
@@ -1099,12 +1122,12 @@ public class PlayerMovement : MonoBehaviour
 
     public void ResetNetworkInterpolation()
     {
-        remoteMotion.Clear();
+        remoteMotion.Clear(); RenderedSampleTime=0;
     }
 
     public void ResetAfterRespawn(float spawnYaw)
     {
-        remoteMotion.Clear();
+        remoteMotion.Clear(); RenderedSampleTime=0;
         _verticalVelocity = -2f;
         _isCrouching = false;
         PlanarSpeed = 0f;
@@ -1142,7 +1165,7 @@ public class PlayerMovement : MonoBehaviour
 
         if (_cam != null)
         {
-            // ê´€ì „ ì¤‘ ë³€ê²½ëœ ì¹´ë©”ë¼ ìœ„ì¹˜ ì œê±°
+            // °üÀü Áß º¯°æµÈ Ä«¸Ş¶ó À§Ä¡ Á¦°Å
             _cam.transform.localPosition =
                 _standingPos;
 
@@ -1161,13 +1184,11 @@ public class PlayerMovement : MonoBehaviour
 
     public void ResetMoveSpeedState()
     {
-        ClearSpeedBuff();
-
-        // ì‚¬ë§ ì „ì— ADS ì¤‘ì´ì—ˆë”ë¼ë„ ë¬´ì¡°ê±´ í•´ì œ
+        // »ç¸Á Àü¿¡ ADS ÁßÀÌ¾ú´õ¶óµµ ¹«Á¶°Ç ÇØÁ¦
         isADS = false;
 
-        // í˜„ì¬ ì¥ì°© ë¬´ê¸°ì˜ ë¬´ê²ŒëŠ” ìœ ì§€í•˜ê³ 
-        // ADS ê°ì†ë§Œ ì œê±°í•´ì„œ ë‹¤ì‹œ ê³„ì‚°
+        // ÇöÀç ÀåÂø ¹«±âÀÇ ¹«°Ô´Â À¯ÁöÇÏ°í
+        // ADS °¨¼Ó¸¸ Á¦°ÅÇØ¼­ ´Ù½Ã °è»ê
         if (weaponWeight < 1f)
             weaponWeight = 1f;
 
@@ -1235,46 +1256,6 @@ public class PlayerMovement : MonoBehaviour
             $"multiplier={_externalSpeedMultiplier}, " +
             $"currentMoveSpeed={currentMoveSpeed}"
         );
-    }
-
-    private Coroutine _speedBuffCoroutine;
-
-    /// <summary>
-    /// ì¼ì • ì‹œê°„ ë™ì•ˆ ì™¸ë¶€ ì´ë™ ì†ë„ ë°°ìœ¨ ë²„í”„ë¥¼ ì ìš©í•©ë‹ˆë‹¤.
-    /// </summary>
-    /// <param name="multiplier">ì†ë„ ë°°ìœ¨ (ì˜ˆ: 2ë°°)</param>
-    /// <param name="duration">ì§€ì† ì‹œê°„(ì´ˆ)</param>
-    public void ApplySpeedBuff(float multiplier, float duration)
-    {
-        if (duration <= 0f) return;
-
-        if (_speedBuffCoroutine != null)
-        {
-            StopCoroutine(_speedBuffCoroutine);
-        }
-
-        _speedBuffCoroutine = StartCoroutine(SpeedBuffRoutine(multiplier, duration));
-    }
-
-    private IEnumerator SpeedBuffRoutine(float multiplier, float duration)
-    {
-        SetExternalSpeedMultiplier(multiplier);
-
-        yield return new WaitForSeconds(duration);
-
-        SetExternalSpeedMultiplier(1f);
-        _speedBuffCoroutine = null;
-    }
-
-    public void ClearSpeedBuff()
-    {
-        if (_speedBuffCoroutine != null)
-        {
-            StopCoroutine(_speedBuffCoroutine);
-            _speedBuffCoroutine = null;
-        }
-
-        SetExternalSpeedMultiplier(1f);
     }
 
     public void SetExternalJumpMultiplier(float multiplier)

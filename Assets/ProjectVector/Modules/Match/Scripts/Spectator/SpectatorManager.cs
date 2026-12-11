@@ -502,7 +502,7 @@ public class SpectatorManager : MonoBehaviour
                 );
             }
 
-            playerItem.SetADSVisualFromServer(snapshot.isADS);
+
         }
 
         FPSCameraLook targetLook = target.GetComponentInChildren<FPSCameraLook>(true);
@@ -519,7 +519,11 @@ public class SpectatorManager : MonoBehaviour
         }
 
         if (playerItem != null)
+        {
+            // Enabling the authored arms runs Weapon.OnEnable and clears ADS first.
+            playerItem.SetADSVisualFromServer(snapshot.isADS);
             playerItem.RefreshRemoteReloadAnimation();
+        }
 
         RefreshSpectatorUI(target, snapshot);
 

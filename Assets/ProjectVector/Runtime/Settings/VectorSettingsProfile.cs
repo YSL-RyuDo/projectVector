@@ -36,6 +36,8 @@ public static class VectorSettingsProfile
         int count=5+VectorInput.Actions.Length;
         foreach(var d in VectorSettingsData.All.Where(d=>!d.Video)){
             count++;
+            // PVSET1 profiles saved before category audio keep every existing preference.
+            if(VectorAudio.Keys.Contains(d.key) && !fields.ContainsKey(d.key))fields.Add(d.key,d.initial.ToString("R",Culture));
             if(!fields.TryGetValue(d.key,out string s)||!float.TryParse(s,NumberStyles.Float,Culture,out float v)||float.IsNaN(v)||float.IsInfinity(v)||v<d.min||v>d.max)return false;
             if(d.step>=1&&v!=Mathf.Round(v))return false;
         }
@@ -69,6 +71,7 @@ public static class VectorSettingsProfile
             PlayerPrefs.SetInt("Vector.Display.Height",int.Parse(fields["DisplayHeight"],Culture));
             PlayerPrefs.SetInt("Vector.Display.Mode",int.Parse(fields["DisplayMode"],Culture));
             foreach(string device in new[]{"InputDevice","OutputDevice"})PlayerPrefs.SetString("VectorVoice."+device,Encoding.UTF8.GetString(Convert.FromBase64String(fields[device])));
+            VectorGameAudioOutput.Apply(VectorVoiceDevices.PreferredId(false));
             VectorVoiceChat.Instance?.ReloadAccountPreferences();
             VectorSettingsPanel.Instance?.ReloadAccountSettings();
             PlayerPrefs.Save();return true;
