@@ -1,7 +1,10 @@
+using System.Collections;
+using System.Collections.Generic;
 using UnityEngine;
 
 public class MovementSpeedItem : UsableItem
 {
+    private static readonly Dictionary<PlayerMovement, Coroutine> ActiveBuffs = new();
     [Header("Speed Buff Settings")]
     [Tooltip("이동 속도 배율 (기본 2배)")]
     [SerializeField] private float speedMultiplier = 2f;
@@ -53,8 +56,26 @@ public class MovementSpeedItem : UsableItem
 
         if (pm != null)
         {
-            pm.ApplySpeedBuff(speedMultiplier, buffDuration);
+            if (ActiveBuffs.TryGetValue(pm, out Coroutine running) && running != null)
+            {
+                pm.StopCoroutine(running);
+            }
+
+            ActiveBuffs[pm] = pm.StartCoroutine(ApplySpeedBuffRoutine(pm, speedMultiplier, buffDuration));
             Debug.Log($"[MovementSpeedItem] {player.name}에게 이동 속도 {speedMultiplier}배 버프 적용 ({buffDuration}초 동안)");
+        }
+    }
+
+    private static IEnumerator ApplySpeedBuffRoutine(PlayerMovement pm, float multiplier, float duration)
+    {
+        pm.SetExternalSpeedMultiplier(multiplier);
+
+        yield return new WaitForSeconds(duration);
+
+        if (pm != null)
+        {
+            pm.SetExternalSpeedMultiplier(1f);
+            ActiveBuffs.Remove(pm);
         }
     }
 }
