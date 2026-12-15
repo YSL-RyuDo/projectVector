@@ -19,6 +19,37 @@ public class MapInfo : MonoBehaviour
     public Transform ActiveSpikeSpawnPoint => UsesDemolitionRules ? spikeSpawnPoint : null;
     private bool requestedBarriersActive;
 
+    [SerializeField] private Material matchSky;
+    [SerializeField] private AudioSource ambience;
+    [SerializeField] private UnityEngine.Rendering.Volume atmosphere;
+    private Material previousSky;
+    private bool skyApplied;
+
+    // Warm-up and pick previews can instantiate the same prefab before play.
+    public void ApplyMatchSky()
+    {
+        if (!matchSky || !isActiveAndEnabled || skyApplied) return;
+        previousSky = RenderSettings.skybox;
+        RenderSettings.skybox = matchSky;
+        skyApplied = true;
+        if (atmosphere) atmosphere.enabled = true;
+        if (ambience && Application.isPlaying)
+        {
+            VectorAudio.Route(ambience, "EffectsVolume");
+            ambience.Play();
+        }
+    }
+
+    private void RestoreMatchSky()
+    {
+        if (!skyApplied) return;
+        if (ambience && Application.isPlaying) ambience.Stop();
+        if (atmosphere) atmosphere.enabled = false;
+        if (RenderSettings.skybox == matchSky) RenderSettings.skybox = previousSky;
+        previousSky = null;
+        skyApplied = false;
+    }
+
     private void Awake()
     {
         // 기존 프리팹에 저장된 폭파전 차단막 상태를 보존한다.
@@ -33,6 +64,7 @@ public class MapInfo : MonoBehaviour
 
     private void OnDisable()
     {
+        RestoreMatchSky();
         ClientMatchContext.State.Changed -= ApplyMatchMode;
     }
 

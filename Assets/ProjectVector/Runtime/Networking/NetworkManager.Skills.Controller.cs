@@ -251,6 +251,7 @@ public partial class NetworkManager
 
         if (ControllerSmokeNetworkManager.Instance != null)
         {
+            CombatMoments.Instance?.Pulse(1,new Vector3(x,y,z));
             ControllerSmokeNetworkManager.Instance.OnSmokeSpawn(smokeId, ownerPlayerId, new Vector3(x, y, z), radius, duration);
         }
     }

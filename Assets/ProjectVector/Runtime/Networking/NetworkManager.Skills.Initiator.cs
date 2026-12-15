@@ -347,7 +347,11 @@ public partial class NetworkManager
         if (DroneNetworkManager.Instance != null &&
             DroneNetworkManager.Instance.TryGetActiveDroneByOwner(ownerPlayerId, out var firingDrone) &&
             firingDrone != null && firingDrone.DroneId == droneId)
+        {
+            if (successHit && damage > 0 && targetPlayerId == MyPlayerId && !isMyDroneTaser)
+                CombatMoments.Instance?.ConfirmSkillHit(targetPlayerId, firingDrone.transform.position);
             firingDrone.TaserGun?.PlayServerResult(successHit, successHit ? FindPlayerIdentityById(targetPlayerId)?.transform : null);
+        }
 
         // 핵심:
         // 서버 판정 결과를 내 드론 HUD에 반영
@@ -764,6 +768,7 @@ public partial class NetworkManager
             return;
 
         skill.PlayEmpEffect(targetPlayerIds);
+        CombatMoments.Instance?.Pulse(0,caster.transform.position+Vector3.up);
 
         Debug.Log(
             $"[EMP CAST APPLY] caster={casterPlayerId}, targetCount={targetCount}"

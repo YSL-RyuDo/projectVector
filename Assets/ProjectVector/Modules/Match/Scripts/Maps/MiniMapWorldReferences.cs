@@ -14,6 +14,7 @@ public class MiniMapWorldReferences : MonoBehaviour
     [SerializeField, Min(1f)] private float hudHeight = 50f;
     [SerializeField, Min(1f)] private float fullMapHeight = 100f;
     [SerializeField] private LayerMask additionalVisibleLayers;
+    [SerializeField] private Texture2D tacticalPlan;
 
     private IEnumerator Start()
     {
@@ -31,7 +32,7 @@ public class MiniMapWorldReferences : MonoBehaviour
         MiniMapCamera.Instance.SetOverlayMapCenter(
             fullMapCenter
         );
-        MiniMapCamera.Instance.SetMapFraming(hudSize, fullMapSize, hudHeight, fullMapHeight, additionalVisibleLayers.value);
+        MiniMapCamera.Instance.SetMapFraming(hudSize, fullMapSize, hudHeight, fullMapHeight, additionalVisibleLayers.value, tacticalPlan);
 
         Debug.Log(
             $"[MINIMAP WORLD REGISTER] " +

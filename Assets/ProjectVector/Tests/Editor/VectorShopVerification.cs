@@ -24,8 +24,14 @@ public static class VectorShopVerification
             var prefab = Resources.Load<GameObject>("LobbyCharacter/" + name);
             Require(prefab != null && prefab.GetComponentsInChildren<Renderer>(true).Length > 0, "Missing character model " + name);
         }
-        foreach (string name in new[] { "InitiatorIcon", "ControllerIcon", "SentinelIcon", "DuelistIcon" })
-            Require(Resources.Load<Sprite>("Sprites/" + name) != null, "Missing icon " + name);
+        foreach (string role in new[] { "Initiator", "Controller", "Sentinel", "Duelist" })
+        {
+            var data = AssetDatabase.LoadAssetAtPath<CharacterPickSO>(
+                $"Assets/ProjectVector/Modules/Match/Data/Characters/{role}.asset");
+            Require(data != null && data.characterRoleIcon != null, "Missing role icon " + role);
+            var icons = new[] { data.skillC.skillIcon, data.skillQ.skillIcon, data.skillE.skillIcon, data.skillX.skillIcon };
+            Require(icons.All(icon => icon != null) && icons.Distinct().Count() == 4, "Invalid skill icons " + role);
+        }
         var database = AssetDatabase.LoadAssetAtPath<WeaponSkinDatabase>("Assets/ProjectVector/Shared/Weapons/Assets/Weapon Skin Database.asset");
         Require(database != null, "Missing skin database");
         int models = 0;

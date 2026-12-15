@@ -364,6 +364,8 @@ public partial class NetworkManager
             );
         }
 
+        CombatMoments.Instance?.Death(killerPlayerId, deadPlayerId, killerTeam, deadTeam);
+
         PlayerIdentity deadIdentity =
             FindPlayerIdentityById(deadPlayerId);
 

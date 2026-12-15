@@ -115,8 +115,11 @@ public static class ShopReadabilityAuthoring
             var row=card.GetComponent<StoreTeamRowUI>()??card.AddComponent<StoreTeamRowUI>();team.rows[i]=row;
             row.accent=Box(card.transform,"TeamEdge",-132,0,2,204,Cyan);
             row.portrait=i==0?Get<Image>(store,"playerCharacterImage"):Icon(card.transform,"Portrait",-97,62,48,48,null);row.portrait.material=null;Move(row.portrait.transform,card.transform,-97,62,48,48);
-            row.nickname=i==0?Get<TMP_Text>(store,"playerNicknameText"):Text(card.transform,"Nickname","",31,72,174,28,20,Color.white);Move(row.nickname.transform,card.transform,31,72,174,28);Style(row.nickname,20,Color.white);
-            row.credits=i==0?Get<TMP_Text>(store,"playerCreditText"):Text(card.transform,"Credits","",31,44,174,26,18,Cyan);Move(row.credits.transform,card.transform,31,44,174,26);Style(row.credits,18,Cyan);
+            row.nickname=i==0?Get<TMP_Text>(store,"playerNicknameText"):Text(card.transform,"Nickname","",31,72,174,28,20,Color.white);Move(row.nickname.transform,card.transform,31,i==0?78:72,174,28);Style(row.nickname,20,Color.white);
+            row.credits=i==0?Get<TMP_Text>(store,"playerCreditText"):Text(card.transform,"Credits","",31,44,174,26,18,Cyan);
+            Move(row.credits.transform,card.transform,31,44,174,i==0?34:26);
+            Style(row.credits,i==0?26:18,i==0?new Color32(255,219,99,255):Cyan);
+            CombatHudAuthoring.ApplyHudType(row.credits);
             foreach(string n in new[]{"CreditsLabel","LoadoutLabel"}){var legacy=card.transform.Find(n);if(legacy){legacy.GetComponent<TMP_Text>().text="";legacy.GetComponent<TMP_Text>().enabled=false;}}
             var l=card.GetComponent<LoadoutSummaryUI>()??card.AddComponent<LoadoutSummaryUI>();row.loadout=l;l.icons=icons;
             l.primary=Icon(card.transform,"Primary",-62,8,112,38,null);l.pistol=Icon(card.transform,"Pistol",29,8,46,34,null);l.knife=Icon(card.transform,"Knife",88,8,46,30,null);

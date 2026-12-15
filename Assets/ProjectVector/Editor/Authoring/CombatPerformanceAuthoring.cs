@@ -15,20 +15,24 @@ public static class CombatPerformanceAuthoring
         DeathmatchIntegrationVerification.Run();
         DeathmatchIntegrationVerification.BuildPlaytest();
     }
-    public static void Run()
+    internal static void AuthorFootsteps()
     {
-        if (!Application.isBatchMode) throw new Exception("Batch only");
-        AssetDatabase.Refresh();
         const string directory = "Assets/ProjectVector/Shared/Audio/Resources";
         const string path = directory + "/VectorFootsteps.asset";
         var bank = AssetDatabase.LoadAssetAtPath<FootstepSoundBank>(path);
         if (!bank) { bank = ScriptableObject.CreateInstance<FootstepSoundBank>(); AssetDatabase.CreateAsset(bank,path); }
-        AudioClip[] Clips(string kind) => Enumerable.Range(1,4).Select(i => AssetDatabase.LoadAssetAtPath<AudioClip>($"Assets/ProjectVector/Shared/Audio/Footsteps/{kind}{i}.wav")).ToArray();
+        AudioClip[] Clips(string kind) => Enumerable.Range(1,kind=="Stone" || kind=="Sand" ? 6 : 5).Select(i => AssetDatabase.LoadAssetAtPath<AudioClip>($"Assets/ProjectVector/Shared/Audio/Footsteps/{kind}{i}.wav")).ToArray();
         bank.stone=Clips("Stone");bank.metal=Clips("Metal");bank.wood=Clips("Wood");bank.sand=Clips("Sand");
         bank.grass=Clips("Grass");
         foreach(FootstepSurfaceKind kind in Enum.GetValues(typeof(FootstepSurfaceKind)))
             if(bank.Clips(kind).Any(c=>!c)) throw new Exception("Missing footfall " + kind);
         EditorUtility.SetDirty(bank);
+    }
+    public static void Run()
+    {
+        if (!Application.isBatchMode) throw new Exception("Batch only");
+        AssetDatabase.Refresh();
+        AuthorFootsteps();
         var scene=EditorSceneManager.OpenScene("Assets/ProjectVector/Modules/Match/Scenes/Game_TestVersion.unity");
         var match=UnityEngine.Object.FindFirstObjectByType<MatchManager>(FindObjectsInactive.Include);
         if (!match) throw new Exception("Missing MatchManager");

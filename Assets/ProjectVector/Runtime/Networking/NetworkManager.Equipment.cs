@@ -602,10 +602,9 @@ public partial class NetworkManager
             $"ammo={magAmmo}/{reserveAmmo}, barrier={barrier}/{maxBarrier}"
         );
 
-        if (StorePanelUI.Instance != null)
-        {
-            StorePanelUI.Instance.SetCreditDirect(remainCredits);
-        }
+        // The team rows refresh from the last scoreboard before the next snapshot arrives.
+        if (TryGetMyScoreboardMember(out var buyer)) buyer.credits = remainCredits;
+        StorePanelUI.Instance?.SetCreditDirect(remainCredits);
 
         if (result != 0)
         {
@@ -770,6 +769,7 @@ public partial class NetworkManager
             return;
         }
 
+        CombatMoments.Instance?.ObserveFire(identity);
         playerItem.PlayFireVisualFromServer(weaponId);
     }
 

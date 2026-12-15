@@ -709,6 +709,7 @@ public partial class NetworkManager
             dashMotor =
                 identity.gameObject.AddComponent<EntryDashMotor>();
 
+        CombatMoments.Instance?.Pulse(3,identity.transform.position+Vector3.up*.7f);
         dashMotor.PlayDash(
             new Vector3(dirX, dirY, dirZ),
             dashForce,
@@ -1029,6 +1030,9 @@ public partial class NetworkManager
         float endZ =
             BitConverter.ToSingle(body, offset);
         offset += 4;
+
+        if (hit && targetPlayerId == MyPlayerId && shooterPlayerId != MyPlayerId)
+            CombatMoments.Instance?.ConfirmSkillHit(targetPlayerId, new Vector3(startX, startY, startZ));
 
         PlayerIdentity shooter =
             FindPlayerIdentityById(shooterPlayerId);

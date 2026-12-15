@@ -38,5 +38,9 @@ public partial class NetworkManager
             Purchases.Replace(latestScoreboardData.roomId, entries);
     }
 
-    private void HandleTeamPurchaseResult(byte[] body) => Purchases.ApplyResult(body);
+    private void HandleTeamPurchaseResult(byte[] body)
+    {
+        if (Purchases.ApplyResult(body) && TryGetMyScoreboardMember(out var payer))
+            payer.credits = System.BitConverter.ToInt32(body, 1);
+    }
 }

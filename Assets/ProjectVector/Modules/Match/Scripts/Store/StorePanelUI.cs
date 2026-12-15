@@ -7,6 +7,7 @@ using UnityEngine.UI;
 public class StorePanelUI : MonoBehaviour
 {
     public static StorePanelUI Instance;
+    public static int EscapeFrame {get; private set;} = -1;
 
     private static int blockGameplayInputThroughFrame = -1;
 
@@ -37,6 +38,56 @@ public class StorePanelUI : MonoBehaviour
     [SerializeField] private LoadoutSummaryUI loadoutSummary;
     private int currentCredits = 0;
     private TeamPurchaseState purchaseState;
+
+    // Only hide first-person meshes. Keep animations, equipment selection, and
+    // third-person visuals running, including when an item changes in the shop.
+    private Transform shopViewRoot;
+    private readonly List<Renderer> viewMeshes = new();
+    private readonly List<Renderer> hiddenByShop = new();
+
+    private void HideFirstPersonView()
+    {
+        if (!shopViewRoot)
+        {
+            var player = NetworkManager.Instance ? NetworkManager.Instance.MyPlayer : null;
+            if (!player) return;
+            shopViewRoot = player.transform.Find("CameraRoot");
+            if (!shopViewRoot) return;
+        }
+
+        shopViewRoot.GetComponentsInChildren(true, viewMeshes);
+        foreach (var mesh in viewMeshes)
+        {
+            if (!(mesh is MeshRenderer || mesh is SkinnedMeshRenderer) || mesh.forceRenderingOff) continue;
+            mesh.forceRenderingOff = true;
+            if (!hiddenByShop.Contains(mesh)) hiddenByShop.Add(mesh);
+        }
+        // An item can leave the camera hierarchy before the shop closes.
+        for (int i = hiddenByShop.Count - 1; i >= 0; --i)
+        {
+            var mesh = hiddenByShop[i];
+            if (mesh && mesh.transform.IsChildOf(shopViewRoot)) continue;
+            if (mesh) mesh.forceRenderingOff = false;
+            hiddenByShop.RemoveAt(i);
+        }
+    }
+
+    private void RestoreFirstPersonView()
+    {
+        foreach (var mesh in hiddenByShop)
+            if (mesh) mesh.forceRenderingOff = false;
+        hiddenByShop.Clear();
+        viewMeshes.Clear();
+        shopViewRoot = null;
+    }
+
+    private void LateUpdate()
+    {
+        if (IsOpen()) HideFirstPersonView();
+        else if (hiddenByShop.Count > 0) RestoreFirstPersonView();
+    }
+
+    private void OnDisable() => RestoreFirstPersonView();
 
     private void OnEnable()
     {
@@ -89,6 +140,7 @@ public class StorePanelUI : MonoBehaviour
         if (Keyboard.current == null)
             return;
 
+        if (InGameChatUI.IsChatOpen || VectorSettingsPanel.BlocksInput) return;
         if (Keyboard.current.bKey.wasPressedThisFrame)
         {
             if (IsOpen())
@@ -99,6 +151,7 @@ public class StorePanelUI : MonoBehaviour
 
         if (Keyboard.current.escapeKey.wasPressedThisFrame && IsOpen())
         {
+            EscapeFrame=Time.frameCount;
             Close();
         }
 
@@ -115,7 +168,7 @@ public class StorePanelUI : MonoBehaviour
 
     private bool CanOpenStore()
     {
-        if (SettingsMenu.Instance != null && SettingsMenu.Instance.IsOpen)
+        if (VectorSettingsPanel.BlocksInput || (SettingsMenu.Instance != null && SettingsMenu.Instance.IsOpen))
             return false;
 
         return ClientMatchContext.CanOpenStore(
@@ -137,9 +190,7 @@ public class StorePanelUI : MonoBehaviour
 
     public void Open()
     {
-        if (ClientMatchContext.State.IsDeathmatch && !CanOpenStore()) return;
-        if (SettingsMenu.Instance != null && SettingsMenu.Instance.IsOpen)
-            return;
+        if (!CanOpenStore()) return;
 
         if (storePanelRoot == null)
             return;
@@ -154,6 +205,7 @@ public class StorePanelUI : MonoBehaviour
         if (ClientMatchContext.State.AllowsTeamPurchases)
             NetworkManager.Instance?.SendTeamPurchase(3);
         storePanelRoot.SetActive(true);
+        HideFirstPersonView();
         MiniMapManager.Instance?.SetStoreSuppressed(true);
         storePanelRoot.transform.SetAsLastSibling();
 
@@ -163,6 +215,7 @@ public class StorePanelUI : MonoBehaviour
 
     public void Close()
     {
+        RestoreFirstPersonView();
         if (storePanelRoot == null)
             return;
 
@@ -198,9 +251,6 @@ public class StorePanelUI : MonoBehaviour
         currentCredits = myData.credits;
         if(loadoutSummary)loadoutSummary.SetData(myData);
 
-        if (playerCreditText != null)
-            playerCreditText.text = currentCredits.ToString();
-
         RefreshItemButtons();
 
         if (playerCharacterImage != null)
@@ -216,11 +266,10 @@ public class StorePanelUI : MonoBehaviour
     {
         currentCredits = credits;
 
-        if (playerCreditText != null)
-            playerCreditText.text = currentCredits.ToString();
-
         RefreshItemButtons();
     }
+
+    public static string FormatBalance(int credits) => $"보유  {credits:N0}";
 
     private void OnMatchPolicyChanged()
     {
@@ -233,7 +282,7 @@ public class StorePanelUI : MonoBehaviour
     {
         // 다음 부활용 선택 초안을 표시하며 서버가 확정한 인벤토리를 변경하지 않는다.
         var state = ClientMatchContext.State;
-        if (playerCreditText) playerCreditText.text = state.IsDeathmatch ? "무료" : currentCredits.ToString();
+        if (playerCreditText) playerCreditText.text = state.IsDeathmatch ? "무료" : FormatBalance(currentCredits);
         if (state.IsDeathmatch)
         {
             if (loadoutSummary) loadoutSummary.SetDeathmatchSelection(state);

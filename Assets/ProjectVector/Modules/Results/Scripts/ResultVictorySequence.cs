@@ -14,13 +14,29 @@ public sealed class ResultVictorySequence : MonoBehaviour
     public TMP_Text combatReward, winReward, balance, kda, level;
     public Image profileIcon, card, rankBadge;
     public Button next, replay, viewMvp;
+    public Button routeButton, closeRoute;
+    public RawImage routePlan;
+    public RouteHighlight route;
+    public TMP_Text routeLabel;
+    public AudioSource award;
+    float routeTime;
     public TMP_Text featuredName;
     public ResultCharacterStage characterStage;
     public RankResultController rank;
     public MatchResultPresentation identityBinder;
     public GameObject mvpSpotlight;
+    public Image honorPortrait;
+    public Sprite[] honorFaces;
     public TMP_Text mvpSpotlightName, mvpSpotlightKda, mvpSpotlightCaption;
     public CanvasGroup mvpReveal;
+    public Image[] featuredArt;
+    public TMP_Text[] statValues;
+    public TMP_Text honorTitle;
+    public HonorsBackdrop honorBackground;
+    public Color[] honorColors;
+    public string[] heroNames;
+    public RoundRadiance victoryLight,mvpLight;
+    bool spotlightWin;
     public float mvpSeconds = 4.8f;
     public Page CurrentPage { get; private set; }
     public uint FeaturedPlayerId { get; private set; }
@@ -43,14 +59,32 @@ public sealed class ResultVictorySequence : MonoBehaviour
         bound = true;
         next.onClick.AddListener(Advance);
         replay.onClick.AddListener(Replay);
+        if(routeButton)routeButton.onClick.AddListener(ShowRoute);
+        if(closeRoute)closeRoute.onClick.AddListener(HideRoute);
         viewMvp.onClick.AddListener(ToggleMvp);
         rank.Completed += ShowRewards;
     }
     private void OnDestroy() { if (rank != null) rank.Completed -= ShowRewards; }
     public void Replay() => Show(localId);
+    void ShowRoute()
+    {
+        if(!MomentTrail.Plan || MomentTrail.Owner!=localId || MomentTrail.Count<2)return;
+        routePlan.texture=MomentTrail.Plan;
+        routeTime=Time.unscaledTime;
+        routePlan.gameObject.SetActive(true);
+        route.elapsed=0;
+        route.SetVerticesDirty();
+        routeLabel.text=$"나의 처치 기록   /   {MomentTrail.Chain}연속 처치";
+    }
+    void HideRoute()
+    {
+        if(routePlan)routePlan.gameObject.SetActive(false);
+    }
     public void Show(uint playerId)
     {
         localId = playerId;
+        HideRoute();
+        if(routeButton)routeButton.gameObject.SetActive(false);
         me = MatchResultCache.members.FirstOrDefault(m => m.playerId == playerId && m.team < 2);
         var mvp = MatchResultCache.members.FirstOrDefault(m => m.isMvp && m.team < 2);
         matchMvp = mvp;
@@ -89,7 +123,17 @@ public sealed class ResultVictorySequence : MonoBehaviour
     }
     private void Update()
     {
-        if (CurrentPage == Page.Details) return;
+        if (CurrentPage == Page.Details)
+        {
+            if(routePlan && routePlan.gameObject.activeSelf)
+            {
+                if(Input.GetKeyDown(KeyCode.Escape)){ HideRoute();return; }
+                float seconds=MomentTrail.Best[MomentTrail.Count-1].time-MomentTrail.Best[0].time;
+                route.elapsed=(Time.unscaledTime-routeTime)%(seconds+1.25f);
+                route.SetVerticesDirty();
+            }
+            return;
+        }
         Tick(Time.unscaledDeltaTime);
         if (Input.GetKeyDown(KeyCode.Escape)) ShowDetails();
         else if (Input.GetKeyDown(KeyCode.Return) || Input.GetKeyDown(KeyCode.Space)) Advance();
@@ -100,13 +144,16 @@ public sealed class ResultVictorySequence : MonoBehaviour
         elapsed += Mathf.Max(0, delta);
         if (CurrentPage == Page.Banner)
         {
-            banner.alpha = Mathf.Clamp01(elapsed / .18f) * (1 - Mathf.Clamp01((elapsed - 1.25f) / .3f));
-            curtain.alpha = Mathf.Clamp01((elapsed - 1.25f) / .3f);
+            float enter=Ease(elapsed/(celebrate?.42f:.74f));
+            bannerTitle.characterSpacing=(1-enter)*(celebrate?22:6);
+            bannerTitle.transform.localScale=Vector3.one*(1+(1-enter)*(celebrate?.13f:.04f));
+            banner.alpha = Mathf.Clamp01(elapsed / .14f);
+            curtain.alpha = Mathf.SmoothStep(0,1,(elapsed-1.32f)/.28f);
             if (elapsed >= 1.6f) BeginSpotlight();
         }
         else if (CurrentPage == Page.Mvp)
         {
-            if(mvpReveal!=null) mvpReveal.alpha=Mathf.Clamp01(elapsed/.4f);
+            AnimateHonors();
             characterStage.SetFraming(Mathf.Lerp(.55f,1,Mathf.Clamp01((elapsed-.5f)/3.6f)));
             if(elapsed>=mvpSeconds) ShowProgress();
         }
@@ -118,9 +165,29 @@ public sealed class ResultVictorySequence : MonoBehaviour
         }
         else pageFade.alpha = Mathf.Clamp01(elapsed / .25f);
     }
+    static float Ease(float t) => 1-Mathf.Pow(1-Mathf.Clamp01(t),3);
+    void AnimateHonors()
+    {
+        // All final anchors and sizes are in Result.unity. Scale only the artwork.
+        mvpReveal.alpha=1;
+        curtain.alpha=1-Ease(elapsed/.38f);
+        if(honorPortrait && honorPortrait.enabled)
+            honorPortrait.transform.localScale=Vector3.one*(1+.14f*(1-Ease(elapsed/.72f))+.032f*Mathf.Clamp01(elapsed/mvpSeconds));
+        float title=Ease((elapsed-.08f)/.52f);
+        honorTitle.alpha=title;
+        honorTitle.characterSpacing=(1-title)*10;
+        mvpSpotlightName.alpha=Ease((elapsed-.24f)/.36f);
+        mvpSpotlightCaption.alpha=mvpSpotlightName.alpha;
+        for(int i=0;i<statValues.Length;i++)
+            statValues[i].alpha=Ease((elapsed-.42f-i*.085f)/.36f);
+    }
     private void SetPage(Page page)
     {
         CurrentPage = page; elapsed = 0;
+        if(page==Page.Banner){
+            bannerTitle.color=celebrate ? new Color32(199,255,246,255) : new Color32(255,212,207,255);
+            if(victoryLight)victoryLight.Trigger(celebrate,false);
+        }
         if(mvpSpotlight!=null) mvpSpotlight.SetActive(page==Page.Mvp);
         pageFade.gameObject.SetActive(page == Page.Rank || page == Page.Rewards);
         if (page == Page.Character) characterStage.Select(characterStage.SelectedCharacter, celebrate);
@@ -145,14 +212,29 @@ public sealed class ResultVictorySequence : MonoBehaviour
     {
         if(matchMvp==null || mvpSpotlight==null) { SetPage(Page.Character); return; }
         SetPage(Page.Mvp);
+        spotlightWin=celebrate && (me==null || matchMvp.team==me.team || matchMvp.playerId==localId);
+        if(mvpLight)mvpLight.Trigger(spotlightWin,true);
+        if(award && Application.isPlaying && spotlightWin)
+        {
+            VectorAudio.Route(award,"InterfaceVolume");
+            award.Play();
+        }
         FeaturedPlayerId=matchMvp.playerId;
         characterStage.Select(matchMvp.characterId,true);
         characterStage.SetFraming(.55f);
         featuredName.text="MVP  "+matchMvp.nickname;
+        int hero=matchMvp.characterId;
+        bool known=hero>=0 && hero<featuredArt.Length;
+        for(int i=0;i<featuredArt.Length;i++)featuredArt[i].gameObject.SetActive(hero==i);
+        honorPortrait=known?featuredArt[hero]:null;
+        honorBackground.color=known?honorColors[hero]:Color.gray;
+        mvpSpotlightName.richText=false;
         mvpSpotlightName.text=matchMvp.nickname;
-        mvpSpotlightKda.text=$"{matchMvp.kills}  /  {matchMvp.deaths}  /  {matchMvp.assists}";
-        mvpSpotlightCaption.text=matchMvp.playerId==localId?"당신이 이번 경기의 MVP입니다":"이번 경기 최고의 플레이어";
-        if(mvpReveal!=null) mvpReveal.alpha=0;
+        statValues[0].text=matchMvp.kills.ToString();
+        statValues[1].text=matchMvp.deaths.ToString();
+        statValues[2].text=matchMvp.assists.ToString();
+        mvpSpotlightCaption.text=known?heroNames[hero]:"";
+        AnimateHonors();
     }
     private void RestoreLocalCharacter()
     {
@@ -189,6 +271,8 @@ public sealed class ResultVictorySequence : MonoBehaviour
     public void ShowDetails()
     {
         SetPage(Page.Details); characterStage.HideCharacters();
+        if(routeButton)routeButton.gameObject.SetActive(me!=null && MomentTrail.Owner==localId &&
+            MomentTrail.Plan && MomentTrail.Count>=2);
         overlay.SetActive(false); replay.gameObject.SetActive(MatchResultCache.members.Count > 0);
         if (Application.isPlaying)
             foreach (var motion in GetComponentInParent<ResultUI>().GetComponentsInChildren<AuthoredPanelMotion>())

@@ -38,6 +38,7 @@ public class Weapon : Item
     private int reserveAmmo;
     private float nextFireTime;
     private bool isADS;
+    private bool waitForAimRelease;
 
     [Header("Recoil Logic")]
     private int currentShotIndex = 0;
@@ -51,6 +52,7 @@ public class Weapon : Item
     private ARMotion arMotion;
 
     private GameObject crosshair;
+    private VectorCrosshairGraphic spreadIndicator;
 
     private PlayerItem playerItem;
 
@@ -116,7 +118,10 @@ public class Weapon : Item
         GameObject crosshairObj = GameObject.Find("CrossHair");
 
         if (crosshairObj != null)
+        {
             crosshair = crosshairObj;
+            spreadIndicator = crosshair.GetComponentInChildren<VectorCrosshairGraphic>(true);
+        }
 
         playerItem = GetComponentInParent<PlayerItem>();
 
@@ -205,6 +210,13 @@ public class Weapon : Item
 
         HandleADS();
 
+        if (!isADS && spreadIndicator && spreadIndicator.isActiveAndEnabled &&
+            weaponData.weaponType != WeaponData.WeaponType.Knife &&
+            (!SpectatorManager.Instance || !SpectatorManager.Instance.IsSpectating))
+        {
+            spreadIndicator.ShowSpread(CurrentSpread(), weaponData.hipFireSpread);
+        }
+
         if (playerItem != null && playerItem.IsReloading)
             return;
 
@@ -233,6 +245,7 @@ public class Weapon : Item
     void OnEnable()
     {
         isADS = false;
+        waitForAimRelease = false;
         SetCrosshairActive(true);
         UpdateAmmoUI();
     }
@@ -396,8 +409,9 @@ public class Weapon : Item
         if (Mouse.current == null)
             return;
 
-        bool adsInput =
-            VectorInput.Held("Aim");
+        bool adsInput = VectorInput.Held("Aim");
+        if (!adsInput) waitForAimRelease = false;
+        if (waitForAimRelease) adsInput = false;
 
         if (adsInput != isADS)
         {
@@ -665,6 +679,12 @@ public class Weapon : Item
         {
             case WeaponData.WeaponType.SR:
                 FireHitscan();
+                // Resolve the accepted shot with scoped spread before leaving ADS.
+                if (isADS)
+                {
+                    waitForAimRelease = true;
+                    ForceCancelADS();
+                }
                 break;
 
             case WeaponData.WeaponType.AR:
@@ -712,7 +732,7 @@ public class Weapon : Item
                 TryHandlePlayerCollider(hit.collider, activeShotId, 0, hit.point);
         }
         SpawnBulletVisual(direction, target, hasHit ? hit.normal : Vector3.zero,
-            hasHit && hit.collider.GetComponentInParent<PlayerIdentity>() == null);
+            hasHit && hit.collider.GetComponentInParent<PlayerIdentity>() == null && !hit.collider.TryGetComponent<PracticeTargetZone>(out _));
     }
 
     private Transform ShotOwnerRoot => _playerIdentity != null ? _playerIdentity.transform : transform.root;
@@ -790,7 +810,7 @@ public class Weapon : Item
         if (hp != null && hp.IsDead) return true;
         if (NetworkManager.Instance != null && _playerIdentity.PlayerId == NetworkManager.Instance.MyPlayerId)
         {
-            NetworkManager.Instance.SendTrackedHit(target.PlayerId, WeaponShotTrace.GetHitZone(collider), shotId, pellet, point, target.GetComponent<PlayerMovement>()?.RenderedSampleTime ?? 0);
+            NetworkManager.Instance.SendTrackedHit(target.PlayerId, WeaponShotTrace.GetHitZone(collider), shotId, pellet, point, target.GetComponent<PlayerMovement>()?.RenderedSampleTime ?? 0, collider.transform);
         }
         return true;
     }
@@ -1009,11 +1029,8 @@ public class Weapon : Item
             VectorInput.Held("Left") != VectorInput.Held("Right");
     }
 
-    Vector3 GetSpreadDirection(Vector3 baseDirection)
+    private float CurrentSpread()
     {
-        if (cam == null)
-            return baseDirection.normalized;
-
         float spread =
             isADS
                 ? weaponData.adsSpread
@@ -1029,8 +1046,16 @@ public class Weapon : Item
             _playerIdentity.PlayerId == NetworkManager.Instance.MyPlayerId)
             spread = Mathf.Max(spread * 1.65f, 0.006f);
 
+        return spread;
+    }
+
+    Vector3 GetSpreadDirection(Vector3 baseDirection)
+    {
+        if (cam == null)
+            return baseDirection.normalized;
+
         Vector2 randomCircle =
-            UnityEngine.Random.insideUnitCircle * spread;
+            UnityEngine.Random.insideUnitCircle * CurrentSpread();
 
         Vector3 spreadDir =
             baseDirection +

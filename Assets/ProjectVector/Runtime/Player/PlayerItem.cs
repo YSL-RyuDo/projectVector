@@ -38,6 +38,8 @@ public class PlayerItem : MonoBehaviour
     private GameObject reloadingWeaponObject;
 
     public bool IsReloading => isReloading;
+    private float reloadEndsAt;
+    public float ReloadRemaining => isReloading ? Mathf.Max(0f, reloadEndsAt - Time.time) : 0f;
     public bool IsRemoteReloading => remoteIsReloading;
 
     public Item[] Items => items;
@@ -1342,6 +1344,7 @@ public class PlayerItem : MonoBehaviour
 
     private IEnumerator ReloadRoutine(Item reloadItem, int reloadWeaponId, int reloadSlot, float reloadTime)
     {
+        reloadEndsAt = Time.time + reloadTime;
         isReloading = true;
         reloadingWeaponId = reloadWeaponId;
         reloadingWeaponObject = reloadItem != null ? reloadItem.gameObject : null;

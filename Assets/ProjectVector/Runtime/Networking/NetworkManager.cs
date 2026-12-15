@@ -233,6 +233,7 @@ public partial class NetworkManager : MonoBehaviour
         if (type == (ushort)PacketType.PKT_SC_ROUND_RULES) { HandleRoundRules(body); return; }
         if (type == (ushort)PacketType.PKT_SC_TEAM_LOADOUT) { HandleTeamLoadout(body); return; }
         if (type == (ushort)PacketType.PKT_SC_TEAM_EQUIPMENT) { HandleTeamEquipment(body); return; }
+        if (type == (ushort)PacketType.PKT_SC_SURRENDER) { MatchTools.Instance?.ReceiveVote(body); return; }
         if (type == (ushort)PacketType.PKT_SC_TEAM_PING) { HandleTeamPing(body); return; }
         switch (type)
         {
@@ -1309,6 +1310,7 @@ public partial class NetworkManager : MonoBehaviour
             hpUpdateBelongsToDisplayedPlayer &&
             InGameUIManager.Instance != null)
         {
+            CombatMoments.Instance?.Damage(playerId);
             InGameUIManager.Instance.PlayDamageFeedback();
         }
 
@@ -1396,7 +1398,8 @@ public partial class NetworkManager : MonoBehaviour
     }
 
     private uint nextTrackedShot = unchecked((uint)Environment.TickCount);
-    private readonly Dictionary<ulong, (uint target, float time)> pendingTrackedHits = new Dictionary<ulong, (uint, float)>();
+    // Keep the hit in the struck part's space while the server validates it.
+    private readonly Dictionary<ulong, (uint target, float time, Vector3? point, Transform part, Vector3 local)> pendingTrackedHits = new();
 
     private void HandleShotConfirmed(byte[] body)
     {
@@ -1408,8 +1411,12 @@ public partial class NetworkManager : MonoBehaviour
         ulong key = ((ulong)shot << 8) | pellet;
         if (!pendingTrackedHits.TryGetValue(key, out var pending) || pending.target != target) return;
         pendingTrackedHits.Remove(key);
-        if (damage > 0 && Time.unscaledTime - pending.time <= 5f)
-            HitManager.TriggerEnemyHit();
+        if (damage <= 0 || Time.unscaledTime - pending.time > 5f) return;
+        if (!pending.point.HasValue) { HitManager.TriggerEnemyHit(); return; }
+        var part = pending.part;
+        bool following = part && part.gameObject.activeInHierarchy;
+        ShotFeedback.Spark(following ? part.TransformPoint(pending.local) : pending.point.Value,
+            following ? part : null);
     }
 
     public uint SendTrackedFire(int weaponId, Vector3? origin = null)
@@ -1436,7 +1443,7 @@ public partial class NetworkManager : MonoBehaviour
         => SendTrackedHit(targetPlayerId, isHeadshot ? (byte)1 : (byte)0, shot, pellet);
 
     // Wire regions stay 0=body, 1=head, 2=legs; authored HitPart values differ.
-    public void SendTrackedHit(uint targetPlayerId, byte hitZone, uint shot, byte pellet, Vector3? point = null, double targetSample = 0)
+    public void SendTrackedHit(uint targetPlayerId, byte hitZone, uint shot, byte pellet, Vector3? point = null, double targetSample = 0, Transform hitPart = null)
     {
         if (shot == 0 || hitZone > 2) return;
         bool rewound = point.HasValue && targetSample > 0 && double.IsFinite(targetSample);
@@ -1456,7 +1463,8 @@ public partial class NetworkManager : MonoBehaviour
         }
         // Bounded even if a server rejects all requests; no speculative player hit marker.
         if (pendingTrackedHits.Count >= 2048) pendingTrackedHits.Clear();
-        pendingTrackedHits[((ulong)shot << 8) | pellet] = (targetPlayerId, Time.unscaledTime);
+        pendingTrackedHits[((ulong)shot << 8) | pellet] = (targetPlayerId, Time.unscaledTime, point, hitPart,
+            hitPart && point.HasValue ? hitPart.InverseTransformPoint(point.Value) : default);
         client.Send(packet);
     }
 
@@ -2330,6 +2338,10 @@ public partial class NetworkManager : MonoBehaviour
 
         ushort remainingSeconds = BitConverter.ToUInt16(body, offset);
         offset += 2;
+
+        // A live round timer also ends buying if the final preparation tick was missed.
+        if (!ClientMatchContext.State.IsDeathmatch && RoundManager.Instance != null && RoundManager.Instance.IsBuyPhase)
+            RoundManager.Instance.OnServerPrepareFinished();
 
         Debug.Log($"[ROUND TIMER] remaining={remainingSeconds}");
 

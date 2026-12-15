@@ -21,8 +21,8 @@ public static class VectorEventPassEditor
         foreach(var label in pass.rewardLabels)label.color=Ink;
         var promo=all.Select(t=>t.GetComponent<VectorLobbyPromotion>()).First(p=>p!=null);
         var store=all.First(t=>t.name=="Store Panel");
-        var hero=AssetDatabase.LoadAssetAtPath<Sprite>("Assets/ProjectVector/Modules/Login/UI/Sprites/Wallpaper_Summer_Music_Festival.jpg");
-        var profile=Resources.Load<Sprite>("Sprites/InitiatorSprite");
+        var hero=AssetDatabase.LoadAssetAtPath<Sprite>("Assets/ProjectVector/Shared/Maps/Art/Regions/Desert Still.asset");
+        var profile=UnityEditor.AssetDatabase.LoadAssetAtPath<Sprite>("Assets/ProjectVector/Modules/Lobby/Preview/InitiatorPicker.asset");
         if(hero==null)throw new InvalidOperationException("Shop hero artwork missing");
         pass.GetComponent<Image>().sprite=hero;
         promo.banners=new[]{hero,profile??hero};promo.titles=new[]{"스킨 보급","나만의 프로필"};promo.shopPages=new[]{1,2};promo.shop=store.GetComponent<VectorShopNavigation>();

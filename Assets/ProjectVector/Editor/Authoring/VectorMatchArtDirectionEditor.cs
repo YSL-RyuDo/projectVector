@@ -61,7 +61,7 @@ public static class VectorMatchArtDirectionEditor
         R(v.icon.transform.parent,v.icon.name,-w*.5f+31,h*.5f-46,34,34);
         v.icon.preserveAspect=true;
         B(p,"CrestLine",0,h*.5f-9,w-44,3,accent);
-        T(p,"Serial",index.ToString("00"),w*.5f-37,h*.5f-44,44,28,18,accent,TextAlignmentOptions.Right);
+        T(p,"Serial",index.ToString("00"),combat?0:w*.5f-37,h*.5f-(combat?27:44),44,28,18,accent,combat?TextAlignmentOptions.Center:TextAlignmentOptions.Right);
         R(p,"Concealed",0,0,w-18,h-22);var conceal=v.concealed.GetComponent<Image>();conceal.color=new Color32(28,36,42,255);
         T(v.concealed.transform,"WaitingMark","+",0,22,w-30,90,56,new Color32(76,97,103,255),TextAlignmentOptions.Center);
         T(v.concealed.transform,"WaitingTitle","응답 대기",0,-50,w-30,34,19,muted,TextAlignmentOptions.Center);
@@ -132,7 +132,7 @@ public static class VectorMatchArtDirectionEditor
         for(int i=0;i<6;i++)
         {
             float x=i<3?-720+i*252:216+(i-3)*252;var c=v.cards[i];R(p,c.name,x,-8,232,574);
-            RestyleCard(c,232,574,i<3?cyan:red,i%3+1,true);
+            RestyleCard(c,232,574,i<3?cyan:red,i+1,true);
             var window=B(c.transform,"PortraitWindow",0,43,214,400,Color.black);
             Ensure<RectMask2D>(window.gameObject);
             window.transform.SetSiblingIndex(c.transform.Find("NameBand").GetSiblingIndex());

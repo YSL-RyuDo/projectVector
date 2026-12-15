@@ -32,7 +32,10 @@ public sealed class VectorAudio : MonoBehaviour
         }
         source.outputAudioMixerGroup = group;
         if (source.spatialBlend > .5f && key != "InterfaceVolume")
-            VectorAcousticEmitter.Ensure(source);
+        {
+            var emitter = VectorAcousticEmitter.Ensure(source);
+            if (key == "FootstepVolume") emitter.Prime(true);
+        }
     }
     public static void PlayAtPoint(AudioClip clip,Vector3 position,float volume,string key)
     {

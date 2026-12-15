@@ -4,6 +4,8 @@ using UnityEngine;
 public class Bullet : MonoBehaviour
 {
     [SerializeField] private GameObject bulletHolePrefab;
+    [SerializeField] private GameObject tracePrefab;
+    private ShotFeedback trace;
     private PlayerIdentity ownerIdentity;
     private float remainingDistance, bulletSpeed;
     private Vector3 direction;
@@ -37,6 +39,7 @@ public class Bullet : MonoBehaviour
         ResetShot();
         ownerIdentity = owner;
         damageOrigin = firedOrigin ?? transform.position;
+        trace = ShotFeedback.BeginTrace(tracePrefab, damageOrigin);
         remainingDistance = Mathf.Max(0f, range);
         bulletSpeed = Mathf.Max(0f, speed);
         direction = dir.normalized;
@@ -59,6 +62,7 @@ public class Bullet : MonoBehaviour
     {
         ResetShot();
         visualOnly = true; finished = false; canSendHit = false;
+        trace = ShotFeedback.BeginTrace(tracePrefab, transform.position);
         visualTarget = target; visualNormal = normal; visualSurface = surface;
         bulletSpeed = Mathf.Max(1f, speed);
         DisablePhysicalContact();
@@ -86,6 +90,7 @@ public class Bullet : MonoBehaviour
         if (visualOnly)
         {
             transform.position = Vector3.MoveTowards(transform.position, visualTarget, bulletSpeed * deltaTime);
+            if (trace) trace.Extend(transform.position);
             if ((transform.position - visualTarget).sqrMagnitude < 0.000001f)
             {
                 if (visualSurface) SpawnBulletHole(visualTarget, visualNormal);
@@ -106,6 +111,7 @@ public class Bullet : MonoBehaviour
         }
         transform.position = origin + direction * distance;
         remainingDistance -= distance;
+        if (trace) trace.Extend(transform.position);
         if (remainingDistance <= 0f || bulletSpeed <= 0f) Finish();
     }
 
@@ -113,12 +119,13 @@ public class Bullet : MonoBehaviour
     {
         if (finished) return;
         LastImpactCollider = collider; LastImpactPoint = point;
+        if (trace) trace.Extend(point);
         // Set terminal state BEFORE callbacks, preventing repeated contact damage.
         Finish();
         if (PracticePlayerContext.For(ownerIdentity) != null && collider.TryGetComponent<PracticeTargetZone>(out var target))
         {
             if (canSendHit) target.Hit(WeaponDamage.Calculate(practiceWeaponId, practiceDamage,
-                WeaponDamage.Distance(damageOrigin, point), target.isHead ? 1 : target.isLegs ? 2 : 0), practiceShot, practiceGeneration);
+                WeaponDamage.Distance(damageOrigin, point), target.isHead ? 1 : target.isLegs ? 2 : 0), practiceShot, practiceGeneration, point);
             return;
         }
         if (canSendHit && rayHit.HasValue && deviceImpact != null && deviceImpact(rayHit.Value)) return;
@@ -130,7 +137,7 @@ public class Bullet : MonoBehaviour
             if (canSendHit && ownerIdentity != null && player.PlayerId != ownerIdentity.PlayerId &&
                 !ClientMatchContext.AreTeammates(player,ownerIdentity) && NetworkManager.Instance != null)
             {
-                NetworkManager.Instance.SendTrackedHit(player.PlayerId, WeaponShotTrace.GetHitZone(collider), shotId, pelletIndex, point, player.GetComponent<PlayerMovement>()?.RenderedSampleTime ?? 0);
+                NetworkManager.Instance.SendTrackedHit(player.PlayerId, WeaponShotTrace.GetHitZone(collider), shotId, pelletIndex, point, player.GetComponent<PlayerMovement>()?.RenderedSampleTime ?? 0, collider.transform);
             }
             return;
         }
@@ -147,7 +154,7 @@ public class Bullet : MonoBehaviour
     private void SpawnBulletHole(Vector3 point, Vector3 normal)
     {
         if (bulletHolePrefab == null || normal.sqrMagnitude < 0.01f) return;
-        var hole = CombatEffectPool.Rent(bulletHolePrefab, point + normal * 0.001f,
+        var hole = CombatEffectPool.Rent(bulletHolePrefab, point + normal * 0.006f,
             Quaternion.LookRotation(normal) * Quaternion.Euler(0f, 180f, 0f), 3f);
         hole.transform.SetParent(null);
     }

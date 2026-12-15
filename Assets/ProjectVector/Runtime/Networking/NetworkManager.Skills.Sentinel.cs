@@ -253,6 +253,7 @@ public partial class NetworkManager
 
         if (SentinelCNetworkManager.Instance != null)
         {
+            CombatMoments.Instance?.Pulse(2,position+Vector3.up*.18f);
             SentinelCNetworkManager.Instance.OnTrigger(
                 trapId,
                 ownerPlayerId,

@@ -17,6 +17,9 @@ public class CharacterData
 {
     public int characterId;
     public string characterName;
+    public string roleName;
+    public Sprite roleLogo;
+    public Sprite[] skillIcons;
     public GameObject characterPrefab;
     public Sprite characterSprite;
     public bool isOwned;
@@ -61,8 +64,14 @@ public class CharacterPanelController : MonoBehaviour
 
     [Header("UI References")]
     [SerializeField] private GameObject characterPanel;
+    [SerializeField] private TMP_Text roleLabel;
+    [SerializeField] private Image[] skillImages = System.Array.Empty<Image>();
+    public const string SkillKeys = "QCEX";
+    [SerializeField] private GameObject detail;
     [SerializeField] private RawImage previewRawImage;
     [SerializeField] private Image preview2DImage;
+    [SerializeField] private Image jobPortrait;
+    [SerializeField] private TMP_Text dimensionCaption;
     [SerializeField] private TextMeshProUGUI characterNameText;
     [SerializeField] private TextMeshProUGUI skillNameText;
     [SerializeField] private TextMeshProUGUI skillDescText;
@@ -193,11 +202,20 @@ public class CharacterPanelController : MonoBehaviour
 
     public void OpenCharacterPanel()
     {
-        if (characterPanel != null)
-        {
-            characterPanel.SetActive(true);
-            SelectCharacter(0);
-        }
+        if (!characterPanel) return;
+
+        characterPanel.SetActive(true);
+        if (detail) detail.SetActive(true);
+        if (_presetPanel) _presetPanel.SetActive(false);
+        if (_weaponPresetPanel) _weaponPresetPanel.SetActive(false);
+        isView3D = true;
+        _previewState = PreviewState.skin;
+
+        var profile = LobbyManager.Instance ? LobbyManager.Instance.Profile : null;
+        int equipped = profile ? profile.currentlobbyCharacterId : -1;
+        int index = System.Array.FindIndex(characters, c => c != null && c.isOwned && c.characterId == equipped);
+        if (index < 0) index = System.Array.FindIndex(characters, c => c != null && c.isOwned);
+        SelectCharacter(index);
     }
 
     public void CloseCharacterPanel()
@@ -215,8 +233,16 @@ public class CharacterPanelController : MonoBehaviour
         if (index < 0 || index >= characters.Length) return;
 
         CharacterData data = characters[index];
-
         UpdateOutline(index);
+        if (jobPortrait) jobPortrait.sprite = data.roleLogo;
+        if (roleLabel) roleLabel.text = data.roleName;
+        for (int i = 0; i < skillImages.Length; i++)
+        {
+            var icon = skillImages[i];
+            if (!icon) continue;
+            icon.sprite = data.skillIcons != null && i < data.skillIcons.Length ? data.skillIcons[i] : null;
+            icon.enabled = icon.sprite != null;
+        }
         currentPreviewCharacterId = data.characterId;
 
         PreviewCharacterChanged?.Invoke(currentPreviewCharacterId);
@@ -375,14 +401,18 @@ public class CharacterPanelController : MonoBehaviour
     {
         if (previewRawImage != null) previewRawImage.gameObject.SetActive(isView3D);
         if (preview2DImage != null) preview2DImage.gameObject.SetActive(!isView3D);
+        if (dimensionCaption) dimensionCaption.text = isView3D ? "2D \uC6D0\uD654 \uBCF4\uAE30" : "3D \uBAA8\uB378 \uBCF4\uAE30";
     }
 
     public void ClickPresetButton()
     {
+        var selected=GetCharacterDataById(currentPreviewCharacterId);
+        if(selected!=null && presetHeadings!=null)
+            foreach(var heading in presetHeadings)if(heading)heading.text=selected.characterName;
         _presetPanel.SetActive(true);
         _profilePanel.SetActive(false);
         _navigationPanel.SetActive(false);
-
+        OnSkinButton();
         _presetState = PresetState.skin;
         ChangePresetState();
     }
@@ -392,7 +422,14 @@ public class CharacterPanelController : MonoBehaviour
         CharacterData data = GetCharacterDataById(currentPreviewCharacterId);
         if (data == null) return;
 
-        switch (skillType.ToUpper())
+        var key = skillType.ToUpperInvariant();
+        int active = SkillKeys.IndexOf(key, System.StringComparison.Ordinal);
+        for (int i = 0; i < skillImages.Length; i++)
+        {
+            if (skillImages[i]) skillImages[i].color = i == active ? new Color(.38f,.9f,1f) : Color.white;
+        }
+
+        switch (key)
         {
             case "Q":
                 skillNameText.text = data.qSkillName;
@@ -615,7 +652,21 @@ public class CharacterPanelController : MonoBehaviour
         Quaternion absolute180Rotation = Quaternion.Euler(0f, 180f, 0f);
         currentSpawnedModel = Instantiate(charPrefab, _objectSpawnPoint.position, absolute180Rotation);
         currentSpawnedModel.transform.SetParent(_objectSpawnPoint);
+        var previewAnimator = currentSpawnedModel.GetComponentInChildren<Animator>();
+        if (previewAnimator && previewAnimator.runtimeAnimatorController)
+        {
+            previewAnimator.cullingMode = AnimatorCullingMode.AlwaysAnimate;
+            previewAnimator.Update(0f);
+        }
         SetLayerRecursively(currentSpawnedModel, "SelectModel");
+        // Populate the shared preview texture immediately, even when the window
+        // is in the background and Unity skips its normal camera pass.
+        if (previewRawImage && previewRawImage.isActiveAndEnabled && _objectSpawnPoint.parent)
+        {
+            var camera = _objectSpawnPoint.parent.GetComponentInChildren<Camera>();
+            if (camera && camera.targetTexture && camera.targetTexture == previewRawImage.texture)
+                camera.Render();
+        }
 
         currentWeaponAnimIndex = -1; // √ ±‚»≠
         ChangePreviewState();
@@ -724,6 +775,7 @@ public class CharacterPanelController : MonoBehaviour
 
         if (currentSpawnedModel != null)
         {
+            currentSpawnedModel.SetActive(false);
             Destroy(currentSpawnedModel);
             currentSpawnedModel = null;
         }
@@ -738,8 +790,23 @@ public class CharacterPanelController : MonoBehaviour
         }
     }
 
+    [SerializeField] private TMP_Text[] presetHeadings;
+    [SerializeField] private Button[] presetTabs;
+    [SerializeField] private Sprite[] activeTabs;
+
+    private void HighlightTab(Button selectedButton,int first,int end)
+    {
+        if (presetTabs == null || activeTabs == null || presetTabs.Length < end || activeTabs.Length < end) return;
+        for(int i=first;i<end;i++)
+        {
+            var b=presetTabs[i];
+            if(b && b.image) b.image.overrideSprite=b==selectedButton ? activeTabs[i] : null;
+        }
+    }
+
     private void UpdatePresetButtonOutlines(Button selectedButton)
     {
+        if (presetTabs?.Length == 8) { HighlightTab(selectedButton,3,8); return; }
         Button[] presetButtons = new Button[]
         {
             _skinButton,
@@ -826,6 +893,7 @@ public class CharacterPanelController : MonoBehaviour
 
     private void UpdateNavButtonOutlines(Button selectedButton)
     {
+        if (presetTabs?.Length == 8) { HighlightTab(selectedButton,0,3); return; }
         Button[] navButtons = new Button[]
         {
             n_SkinButton,
@@ -907,9 +975,10 @@ public class CharacterPanelController : MonoBehaviour
         if (_characterIntroText != null) _characterIntroText.text = storyData.intro;
         if (_characterObservationNotesText != null) _characterObservationNotesText.text = storyData.observationNotes;
 
-        if (_characterStoryImage != null && storyData.characterSprite != null)
+        if (_characterStoryImage != null)
         {
-            _characterStoryImage.sprite = storyData.characterSprite;
+            _characterStoryImage.sprite = charData.characterSprite ? charData.characterSprite : storyData.characterSprite;
+            _characterStoryImage.preserveAspect = true;
             _characterStoryImage.gameObject.SetActive(true);
         }
     }

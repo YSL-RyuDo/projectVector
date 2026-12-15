@@ -41,7 +41,7 @@ public class MatchLoadingPanelUI : MonoBehaviour
 
         rootPanel.SetActive(true);
         gameObject.SetActive(true);
-        if (presentation != null) presentation.Present(data);
+        if (presentation != null) presentation.Present(data, this);
 
         ClearAll();
 
@@ -133,6 +133,14 @@ public class MatchLoadingPanelUI : MonoBehaviour
                     defenseSlots[i].Clear();
             }
         }
+    }
+
+    public string CharacterName(int id)
+    {
+        if (id < 0 || characterTable == null) return "";
+        foreach (var entry in characterTable)
+            if (entry != null && entry.characterId == id) return entry.characterName ?? "";
+        return "";
     }
 
     private MatchLoadingCharacterViewData GetCharacterData(int characterId)

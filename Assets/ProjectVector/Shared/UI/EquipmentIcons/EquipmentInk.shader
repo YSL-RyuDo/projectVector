@@ -30,19 +30,12 @@ Shader "UI/EquipmentInk"
             #include "UnityUI.cginc"
             struct appdata {float4 vertex:POSITION;float4 color:COLOR;float2 uv:TEXCOORD0;};
             struct v2f {float4 vertex:SV_POSITION;fixed4 color:COLOR;float2 uv:TEXCOORD0;float4 world:TEXCOORD1;};
-            sampler2D _MainTex;float4 _MainTex_TexelSize;fixed4 _Color;float4 _ClipRect;fixed4 _TextureSampleAdd;
+            sampler2D _MainTex;fixed4 _Color;float4 _ClipRect;fixed4 _TextureSampleAdd;
             v2f vert(appdata v) {v2f o;o.world=v.vertex;o.vertex=UnityObjectToClipPos(v.vertex);o.uv=v.uv;o.color=v.color*_Color;return o;}
             fixed4 frag(v2f i):SV_Target
             {
                 fixed4 ink=tex2D(_MainTex,i.uv)+_TextureSampleAdd;
-                ink=max(ink,tex2D(_MainTex,i.uv+float2(_MainTex_TexelSize.x,0)));
-                ink=max(ink,tex2D(_MainTex,i.uv-float2(_MainTex_TexelSize.x,0)));
-                ink=max(ink,tex2D(_MainTex,i.uv+float2(0,_MainTex_TexelSize.y)));
-                ink=max(ink,tex2D(_MainTex,i.uv-float2(0,_MainTex_TexelSize.y)));
-                float brightness=max(ink.r,max(ink.g,ink.b));
-                // Preserve the source PNG, but let its black backdrop disappear on the HUD.
-                float alpha=sqrt(saturate((brightness-.025)/.4))*ink.a*i.color.a;
-                fixed4 c=fixed4(ink.rgb/max(brightness,.001)*i.color.rgb,alpha);
+                fixed4 c=ink*i.color;
                 #ifdef UNITY_UI_CLIP_RECT
                 c.a*=UnityGet2DClipping(i.world.xy,_ClipRect);
                 #endif

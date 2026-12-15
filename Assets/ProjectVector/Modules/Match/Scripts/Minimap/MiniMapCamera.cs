@@ -51,6 +51,9 @@ public class MiniMapCamera : MonoBehaviour
 
     public bool IsOverlayMode => isOverlayMode;
     public Camera Camera => miniMapCamera;
+    public Texture2D TacticalPlan { get; private set; }
+    public float PlanRadius => overlayOrthographicSize;
+    public Vector3 PlanCenter => overlayMapCenter != null ? overlayMapCenter.position : overlayCenterFallback;
 
     private void Awake()
     {
@@ -184,10 +187,7 @@ public class MiniMapCamera : MonoBehaviour
 
         if (isOverlayMode)
         {
-            Vector3 centerPosition =
-                overlayMapCenter != null
-                    ? overlayMapCenter.position
-                    : overlayCenterFallback;
+            Vector3 centerPosition = PlanCenter;
 
             transform.position =
                 new Vector3(
@@ -278,9 +278,10 @@ public class MiniMapCamera : MonoBehaviour
         );
     }
 
-    public void SetMapFraming(float hudSize, float fullSize, float hudHeight, float fullHeight, int additionalVisibleLayers = 0)
+    public void SetMapFraming(float hudSize, float fullSize, float hudHeight, float fullHeight, int additionalVisibleLayers = 0, Texture2D tacticalPlan = null)
     {
         // Every map starts from the saved camera mask, so City layers do not leak into the next map.
+        TacticalPlan = tacticalPlan;
         miniMapCamera.cullingMask = authoredCullingMask | additionalVisibleLayers;
         hudOrthographicSize = Mathf.Max(1f, hudSize);
         overlayOrthographicSize = Mathf.Max(1f, fullSize);

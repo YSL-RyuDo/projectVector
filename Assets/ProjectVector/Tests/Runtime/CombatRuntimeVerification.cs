@@ -114,7 +114,7 @@ public sealed class CombatRuntimeVerification : MonoBehaviour
         Log("SPATIAL_AUDIO_PASS clear/wall/floor/removal with live volume and low-pass");
         source.Stop();Destroy(source.gameObject);Destroy(camera.gameObject);
         var bank=Resources.Load<FootstepSoundBank>("VectorFootsteps");
-        foreach(FootstepSurfaceKind kind in Enum.GetValues(typeof(FootstepSurfaceKind)))Check(bank&&bank.Clips(kind).Length==4,"four clips for "+kind);
+        foreach(FootstepSurfaceKind kind in Enum.GetValues(typeof(FootstepSurfaceKind)))Check(bank&&bank.Clips(kind).Length>=5,"five or more clips for "+kind);
         var footObject=new GameObject("QA footfall actor");var footAudio=footObject.AddComponent<AudioSource>();var foot=footObject.AddComponent<FootstepManager>();
         foreach(FootstepSurfaceKind kind in Enum.GetValues(typeof(FootstepSurfaceKind)))
         {

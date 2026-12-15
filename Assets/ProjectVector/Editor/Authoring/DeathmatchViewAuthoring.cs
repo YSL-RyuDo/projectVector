@@ -68,6 +68,7 @@ public static class DeathmatchViewAuthoring
             view.hudPortraits[i]=Box(slot.transform,"Portrait",0,8,48,48,Color.white);view.hudPortraits[i].preserveAspect=true;
             view.hudKills[i]=Text(slot.transform,"Kills","0",0,-23,60,25,21);
         }
+        CombatHudAuthoring.ApplyHudType(hud);
         var table=Box(canvas.transform,"DeathmatchLeaderboard",0,0,1080,580,new Color(.045f,.06f,.08f,.96f));view.boardRoot=table.gameObject;
         Text(table.transform,"Title","데스매치 · 6인 개인전",0,236,980,58,35);
         Text(table.transform,"RankHeader","순위",-462,169,80,35,23);Text(table.transform,"PlayerHeader","플레이어",-190,169,380,35,23,TextAlignmentOptions.MidlineLeft);

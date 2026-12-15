@@ -98,13 +98,23 @@ public sealed class VectorSettingsPanel : MonoBehaviour
         if(IsOpen){Close();return;}
         if(VectorVoicePanel.IsAnyOpen||VectorVoicePanel.BlocksGameplayInput)return;
         if(InGameChatUI.TryCloseChatByEscape())return;
-        OpenSettings();
+        if(StorePanelUI.Instance && (StorePanelUI.Instance.IsOpen() || StorePanelUI.EscapeFrame==Time.frameCount))
+        {
+            StorePanelUI.Instance.Close();
+            return;
+        }
+        OpenFromEscape();
     }
     void LateUpdate(){if(IsOpen){Cursor.lockState=CursorLockMode.None;Cursor.visible=true;}}
     void OnApplicationFocus(bool focus){VectorSettingsData.ApplyRuntime();}
     void SceneLoaded(Scene s,LoadSceneMode load){if(IsOpen)Close(false);}
     void OnDestroy(){if(Instance!=this)return;SceneManager.sceneLoaded-=SceneLoaded;if(subscribedNetwork!=null)subscribedNetwork.LobbyUtilityReceived-=ReceiveUtility;if(snapshot)Destroy(snapshot);VectorGameAudioOutput.Release();VectorSettingsData.Release();PlayerPrefs.Save();Instance=null;}
-    public void OpenSettings(){Open(1);RefreshRows();status.text=string.IsNullOrEmpty(NetworkManager.Instance?.AccountSettings?.Status)?"변경 내용은 즉시 반영됩니다. 화면 모드와 해상도는 적용 후 확인합니다.":NetworkManager.Instance.AccountSettings.Status;}
+    // This panel survives scene changes. Keep the entry point explicit so a
+    // utility screen or a lobby shortcut can never inherit match controls.
+    public bool MatchPauseOpen { get; private set; }
+    public void OpenSettings() => OpenOptions(false);
+    public void OpenFromEscape() => OpenOptions(ProjectVector.Core.SceneCatalog.IsMatch(SceneManager.GetActiveScene().name));
+    void OpenOptions(bool matchPause){Open(1,matchPause);RefreshRows();status.text=string.IsNullOrEmpty(NetworkManager.Instance?.AccountSettings?.Status)?"변경 내용은 즉시 반영됩니다. 화면 모드와 해상도는 적용 후 확인합니다.":NetworkManager.Instance.AccountSettings.Status;}
     public void RefreshAudioDevices()
     {
         voiceDevices.text="마이크 입력: "+VectorVoiceDevices.SelectionLabel(true)+"\n게임 소리 출력: "+VectorVoiceDevices.SelectionLabel(false);
@@ -118,11 +128,14 @@ public sealed class VectorSettingsPanel : MonoBehaviour
     public void OpenRedeem(){Open(4);SetSubmitEnabled(!awaitingReply);utilityStatus.text="교환 코드를 입력해 주세요.";}
     public void OpenSupport(){Open(5);SetSubmitEnabled(!awaitingReply);utilityStatus.text="발생 상황과 재현 방법을 적어 주세요. 접수 후 확인 번호가 표시됩니다.";}
     public void QuitGame(){PlayerPrefs.Save();Application.Quit();}
-    void Open(int target)
+    void Open(int target,bool matchPause=false)
     {
+        MatchPauseOpen=matchPause && target==1;
         if(!IsOpen){previousLock=Cursor.lockState;previousVisible=Cursor.visible;}
         mode=target;openGeneration++;captureRow=null;EventSystem.current?.SetSelectedGameObject(null);
-        settings.SetActive(target==1);menu.SetActive(false);notices.SetActive(false);redeem.SetActive(false);support.SetActive(false);
+        settings.SetActive(target==1);
+        if(target==1)settings.GetComponent<SurrenderButton>()?.Refresh();
+        menu.SetActive(false);notices.SetActive(false);redeem.SetActive(false);support.SetActive(false);
         backdrop.gameObject.SetActive(false);Cursor.lockState=CursorLockMode.None;Cursor.visible=true;
         if(target!=1)StartCoroutine(OpenUtilityAfterCapture(target,openGeneration));
         utilityStatus.gameObject.SetActive(target>=3);
@@ -141,6 +154,7 @@ public sealed class VectorSettingsPanel : MonoBehaviour
     public void Close()=>Close(true);
     void Close(bool restoreCursor)
     {
+        MatchPauseOpen=false;
         if(!IsOpen)return;
         if(confirmDeadline>0)RevertDisplay();
         VectorSettingsData.Set("DisplayMode",acceptedMode);VectorSettingsData.Set("Resolution",acceptedResolution);

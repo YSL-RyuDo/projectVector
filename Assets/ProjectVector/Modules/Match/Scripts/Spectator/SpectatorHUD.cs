@@ -11,6 +11,9 @@ public sealed class SpectatorHUD : MonoBehaviour
     public Image portrait,weapon;
     public EquipmentIconCatalog icons;
     public Sprite[] portraits;
+    public MatchLoadingPanelUI roster;
+    uint shown;
+    float switched;
     void Awake() { if(root)root.SetActive(false); }
     void LateUpdate()
     {
@@ -22,17 +25,26 @@ public sealed class SpectatorHUD : MonoBehaviour
         PlayerCombatSnapshot snapshot=null;
         if(net && id!=0)net.TryGetCombatSnapshot(id,out snapshot);
         Present(member,snapshot,spectate.TargetCount,spectate.IsDroneView);
-        if(presentation){presentation.alpha=ReportUI.OverlayBlocked?0:1;presentation.blocksRaycasts=false;}
+        if (shown != id) { shown = id; switched = Time.unscaledTime; }
+        if (presentation)
+        {
+            presentation.alpha = ReportUI.OverlayBlocked ? 0 : Mathf.SmoothStep(.38f,1,(Time.unscaledTime-switched)/.16f);
+            presentation.blocksRaycasts = false;
+        }
     }
     public void Present(ScoreboardMemberData member,PlayerCombatSnapshot snapshot,int count,bool drone)
     {
         if(root)root.SetActive(true);
         bool available=member!=null && count>0;
-        playerName.richText=false;playerName.text=available?member.nickname:"생존한 아군 없음";
-        state.text=available?(drone?"드론 시점":"아군 관전"):"라운드 종료 대기";
+        playerName.richText=false;
+        string hero=available && roster ? roster.CharacterName(member.characterId) : "";
+        playerName.text=available?member.nickname:"생존한 아군 없음";
+        state.text=available?(drone?"드론 시점":$"아군 관전  ·  생존 {count}명"):"라운드 종료 대기";
         controls.text=available && count>1?"우클릭  이전    |    좌클릭  다음":"";
         portrait.enabled=available && member.characterId>=0 && member.characterId<portraits.Length;
         if(portrait.enabled)portrait.sprite=portraits[member.characterId];
+        if(available && !string.IsNullOrEmpty(hero))
+            state.text=drone?hero+"   ·   드론":hero+"   ·   아군 "+count+"명";
         int id=snapshot?.weaponId??-1;
         weapon.enabled=available && id>=0 && icons && icons.Weapon(id);
         if(weapon.enabled)weapon.sprite=icons.Weapon(id);

@@ -169,7 +169,7 @@ public static class VectorPickExperienceEditor
         var charName = Ref<TMP_Text>(pick, "characterNameText"); Pose(charName.transform, 128, 54, 335, 43); TextStyle(charName, 33, White);
         var caption = Find(info, "CharacterRole").GetComponent<TMP_Text>(); Pose(caption.transform, 165, 20, 280, 28); TextStyle(caption, 19, Gold); view.roleCaption = caption;
         var skillRow = Find(info, "CharacterSkills"); Pose(skillRow, 26, 142, 440, 112);
-        var role = Ref<Image>(pick, "characterRoleImage"); role.transform.SetParent(info, false); Pose(role.transform, 126, 17, 28, 30); role.color = Gold;
+        var role = Ref<Image>(pick, "characterRoleImage"); role.transform.SetParent(info, false); Pose(role.transform, 126, 17, 28, 30); EncoreAuthoring.StyleRoleLogo(role);
         foreach (var roleText in role.GetComponentsInChildren<TMP_Text>(true)) roleText.text = "";
         view.skillHighlights = new GameObject[4];
         for (int i = 0; i < 4; i++)

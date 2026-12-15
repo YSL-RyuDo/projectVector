@@ -57,14 +57,18 @@ public class RoundManager : MonoBehaviour
         Debug.Log("[ROUND] StartGame ignored. Round flow is controlled by server packets.");
     }
 
+    public byte RoundNumber { get; private set; } = 1;
     public void OnServerPrepareStarted()
     {
+        bool entering = !IsBuyPhase || currentState != RoundState.Preparation;
         currentState = RoundState.Preparation;
         IsBuyPhase = true;
 
         if (currentMapInfo != null)
             currentMapInfo.SetBarriersActive(true);
 
+        if (entering && ClientMatchContext.Presentation.ShowTeams)
+            StorePanelUI.Instance?.TryOpen();
         Debug.Log("[ROUND] Server prepare started. Buy phase enabled.");
     }
 
@@ -259,11 +263,9 @@ public class RoundManager : MonoBehaviour
 
     public void OnServerRoundReset(byte currentRound, byte scoreA, byte scoreB)
     {
-        currentState = RoundState.Preparation;
-        IsBuyPhase = true;
-
-        if (currentMapInfo != null)
-            currentMapInfo.SetBarriersActive(true);
+        if (RoundNumber != currentRound) IsBuyPhase = false;
+        RoundNumber = currentRound;
+        OnServerPrepareStarted();
 
         Debug.Log(
             $"[ROUND RESET] round={currentRound}, score={scoreA}:{scoreB}, buyPhase={IsBuyPhase}"

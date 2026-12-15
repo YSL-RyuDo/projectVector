@@ -36,6 +36,22 @@ public class PlayerMovement : MonoBehaviour
     private FootstepManager _footstepManager;
 
     private float _verticalVelocity;
+    [SerializeField, Min(0f)] private float landingRecovery = 0.25f;
+    private float airborneTime;
+    private float nextJumpTime;
+
+    private bool CanJumpAfterLanding(bool grounded, float now, float deltaTime)
+    {
+        if (!grounded)
+        {
+            airborneTime += deltaTime;
+            return false;
+        }
+        // Ignore isolated loss of contact on steps and slopes.
+        if (airborneTime > 0.08f) nextJumpTime = now + landingRecovery;
+        airborneTime = 0f;
+        return now >= nextJumpTime;
+    }
     [SerializeField] private bool _isMine; // 내 캐릭터인지 여부 저장
 
     public event Action OnJumpEvent;
@@ -347,6 +363,7 @@ public class PlayerMovement : MonoBehaviour
         bool isGrounded =
             _cc.isGrounded;
 
+        bool jumpReady = CanJumpAfterLanding(isGrounded, Time.time, Time.deltaTime);
         if (isGrounded && !chatOpen &&
                  Keyboard.current != null &&
                  VectorInput.Down("Crouch"))
@@ -391,7 +408,7 @@ public class PlayerMovement : MonoBehaviour
 
             if (!chatOpen &&
                 Keyboard.current != null &&
-                VectorInput.Down("Jump") && TrySetCrouching(false))
+                jumpReady && VectorInput.Down("Jump") && TrySetCrouching(false))
             {
                 _verticalVelocity =
                     CalculateJumpSpeed();
@@ -805,7 +822,9 @@ public class PlayerMovement : MonoBehaviour
                 );
         }
 
-        float renderedSpeed = Vector3.Distance(prevPosition, transform.position) / Mathf.Max(Time.deltaTime, .001f);
+        var planarDelta = transform.position - prevPosition;
+        planarDelta.y = 0;
+        float renderedSpeed = planarDelta.magnitude / Mathf.Max(Time.deltaTime, .001f);
         _footstepManager?.UpdateMotion(_targetAnimIndex % 6 != 5, renderedSpeed > .1f, _isCrouching, renderedSpeed);
         ApplyAnimationIndexFromServer(_targetAnimIndex);
     }
@@ -1127,6 +1146,7 @@ public class PlayerMovement : MonoBehaviour
 
     public void ResetAfterRespawn(float spawnYaw)
     {
+        airborneTime = nextJumpTime = 0f;
         remoteMotion.Clear(); RenderedSampleTime=0;
         _verticalVelocity = -2f;
         _isCrouching = false;

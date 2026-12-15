@@ -584,7 +584,13 @@ public class ChatPanelController : MonoBehaviour
         TMP_Text text = item.GetComponentInChildren<TMP_Text>();
 
         if (text != null)
-            text.text = message.Nickname + " : " + message.Message;
+        {
+            // A player-provided tag must never change the message layout.
+            text.richText = message.Nickname?.Contains("<") != true && message.Message?.Contains("<") != true;
+            text.text = text.richText
+                ? $"<color=#132A79>{message.Nickname}</color>   {message.Message}"
+                : $"{message.Nickname}   {message.Message}";
+        }
 
         ScrollToLatestMessage();
     }

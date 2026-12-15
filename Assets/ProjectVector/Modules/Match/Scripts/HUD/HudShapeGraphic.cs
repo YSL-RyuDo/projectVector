@@ -5,7 +5,7 @@ using UnityEngine.UI;
 [RequireComponent(typeof(CanvasRenderer))]
 public sealed class HudShapeGraphic : MaskableGraphic
 {
-    public enum Shape { CutPanel, SegmentedArc, Diamond, ChargeRail, FadePlate, HeadingArrow }
+    public enum Shape { CutPanel, SegmentedArc, Diamond, ChargeRail, FadePlate, HeadingArrow, ResultVeil }
     public Shape shape;
     public float corner = 12, thickness = 3;
     public int segments = 7, filled;
@@ -19,6 +19,27 @@ public sealed class HudShapeGraphic : MaskableGraphic
     protected override void OnPopulateMesh(VertexHelper vh)
     {
         vh.Clear();var r=GetPixelAdjustedRect();
+        if(shape==Shape.ResultVeil)
+        {
+            // Both axes taper to zero. No solid edge over the playfield.
+            const int cols=32, rows=12;
+            for(int y=0;y<=rows;y++)
+            {
+                float v=2f*y/rows-1;
+                for(int x=0;x<=cols;x++)
+                {
+                    float u=2f*x/cols-1;
+                    var tint=color;
+                    tint.a*=1-Mathf.SmoothStep(0,1,Mathf.Abs(u));
+                    tint.a*=1-Mathf.SmoothStep(0,1,Mathf.InverseLerp(.54f,1f,Mathf.Abs(v)));
+                    int i=vh.currentVertCount;
+                    vh.AddVert(r.center+new Vector2(u*r.width*.5f,v*r.height*.5f),tint,Vector2.zero);
+                    if(x==0 || y==0)continue;
+                    vh.AddTriangle(i-cols-2,i-1,i);vh.AddTriangle(i-cols-2,i,i-cols-1);
+                }
+            }
+            return;
+        }
         if(shape==Shape.HeadingArrow)
         {vh.AddVert(new Vector2(r.center.x,r.yMax),color,Vector2.zero);vh.AddVert(new Vector2(r.xMax,r.yMin),color,Vector2.zero);vh.AddVert(new Vector2(r.xMin,r.yMin),color,Vector2.zero);vh.AddTriangle(0,1,2);return;}
         if(shape==Shape.FadePlate)

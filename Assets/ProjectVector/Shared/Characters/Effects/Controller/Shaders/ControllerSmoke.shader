@@ -8,13 +8,12 @@ Shader "Vector/ControllerSmoke"
         _CloudShadow ("Exterior fold shadow", Color) = (.64,.70,.86,1)
         _CloudBody ("Exterior silver blue", Color) = (.86,.90,.98,1)
         _CloudHighlight ("Exterior silver crest", Color) = (.97,.985,1,1)
-        _BrushMap ("Painted smoke brush mask", 2D) = "white" {}
         _BrushScale ("Painted billow scale", Range(.5,3)) = 1.15
         _FlowSpeed ("Exterior rolling speed", Range(0,.3)) = .24
         _EdgeMist ("Exterior edge wisps (cosmetic only)", Range(0,.35)) = .30
         _ContactSoftness ("Contact wisps width (mesh space)", Range(.005,.06)) = .035
         _BrushWarp ("Paint flow distortion", Range(0,.3)) = .18
-        _BrushSoftness ("Fine brush filtering (mip floor)", Range(0,5)) = 2.6
+        _BrushSoftness ("Fine detail attenuation", Range(0,5)) = 2.6
         _PatternStrength ("Directional smoke band contrast", Range(0,1)) = .72
         _BandDensity ("Long smoke layers", Range(3,12)) = 8
         _FlowAxis ("Tilted flow axis", Vector) = (-.32,.93,.16,0)
@@ -41,10 +40,8 @@ Shader "Vector/ControllerSmoke"
             float _FlowSpeed, _CloudTime, _EdgeMist, _ContactSoftness, _BrushWarp, _BrushScale, _BrushSoftness;
             float _PatternStrength, _BandDensity;
             float4 _FlowAxis;
-            float4 _BrushMap_TexelSize;
             float _InteriorMist, _Phase, _End, _Opacity;
             CBUFFER_END
-            TEXTURE2D(_BrushMap); SAMPLER(sampler_BrushMap);
             struct Attributes { float4 positionOS:POSITION; };
             struct Varyings { float4 positionCS:SV_POSITION; float3 positionWS:TEXCOORD0; };
             // Only the drawing envelope grows. The opaque boundary and the
@@ -63,15 +60,6 @@ Shader "Vector/ControllerSmoke"
                 float coarse=noise(p*4.8+float3(t*.32,-t*.46,t*.12));
                 float medium=noise(p*10.5+float3(-t*.52,-t*.29,t*.35)+coarse*.75);
                 return coarse*.7+medium*.30;
-            }
-            float brushSample(float2 uv) {
-                // Minimum texture footprint removes scratchy dry-brush flecks,
-                // while screen derivatives still prevent distant shimmer.
-                float footprint=exp2(_BrushSoftness)*max(_BrushMap_TexelSize.x,_BrushMap_TexelSize.y);
-                float2 dx=ddx(uv),dy=ddy(uv);
-                dx=length(dx)<footprint?float2(footprint,0):dx;
-                dy=length(dy)<footprint?float2(0,footprint):dy;
-                return SAMPLE_TEXTURE2D_GRAD(_BrushMap,sampler_BrushMap,uv,dx,dy).r;
             }
             half3 exteriorCloud(float3 surface,float3 direction) {
                 float t=_CloudTime*_FlowSpeed;
@@ -98,8 +86,10 @@ Shader "Vector/ControllerSmoke"
                 float finePhase=phase*2+sin(stream*3+t*.3)*.12+t*.075;
                 float fine=1-smoothstep(.025,.095,abs(frac(finePhase)-.5));
                 float fineMask=noise(float3(cos(stream+.7)*2,sin(stream+.7)*2,height*9+8));
-                float grain=brushSample(float2(dot(surface,side)*.38+t*.02,
-                    height*3.4+curl*.12)*_BrushScale);
+                // Reuse the moving cloud fields, keeping the contour continuous at the seam.
+                float grainPhase=(height*32+curl*4+taper*6)*_BrushScale;
+                float fade=1-smoothstep(.08,1.8,fwidth(grainPhase)*exp2(_BrushSoftness-2.6));
+                float grain=saturate(.5+fade*(.23*sin(grainPhase)+.42*(fray-.5)));
                 float flow=band*broken*(.65+grain*.35)+fine*smoothstep(.4,.7,fineMask)*.22;
                 // Keep the poles calm instead of pinching angular bands into a star.
                 flow*=smoothstep(.015,.10,length(radial));

@@ -73,7 +73,7 @@ public static class VectorShopLayoutEditor
         Banner(profile,"나만의 프로필",1060,0,665,282,nav,2);
         Banner(exchange,"교환 상점",1060,302,665,288,nav,3);
         // Use project-owned preview art instead of repeating the same promotional image three times.
-        var profileArt=Resources.Load<Sprite>("Sprites/InitiatorSprite");
+        var profileArt=UnityEditor.AssetDatabase.LoadAssetAtPath<Sprite>("Assets/ProjectVector/Modules/Lobby/Preview/InitiatorPicker.asset");
         if(profileArt!=null) {profile.GetComponent<Image>().sprite=profileArt; profile.GetComponent<Image>().preserveAspect=false;}
         var exchangeImage=exchange.GetComponent<Image>(); exchangeImage.sprite=null; exchangeImage.color=new Color32(33,53,74,255);
         var token=Image(exchange,"ExchangePreview",Color.white); Box(token,395,20,220,210); token.GetComponent<Image>().sprite=Resources.Load<Sprite>("LevelRewards/Currency1Crystal"); token.GetComponent<Image>().preserveAspect=true; token.GetComponent<Image>().raycastTarget=false;
@@ -242,7 +242,7 @@ public static class VectorShopLayoutEditor
                 artwork.transform.SetParent(banner,false);
                 Stretch(artwork.rectTransform,0,.13f,1,1); artwork.preserveAspect=false;
                 if(name=="Profile Gacha Button")
-                { artwork.sprite=Resources.Load<Sprite>("Sprites/InitiatorSprite"); artwork.preserveAspect=true; artwork.color=Color.white; }
+                { artwork.sprite=UnityEditor.AssetDatabase.LoadAssetAtPath<Sprite>("Assets/ProjectVector/Modules/Lobby/Preview/InitiatorPicker.asset"); artwork.preserveAspect=true; artwork.color=Color.white; }
                 if(name=="Exchange Store Button") {artwork.sprite=null; artwork.color=new Color32(33,53,74,255);}
                 artwork.raycastTarget=false;
             }

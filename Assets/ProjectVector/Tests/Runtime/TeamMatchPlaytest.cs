@@ -1,4 +1,4 @@
-#if UNITY_EDITOR || DEVELOPMENT_BUILD
+#if UNITY_EDITOR || DEVELOPMENT_BUILD || VECTOR_VIEW_CHECK
 using System;
 using System.Collections;
 using System.IO;
@@ -102,6 +102,13 @@ public sealed class TeamMatchPlaytest : MonoBehaviour
         Check(members.Length==3 && Net.ReadyCardAppearances.Count==6,"three allies / six accepted identities");selected=slot;
         Call(pick,"OnClickCharacter",selected);yield return Wait(()=>Field<PickStateData>(pick,"currentState").members.Any(p=>p.isMe&&p.hoverCharacterId==selected),"server confirms hover",5);
         Shot("pick");Call(pick,"OnClickSelect");yield return Wait(()=>Field<PickStateData>(pick,"currentState").members.All(p=>p.isLocked),"all allies locked",12);
+#if VECTOR_VIEW_CHECK && !UNITY_EDITOR
+        if(Environment.GetEnvironmentVariable("VECTOR_TEAM_SURRENDER")=="five"){
+            yield return Wait(()=>Me && Round && Round.IsBuyPhase && MatchManager.Instance.IsGameplayVisible,"match spawn",120);
+            yield return SurrenderMatch();
+            yield break;
+        }
+#endif
         var slots=Field<TeamPickSlotUI[]>(pick,"teamPickSlots");var view=Field<PickInteractionView>(pick,"interactionView");
         if(slot==0)Field<Button>(slots[members[1].slotIndex],"changeButton").onClick.Invoke();
         yield return Wait(()=>Field<PickActionsState>(pick,"actionState").members.Any(p=>p.exchangeId!=0),"exchange request",5);
@@ -178,6 +185,117 @@ public sealed class TeamMatchPlaytest : MonoBehaviour
         yield return Wait(()=>SceneManager.GetActiveScene().name=="Lobby","lobby return");yield return new WaitForSecondsRealtime(2);Shot("returned");yield return new WaitForSecondsRealtime(1);
         Finish("PASS: mode="+mode+" six rendered clients, pick/exchange, shop, real fire, spectator, objective, side swap, full match, rewards, lobby");
     }
+#if VECTOR_VIEW_CHECK && !UNITY_EDITOR
+    TeamRecording recording;
+    IEnumerator RecordGame()
+    {
+        var end=new WaitForEndOfFrame();
+        while(recording!=null){
+            yield return end;
+            recording?.Frame();
+        }
+    }
+    void AttachMix(Scene scene,LoadSceneMode mode){if(recording!=null)TeamRecording.Attach();}
+    IEnumerator SurrenderMatch()
+    {
+        team=Me.Team;
+        bool focus=Me.SlotIndex==0;
+        Stage($"SPAWN team={team} slot={Me.SlotIndex} id={Me.PlayerId} hero={Me.CharacterId} listener={FindObjectsByType<AudioListener>(FindObjectsSortMode.None).Length}");
+        Check(team<2 && !ClientMatchContext.State.IsDeathmatch,"team lobby");
+        string side=team==0?"concede":"winner";
+        for(int r=1;r<=5;r++){
+            yield return Wait(()=>Round && Round.RoundNumber==r && Round.IsBuyPhase,"round "+r+" prepare",156);
+            Check(MatchTools.Instance && MatchTools.Instance.Unlocked==(r==5),"surrender gating round "+r);
+            yield return new WaitForSecondsRealtime(1);
+            if(StorePanelUI.Instance && StorePanelUI.Instance.IsOpen())yield return Press(Key.B);
+            if(r==1){
+                Shot("spawn");
+                yield return Press(Key.Escape);
+                var settings=VectorSettingsPanel.Instance;
+                var locked=settings.settings.GetComponent<SurrenderButton>().button;
+                Check(settings.IsOpen && locked.gameObject.activeInHierarchy && !locked.interactable,"early surrender disabled");
+                yield return Press(Key.Escape);
+                if(focus){
+                    Screen.SetResolution(1600,900,FullScreenMode.Windowed);
+                    yield return new WaitForSecondsRealtime(1);
+                    var test=new TeamRecording(Path.Combine(root,side+"-test"));
+                    for(int n=0;n<18;n++){yield return new WaitForEndOfFrame();test.Frame();}
+                    test.Stop();
+                    Stage($"CAPTURE_CHECK {side} {Screen.width}x{Screen.height} audio={AudioSettings.outputSampleRate}");
+                }
+            }
+            if(r<5)yield return Wait(()=>Round.currentState==RoundManager.RoundState.MainRound,"round "+r+" live",40);
+        }
+        if(focus){
+            Application.targetFrameRate=45;
+            recording=new TeamRecording(Path.Combine(root,side));
+            SceneManager.sceneLoaded+=AttachMix;
+            StartCoroutine(RecordGame());
+        }
+        Write(".fifth",side);
+        yield return Wait(()=>All(".fifth"),"six clients entered round five",15);
+        var tools=MatchTools.Instance;
+        if(team==0 && focus){
+            yield return new WaitForSecondsRealtime(1.8f);
+            yield return Press(Key.Escape);
+            var options=VectorSettingsPanel.Instance;
+            var action=options.settings.GetComponent<SurrenderButton>();
+            Check(options.MatchPauseOpen && action.button.isActiveAndEnabled && action.button.interactable,"vote unlocked");
+            yield return new WaitForSecondsRealtime(1.5f);
+            action.button.onClick.Invoke();
+            yield return new WaitForSecondsRealtime(1.25f);
+            action.button.onClick.Invoke();
+            Stage("PROPOSED via ESC");
+        }
+        if(team==0){
+            yield return Wait(()=>tools.ballot.activeInHierarchy,"team ballot",18);
+            if(!focus){
+                yield return new WaitForSecondsRealtime(Me.SlotIndex==1?2:4);
+                yield return Press(Key.F5);
+                Stage("VOTE F5");
+            }
+        }
+        yield return Wait(()=>SceneManager.GetActiveScene().name=="Result" && MatchResultCache.members.Count==6,"settled result",65);
+        Check(MatchResultCache.winnerTeam==1 && MatchResultCache.scoreA==0 && MatchResultCache.scoreB==9,"server result");
+        var seq=FindFirstObjectByType<ResultVictorySequence>();
+        Check(seq!=null,"sequence");
+        yield return Wait(()=>seq.CurrentPage==ResultVictorySequence.Page.Mvp,"MVP",10);
+        var star=MatchResultCache.members.Single(x=>x.isMvp);
+        Check(seq.FeaturedPlayerId==star.playerId && !seq.mvpSpotlightCaption.text.Contains("/"),"server MVP without self suffix");
+        Stage("MVP "+star.nickname+" "+seq.mvpSpotlightCaption.text);
+        if(focus){
+            int listeners=FindObjectsByType<AudioListener>(FindObjectsSortMode.None).Count(a=>a.isActiveAndEnabled);
+            Stage($"AUDIO_RESULT listeners={listeners} cue={seq.award.isPlaying} dsp={AudioSettings.dspTime}");
+            Check(listeners==1 && (team==0 || seq.award.isPlaying),"result listener or victory cue");
+        }
+        yield return new WaitForSecondsRealtime(3.1f);
+        Check(seq.CurrentPage==ResultVictorySequence.Page.Mvp && seq.next.interactable,"next visible");
+        seq.next.onClick.Invoke();
+        if(mode==1){
+            yield return Wait(()=>seq.CurrentPage==ResultVictorySequence.Page.Rank,"rank progress",6);
+            yield return new WaitForSecondsRealtime(3);
+            if(seq.CurrentPage==ResultVictorySequence.Page.Rank)seq.next.onClick.Invoke();
+        }
+        yield return Wait(()=>seq.CurrentPage==ResultVictorySequence.Page.Rewards,"rewards",15);
+        Stage($"REWARDS XP={MatchResultCache.experienceReward} credits={MatchResultCache.freeCurrencyReward}");
+        yield return new WaitForSecondsRealtime(3.8f);
+        seq.next.onClick.Invoke();
+        yield return Wait(()=>seq.CurrentPage==ResultVictorySequence.Page.Details,"details",5);
+        yield return new WaitForSecondsRealtime(3.3f);
+        Write(".table","ok");
+        yield return Wait(()=>All(".table"),"six detailed results",35);
+        FindFirstObjectByType<ResultUI>().OnClickLeave();
+        yield return Wait(()=>SceneManager.GetActiveScene().name=="Lobby","lobby",40);
+        yield return new WaitForSecondsRealtime(2);
+        if(focus){
+            SceneManager.sceneLoaded-=AttachMix;
+            var take=recording;recording=null;
+            take.Stop();
+        }
+        Finish("PASS: round 5 surrender / MVP / next / rewards / details / lobby");
+    }
+#endif
+
     IEnumerator CaptureLoading()
     {
         yield return Wait(()=>FindFirstObjectByType<MatchLoadingPresentation>()&&FindFirstObjectByType<MatchLoadingPresentation>().cards.All(c=>c.nickname.text!="" && c.identity.alpha>.99f && c.gameObject.activeInHierarchy),"six loading cards",30);

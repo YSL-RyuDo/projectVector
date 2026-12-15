@@ -59,6 +59,15 @@ public class LobbyPanelController : MonoBehaviour
             characterId = 0;
 
         currentCharacter = Instantiate(CharacterPrefebs[characterId]);
+
+        // A newly selected model has no visibility history until the camera renders.
+        // Evaluate its first pose before showing it, even during a background switch.
+        var animator = currentCharacter.GetComponentInChildren<Animator>();
+        if (animator != null && animator.isActiveAndEnabled && animator.runtimeAnimatorController != null)
+        {
+            animator.cullingMode = AnimatorCullingMode.AlwaysAnimate;
+            animator.Update(0f);
+        }
     }
 
     public void ApplyBackgroundPreset(int backgroundId)
@@ -276,10 +285,12 @@ public class LobbyPanelController : MonoBehaviour
             return;
 
         bool shouldOpen = !characterSelectPopup.activeSelf;
+        if (shouldOpen && backgroundSelectPopup != null)
+            backgroundSelectPopup.SetActive(false);
         characterSelectPopup.SetActive(shouldOpen);
 
         if (shouldOpen)
-            NetworkManager.Instance.SendLobbyCharacterList();
+            NetworkManager.Instance?.SendLobbyCharacterList();
     }
 
     public void OnClickOpenBackgroundSelect()
@@ -287,7 +298,10 @@ public class LobbyPanelController : MonoBehaviour
         if (backgroundSelectPopup == null)
             return;
 
-        backgroundSelectPopup.SetActive(!backgroundSelectPopup.activeSelf);
+        bool shouldOpen = !backgroundSelectPopup.activeSelf;
+        if (shouldOpen && characterSelectPopup != null)
+            characterSelectPopup.SetActive(false);
+        backgroundSelectPopup.SetActive(shouldOpen);
     }
 
     public void OnClickBackgroundSelect(int backgroundId)

@@ -381,7 +381,7 @@ public class InGameUIManager : MonoBehaviour
             return;
 
         bulletText.text = currentAmmo.ToString();
-        combatReadout?.PresentAmmo(currentAmmo, reserveAmmo);
+        combatReadout?.PresentAmmo(currentAmmo, reserveAmmo, bulletText);
     }
 
     public void SetSpectatorPlayerUI(

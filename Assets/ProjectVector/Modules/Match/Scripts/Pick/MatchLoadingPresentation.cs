@@ -13,21 +13,40 @@ public sealed class MatchLoadingPresentation : MonoBehaviour
     public Sprite[] characterArt;
     [Header("Optional transparent versions; original pick artwork remains unchanged")]
     public Sprite[] portraitOverrides;
-    public void Present(MatchLoadingInfoData data)
+    public RawImage teamEnvironment, soloEnvironment;
+    public Texture2D testMap, city, construction, desert;
+    public string MapLabel { get; private set; }
+
+    void SelectBackdrop(string key, bool solo)
+    {
+        Texture2D image=key switch
+        {
+            "City"=>city, "Construction"=>construction, "Desert"=>desert, "TestMap"=>testMap, _=>null
+        };
+        MapLabel=key=="TestMap" ? "TEST MAP" : key?.ToUpperInvariant();
+        var backdrop=solo ? soloEnvironment : teamEnvironment;
+        if(!backdrop)return;
+        backdrop.texture=image;
+        backdrop.enabled=image!=null;
+    }
+
+    public void Present(MatchLoadingInfoData data, MatchLoadingPanelUI table)
     {
         var net=NetworkManager.Instance;
-        if (ClientMatchContext.Presentation.FreeForAll && DeathmatchView.Instance != null)
-        { DeathmatchView.Instance.ShowLoading(data, this); return; }
-        var pick=FindFirstObjectByType<PickMapBackdrop>(FindObjectsInactive.Include);
-        mapTitle.text=(net != null && !string.IsNullOrEmpty(net.CurrentMatchMap) ? net.CurrentMatchMap.ToUpperInvariant() : "MAP")+"  /  "+ClientMatchContext.Presentation.ModeLabel;
         bool solo = ClientMatchContext.Presentation.FreeForAll;
+        var intro=FindFirstObjectByType<MapIntroPresentation>(FindObjectsInactive.Include);
+        var key=!string.IsNullOrEmpty(net?.CurrentMatchMap) ? net.CurrentMatchMap : intro?.MapName;
+        var dm=DeathmatchView.Instance;
+        SelectBackdrop(key,solo && dm);
+        if (solo && dm) { dm.ShowLoading(data,this,table); return; }
+        if(dm)
+        {
+            dm.loadingRoot.SetActive(false);
+            dm.normalLoadingRoot.SetActive(true);
+        }
+        mapTitle.text=(string.IsNullOrEmpty(MapLabel) ? "" : MapLabel+"  /  ")+ClientMatchContext.Presentation.ModeLabel;
         var roster = solo ? data.attackMembers.Concat(data.defenseMembers)
             .OrderByDescending(p => net != null && p.playerId == net.MyPlayerId).ToArray() : null;
-        if (solo)
-        {
-            var intro = FindFirstObjectByType<MapIntroPresentation>(FindObjectsInactive.Include);
-            mapTitle.text = string.IsNullOrEmpty(intro?.MapName) ? "데스매치  /  개인전" : intro.MapName + "  /  데스매치";
-        }
         status.text="전투 정보 확인 중";
         for(int i=0;i<cards.Length;i++)
         {
@@ -45,8 +64,7 @@ public sealed class MatchLoadingPresentation : MonoBehaviour
             if(id>=0 && portraitOverrides!=null && id<portraitOverrides.Length && portraitOverrides[id]!=null)
                 portraits[i].sprite=portraitOverrides[id];
             portraits[i].enabled=portraits[i].sprite!=null;
-            string[] names={"이니시에이터","컨트롤러","센티널","듀얼리스트"};
-            roles[i].text=id>=0&&id<names.Length?names[id]:"";
+            roles[i].text=table.CharacterName(id);
         }
     }
 }

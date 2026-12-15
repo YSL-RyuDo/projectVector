@@ -16,7 +16,8 @@ public enum RoundWinReason : byte
 
     DEFENSE_ELIMINATION = 3,
     DEFENSE_TIME_OUT = 4,
-    DEFENSE_SPIKE_DEFUSE = 5
+    DEFENSE_SPIKE_DEFUSE = 5,
+    SURRENDER = 6
 }
 
 public class ScoreboardMemberData

@@ -55,6 +55,9 @@ public class ArmADS : MonoBehaviour
 
     [Header("조준 속도")]
     [SerializeField] private float adsSpeed = 15f;
+    // Move the entire animated rig together so both hands keep their authored grips.
+    private static readonly Vector3 longReloadOffset = new Vector3(.048f, .012f, .15f);
+    private static readonly Vector3 pistolReloadOffset = new Vector3(-.068f, .038f, .155f);
 
     [Header("재장전 애니메이션")]
     [Tooltip("재장전 애니메이션의 원본 길이(초)")]
@@ -83,6 +86,53 @@ public class ArmADS : MonoBehaviour
     private WeaponArmTransform currentSetting;
 
     private float knifeAttackTimer = 0f;
+    private bool wasReloading;
+    private Transform leftShoulder, leftUpper, leftElbow;
+    private Vector3 shoulderPosition, upperPosition;
+    private Quaternion upperRotation, elbowRotation;
+    private float reloadBlend;
+    private bool sleeveAdjusted;
+
+    private void RestoreSleeve()
+    {
+        if (!sleeveAdjusted) return;
+        sleeveAdjusted = false;
+        if (!leftShoulder || !leftUpper || !leftElbow) return;
+        leftShoulder.localPosition = shoulderPosition;
+        leftUpper.SetLocalPositionAndRotation(upperPosition, upperRotation);
+        leftElbow.localRotation = elbowRotation;
+    }
+
+    private void OnDisable()
+    {
+        RestoreSleeve();
+        reloadBlend = 0f;
+    }
+
+    // The FP mesh ends at the shoulder. Swing that end below the camera around
+    // the elbow, keeping the animated forearm, wrist and grip in world space.
+    private void PoseReloadSleeve(bool reloading)
+    {
+        if (!leftShoulder || !leftElbow || !leftUpper) return;
+        reloadBlend = Mathf.Lerp(reloadBlend, reloading ? 1f : 0f, adsSpeed * Time.deltaTime);
+        if (reloadBlend < .001f || currentWeaponType == WeaponData.WeaponType.Knife) return;
+        shoulderPosition = leftShoulder.localPosition;
+        upperPosition = leftUpper.localPosition;
+        upperRotation = leftUpper.localRotation;
+        elbowRotation = leftElbow.localRotation;
+        var pivot = leftElbow.position;
+        var forearmRotation = leftElbow.rotation;
+        var axis = leftUpper.position - pivot;
+        var downBack = transform.parent.TransformDirection(new Vector3(-.18f, -.82f, -.60f));
+        var turn = Quaternion.Slerp(Quaternion.identity,
+            Quaternion.FromToRotation(axis, downBack), reloadBlend);
+        // The open rim is also weighted to the clavicle. Recess it before
+        // restoring the elbow pivot, so its inner faces cannot enter the shot.
+        leftShoulder.position += transform.parent.TransformDirection(new Vector3(0f, -.19f, -.12f)) * reloadBlend;
+        leftUpper.SetPositionAndRotation(pivot + turn * axis, turn * leftUpper.rotation);
+        leftElbow.rotation = forearmRotation;
+        sleeveAdjusted = true;
+    }
 
     private void OnEnable()
     {
@@ -90,6 +140,7 @@ public class ArmADS : MonoBehaviour
         // Do not retain a cached AR value while the actual rig has returned to its pistol default.
         lastWeaponTypeValue = -1;
         lastWeapon = null;
+        wasReloading = false;
         isADS = false;
     }
 
@@ -105,6 +156,15 @@ public class ArmADS : MonoBehaviour
             }
         }
 
+        foreach (var bone in GetComponentsInChildren<Transform>(true))
+        {
+            if (bone.name != "mixamorig:LeftForeArm" || bone.parent.name != "mixamorig:LeftArm") continue;
+            leftElbow = bone;
+            leftUpper = bone.parent;
+            if (leftUpper.parent && leftUpper.parent.name == "mixamorig:LeftShoulder")
+                leftShoulder = leftUpper.parent;
+            break;
+        }
         playerItem = GetComponentInParent<PlayerItem>(true);
 
         if (playerItem == null)
@@ -120,6 +180,7 @@ public class ArmADS : MonoBehaviour
 
     private void Update()
     {
+        RestoreSleeve();
         // Observer input must never animate the spectated player.
         if (playerItem != null && playerItem.GetComponent<PlayerMovement>()?.IsMine != true) return;
         if (InGameChatUI.IsChatOpen)
@@ -130,11 +191,6 @@ public class ArmADS : MonoBehaviour
 
         // 재장전
 
-        if (Keyboard.current != null &&
-            VectorInput.Down("Reload"))
-        {
-            Reload();
-        }
 
         // ADS
 
@@ -172,9 +228,19 @@ public class ArmADS : MonoBehaviour
         Weapon weapon = playerItem != null ? playerItem.GetCurrentWeapon() : null;
         isADS = weapon != null && weapon.IsAiming && !playerItem.IsReloading && !playerItem.IsRemoteReloading;
         UpdateWeaponTypeAndTransform();
+        bool reloading = weapon != null && (playerItem.IsReloading || playerItem.IsRemoteReloading);
+        // Drive the animation from accepted reload state, including cancellations.
+        if (reloading != wasReloading)
+        {
+            if (reloading) Reload();
+            else EndReload();
+            wasReloading = reloading;
+        }
+        Vector3 reloadOffset = currentWeaponType == WeaponData.WeaponType.Pistol
+            ? pistolReloadOffset : longReloadOffset;
         transform.localPosition = Vector3.Lerp(
             transform.localPosition,
-            targetPos,
+            reloading ? targetPos + reloadOffset : targetPos,
             adsSpeed * Time.deltaTime
         );
 
@@ -183,6 +249,7 @@ public class ArmADS : MonoBehaviour
             targetRot,
             adsSpeed * Time.deltaTime
         );
+        PoseReloadSleeve(reloading);
     }
 
     // RELOAD

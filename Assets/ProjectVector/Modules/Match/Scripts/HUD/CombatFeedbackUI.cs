@@ -20,6 +20,7 @@ public class CombatFeedbackUI : MonoBehaviour
 
     private bool keepObjectiveIconVisible;
 
+    public HudShapeGraphic resultVeil;
     [Header("Round Result")]
     [SerializeField] private GameObject roundResultPanel;
     [SerializeField] private TMP_Text resultTitleText;
@@ -196,6 +197,13 @@ public class CombatFeedbackUI : MonoBehaviour
 
         bool teamKnown = localTeam == 0 || localTeam == 1;
         bool victory = teamKnown && localTeam == winnerTeam;
+        bool clutch = teamKnown && CombatMoments.Instance && roundResultPanel &&
+            CombatMoments.Instance.Round(victory,roundResultPanel.transform,winReason==RoundWinReason.SURRENDER);
+        bool ace=victory && CombatMoments.Instance && CombatMoments.Instance.Ace;
+
+        if(resultVeil)
+            resultVeil.color=!victory ? new Color(.21f,.075f,.12f,.93f) :
+                ace || clutch ? new Color(.29f,.12f,.048f,.95f) : new Color(.025f,.19f,.25f,.94f);
 
         if (resultTitleText != null)
         {
@@ -206,8 +214,8 @@ public class CombatFeedbackUI : MonoBehaviour
             }
             else if (victory)
             {
-                resultTitleText.text = "라운드 승리";
-                resultTitleText.color = victoryColor;
+                resultTitleText.text = ace ? "에이스" : clutch ? "클러치 승리" : "라운드 승리";
+                resultTitleText.color = ace || clutch ? new Color(1f,.79f,.36f) : victoryColor;
             }
             else
             {
@@ -217,7 +225,7 @@ public class CombatFeedbackUI : MonoBehaviour
         }
 
         if (resultReasonText != null)
-            resultReasonText.text = GetRoundReasonText(winReason);
+            resultReasonText.text = ace && clutch ? "클러치 승리  /  상대 전원 처치" : ace ? "상대 전원 처치" : GetRoundReasonText(winReason);
 
         if (resultScoreText != null)
         {
@@ -275,6 +283,7 @@ public class CombatFeedbackUI : MonoBehaviour
             case RoundWinReason.DEFENSE_TIME_OUT:
                 return "시간 초과";
 
+            case RoundWinReason.SURRENDER: return "항복 투표 가결";
             case RoundWinReason.DEFENSE_SPIKE_DEFUSE:
                 return "디바이스 접속 차단";
 
@@ -285,6 +294,7 @@ public class CombatFeedbackUI : MonoBehaviour
 
     public void ResetAll()
     {
+        CombatMoments.Instance?.ResetRound();
         roundResultPending = false;
         if (objectiveNoticeCoroutine != null)
         {

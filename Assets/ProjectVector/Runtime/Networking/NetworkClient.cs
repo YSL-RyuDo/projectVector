@@ -37,6 +37,14 @@ public class NetworkClient
     public async Task<bool> ConnectAsync(string ip, int port, int timeoutMilliseconds = 5000)
     {
         Close();
+#if VECTOR_VIEW_CHECK && !UNITY_EDITOR
+        if (Environment.GetEnvironmentVariable("VECTOR_TEAM_QA")=="six-unity-full-match"){
+            if(!int.TryParse(Environment.GetEnvironmentVariable("VECTOR_QA_PORT"),out int localPort) || localPort<1024 || localPort>65535)
+                throw new InvalidOperationException("Missing isolated match endpoint");
+            ip="127.0.0.1";
+            port=localPort;
+        }
+#endif
 #if UNITY_EDITOR || DEVELOPMENT_BUILD
         if (Environment.GetEnvironmentVariable("VECTOR_CAPTURE_OPT_IN") == "local-ranked-qa" &&
             int.TryParse(Environment.GetEnvironmentVariable("VECTOR_QA_PORT"), out int qaPort) && qaPort >= 1024 && qaPort <= 65535)

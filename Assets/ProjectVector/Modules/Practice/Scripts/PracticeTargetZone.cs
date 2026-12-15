@@ -16,12 +16,12 @@ public sealed class PracticeTargetZone : MonoBehaviour
         var input=FindFirstObjectByType<PracticeWeaponInput>();
         var weapon=input?.inventory.GetCurrentWeapon()?.Data;
         int baseDamage=input?.range.loadout?.DamageFor(weapon) ?? weapon?.damage ?? 0;
-        Hit(WeaponDamage.Calculate(weapon != null ? weapon.weaponId : -1,baseDamage,WeaponDamage.Distance(origin,point),isHead?1:isLegs?2:0),input?.Fired ?? -1,spawner.Generation);
+        Hit(WeaponDamage.Calculate(weapon != null ? weapon.weaponId : -1,baseDamage,WeaponDamage.Distance(origin,point),isHead?1:isLegs?2:0),input?.Fired ?? -1,spawner.Generation,point);
     }
-    public void Hit(int damage,int shotId,int generation)
+    public void Hit(int damage,int shotId,int generation,Vector3? point=null)
     {
         if(generation!=spawner.Generation || !spawner.Running || spawner.Paused) return;
-        FindFirstObjectByType<PracticeWeaponInput>()?.RecordHit();
+        if (damage > 0 && (!spawner.headOnly || isHead)) ShotFeedback.Spark(point ?? transform.position, transform);
         if(spawner.RegisterDamage(damage,isHead?1:isLegs?2:0,shotId)) spawner.enemyObject.SetActive(false);
     }
 }

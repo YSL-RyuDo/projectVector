@@ -32,7 +32,6 @@ public static class ControllerSmokeAuthoring
     {
         var mat=Material("SmokeVolume","Vector/ControllerSmoke");
         mat.SetFloat("_FlowSpeed",.24f);mat.SetFloat("_EdgeMist",.3f);mat.SetFloat("_ContactSoftness",.035f);mat.SetFloat("_BrushWarp",.18f);mat.SetFloat("_BrushScale",1.15f);mat.SetFloat("_BrushSoftness",2.6f);
-        mat.SetTexture("_BrushMap",AssetDatabase.LoadAssetAtPath<Texture2D>(Dir+"/SmokeBrushMask.png"));
         mat.SetFloat("_PatternStrength",.72f);mat.SetFloat("_BandDensity",8);
         mat.SetVector("_FlowAxis",new Vector4(-.32f,.93f,.16f,0));
         mat.SetColor("_Deep",new Color(.32f,.4f,.49f));mat.SetColor("_Light",new Color(.76f,.82f,.88f));mat.SetColor("_Accent",Sky);mat.SetFloat("_InteriorMist",.1f);

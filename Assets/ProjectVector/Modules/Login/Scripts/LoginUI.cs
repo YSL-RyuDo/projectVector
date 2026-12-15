@@ -19,6 +19,41 @@ public class LoginUI : MonoBehaviour
 
     public GameObject loginImagePanel;
 
+    [System.Serializable]
+    public struct LoginArtwork
+    {
+        public Sprite map;
+        public Image character;
+    }
+
+    [Header("Login artwork")]
+    public Image backdrop;
+    public LoginArtwork[] artwork;
+
+    // Retain the pair on logout and scene reload. Do not consume gameplay RNG.
+    private static int sessionArtwork;
+
+    [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
+    private static void ResetArtwork() => sessionArtwork = -1;
+
+    private void Awake()
+    {
+        if (!backdrop || artwork == null || artwork.Length == 0) return;
+        if (sessionArtwork < 0 || sessionArtwork >= artwork.Length)
+            sessionArtwork = new System.Random().Next(artwork.Length);
+        ShowArtwork(sessionArtwork);
+    }
+
+    private void ShowArtwork(int index)
+    {
+        var selected = artwork[index];
+        if (!selected.map || !selected.character) return;
+        backdrop.sprite = selected.map;
+        for (int i = 0; i < artwork.Length; ++i)
+            if (artwork[i].character)
+                artwork[i].character.gameObject.SetActive(i == index);
+    }
+
     [Header("Inputs")]
     public TMP_InputField idInput;
     public TMP_InputField nicknameInput;

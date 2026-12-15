@@ -228,6 +228,8 @@ public class MatchManager : MonoBehaviour
         {
             // 로컬 카메라를 다시 한번 확실하게 활성화
             localPlayerCameraController.SetLocalPlayer(true);
+            MatchTools.Instance?.Bind(data,localPlayerTransform);
+            CombatMoments.Instance?.Begin(data, localPlayerTransform, localPlayerCameraController.PlayerCamera);
 
             Camera localCamera =
                 localPlayerCameraController.PlayerCamera;
@@ -365,6 +367,7 @@ public class MatchManager : MonoBehaviour
         if (spawnedMap != null)
         {
             spawnedMap.SetActive(true);
+            if (currentMapInfo) currentMapInfo.ApplyMatchSky();
             if (RoundManager.Instance != null) RoundManager.Instance.SetMapInfo(currentMapInfo);
             return;
         }
@@ -411,6 +414,7 @@ public class MatchManager : MonoBehaviour
             return;
         }
 
+        currentMapInfo.ApplyMatchSky();
         if (RoundManager.Instance != null)
             RoundManager.Instance.SetMapInfo(currentMapInfo);
 

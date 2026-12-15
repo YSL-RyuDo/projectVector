@@ -496,7 +496,7 @@ public partial class PickManager : MonoBehaviour
             characterRoleImage.sprite = data.roleImage;
         }
 
-        if (characterRoleText != null)
+        if (characterRoleText != null && characterRoleText != characterNameText)
             characterRoleText.text = data.roleName;
 
         ApplySkillButtonVisual(cImage, data.cSkill);

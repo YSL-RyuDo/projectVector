@@ -21,8 +21,8 @@ public static class ControllerSmokeVerification
     static Camera CameraAt(Vector3 p,Vector3 look){var c=new GameObject("ReviewCamera").AddComponent<Camera>();c.transform.position=p;c.transform.LookAt(look);c.fieldOfView=65;c.nearClipPlane=.02f;c.farClipPlane=500;c.clearFlags=CameraClearFlags.SolidColor;c.backgroundColor=new Color(.28f,.38f,.48f);c.GetUniversalAdditionalCameraData().requiresDepthTexture=true;return c;}
     static void Save(Camera camera,string name)
     {
-        Directory.CreateDirectory(Output);var rt=new RenderTexture(1280,720,24);var t=new Texture2D(1280,720,TextureFormat.RGB24,false);var old=camera.targetTexture;
-        camera.targetTexture=rt;camera.Render();RenderTexture.active=rt;t.ReadPixels(new Rect(0,0,1280,720),0,0);t.Apply();File.WriteAllBytes(Output+"/"+name+".png",t.EncodeToPNG());RenderTexture.active=null;camera.targetTexture=old;Object.DestroyImmediate(rt);Object.DestroyImmediate(t);
+        var folder=Environment.GetEnvironmentVariable("VECTOR_SHOWCASE_OUTPUT")??Output;Directory.CreateDirectory(folder);var rt=new RenderTexture(1280,720,24);var t=new Texture2D(1280,720,TextureFormat.RGB24,false);var old=camera.targetTexture;
+        camera.targetTexture=rt;camera.Render();RenderTexture.active=rt;t.ReadPixels(new Rect(0,0,1280,720),0,0);t.Apply();File.WriteAllBytes(folder+"/"+name+".png",t.EncodeToPNG());RenderTexture.active=null;camera.targetTexture=old;Object.DestroyImmediate(rt);Object.DestroyImmediate(t);
     }
     public static void Run()
     {
@@ -32,13 +32,21 @@ public static class ControllerSmokeVerification
     }
     public static void VerifySaved()
     {
+        VerifySurface();
+        Hand();UI();Palette();
+        Debug.Log("CONTROLLER_SMOKE_POLISH_PASS");
+        SmokeOutlineVerification.Run();
+    }
+    public static void VerifySurface()
+    {
         if(!Application.isBatchMode)throw new Exception("Batch only");
         var shader=Shader.Find("Vector/ControllerSmoke");Check(shader&&shader.isSupported,"volume shader supported");
         Check(!ShaderUtil.GetShaderMessages(shader).Any(m=>m.severity==UnityEditor.Rendering.ShaderCompilerMessageSeverity.Error),"shader compiles");
-        var brushMaterial=AssetDatabase.LoadAssetAtPath<Material>(ControllerSmokeAuthoring.Dir+"/SmokeVolume.mat");
-        Check(brushMaterial.GetTexture("_BrushMap"),"painted smoke mask is saved on production material");
-        var brushImporter=(TextureImporter)AssetImporter.GetAtPath(ControllerSmokeAuthoring.Dir+"/SmokeBrushMask.png");
-        Check(!brushImporter.sRGBTexture&&brushImporter.mipmapEnabled&&brushImporter.wrapMode==TextureWrapMode.Mirror,"brush mask is linear, mipmapped and mirrored");
+        foreach(var path in new[]{ControllerSmokeAuthoring.Dir+"/SmokeVolume.mat","Assets/ProjectVector/Shared/Characters/Effects/Entry/Entry/EntrySmoke.mat"}){
+            var material=AssetDatabase.LoadAssetAtPath<Material>(path);
+            Check(material && material.shader==shader && !material.HasProperty("_BrushMap"),"procedural surface "+path);
+            Check(!AssetDatabase.GetDependencies(path).Any(p=>p.EndsWith("SmokeBrushMask.png")),"no mask dependency "+path);
+        }
         BoundaryPixels();
         foreach(string mapName in new[]{"TestMap","Desert"}){
             EditorSceneManager.NewScene(NewSceneSetup.EmptyScene,NewSceneMode.Single);Light();
@@ -52,7 +60,20 @@ public static class ControllerSmokeVerification
             for(int angle=0;angle<360;angle+=30){var candidate=position+Quaternion.Euler(0,angle,0)*new Vector3(0,4,-13);if(!Physics.Linecast(candidate,position+Vector3.up*1.5f,~0,QueryTriggerInteraction.Ignore)){eye=candidate;break;}}
             var forward=Vector3.ProjectOnPlane(position-eye,Vector3.up).normalized;
             var person=PreviewPerson(position+forward*1.1f,Quaternion.LookRotation(-forward));
-            var c=CameraAt(eye,position+Vector3.up*1.5f);Save(c,mapName+"-smoke-outside");
+            var c=CameraAt(eye,position+Vector3.up*1.5f);
+            // The synthetic scene is created and rendered in a single editor tick.
+            // Warm the camera depth target before comparing identical views.
+            var first=CenterPixel(c);
+            var covered=CenterPixel(c);
+            Save(c,mapName+"-smoke-outside");
+            smoke.SetActive(false);
+            var clear=CenterPixel(c);
+            smoke.SetActive(true);
+            Debug.Log($"SMOKE_EXTERIOR {mapName} first={first} covered={covered} clear={clear}");
+            Check(Vector3.Distance(new Vector3(first.r,first.g,first.b),new Vector3(clear.r,clear.g,clear.b))>.08f,
+                mapName+" visible on first frame");
+            Check(Vector3.Distance(new Vector3(covered.r,covered.g,covered.b),new Vector3(clear.r,clear.g,clear.b))>.08f,
+                mapName+" exterior differs from the open view");
             var bodyBounds=person.GetComponentsInChildren<SkinnedMeshRenderer>().First().bounds;
             foreach(var skin in person.GetComponentsInChildren<SkinnedMeshRenderer>())bodyBounds.Encapsulate(skin.bounds);
             c.fieldOfView=80;
@@ -61,9 +82,7 @@ public static class ControllerSmokeVerification
             smoke.SetActive(false);Save(c,mapName+"-inside-without-smoke-reference");smoke.SetActive(true);
             Object.DestroyImmediate(person);
         }
-        Hand();UI();Palette();
-        Debug.Log("CONTROLLER_SMOKE_POLISH_PASS");
-        SmokeOutlineVerification.Run(); // Finish with real Play/render callback regressions.
+        Debug.Log("SMOKE_SURFACE_PASS");
     }
     static GameObject PreviewPerson(Vector3 position,Quaternion rotation)
     {

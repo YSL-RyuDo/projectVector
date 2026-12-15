@@ -29,19 +29,6 @@ public static partial class VectorMatchLayoutEditor
 
         ProjectEditorPaths.EnsureFolder("Assets/ProjectVector/Modules/Match/UI/MatchAuthored");
     }
-    static Sprite ReferenceSlice(string name,float x,float y,float w,float h)
-    {
-        EnsureArtFolder();
-        const string image="Assets/ProjectVector/Modules/Match/UI/MatchAuthored/StrinovaMatchReference.png";
-        if(!System.IO.File.Exists(image))System.IO.File.Copy("C:/Users/GCT/AppData/Local/Temp/codex-clipboard-31ccbb3c-fcd7-41ca-86cf-a4cecbc5e969.png",image);
-        AssetDatabase.ImportAsset(image,ImportAssetOptions.ForceSynchronousImport);
-        string asset="Assets/ProjectVector/Modules/Match/UI/MatchAuthored/"+name+".asset";
-        var sprite=AssetDatabase.LoadAssetAtPath<Sprite>(asset);if(sprite!=null)return sprite;
-        var texture=AssetDatabase.LoadAssetAtPath<Texture2D>(image);
-        // Sprite rectangles retain the untouched reference screenshot; replace this asset later.
-        var rect=new UnityEngine.Rect(x/2048*texture.width,(1-(y+h)/1152)*texture.height,w/2048*texture.width,h/1152*texture.height);
-        sprite=Sprite.Create(texture,rect,new Vector2(.5f,.5f),100,0,SpriteMeshType.FullRect);sprite.name=name;AssetDatabase.CreateAsset(sprite,asset);return sprite;
-    }
     static Image Decor(Transform p,string name,float x,float y,float w,float h,string asset,Color color)
     {
         var image=Box(p,name,x,y,w,h,color);image.sprite=Art(asset);return image;
@@ -142,9 +129,9 @@ public static partial class VectorMatchLayoutEditor
             Decor(metal,"TopCap",0,0,300,32,"ProjectVector/Modules/Match/UI/Sprites/CharacterSelect",Color.white);
             Box(metal,"LeftEdge",4,34,3,534,new Color32(109,185,209,255));
             Box(metal,"RightEdge",293,34,3,534,new Color32(109,185,209,255));
-            var left=Box(metal,"ReferenceFrameLeft",0,28,18,545,Color.white);left.sprite=ReferenceSlice("ReferenceFrameLeft",870,307,19,637);
-            var right=Box(metal,"ReferenceFrameRight",282,28,18,545,Color.white);right.sprite=ReferenceSlice("ReferenceFrameRight",1170,307,19,637);
-            var foot=Decor(slot.transform,"CardFoot",0,570,300,24,"ProjectVector/Modules/Match/UI/Sprites/CharacterSelect",Color.white);foot.sprite=ReferenceSlice("ReferenceFrameFoot",870,929,319,24);
+            var left=Box(metal,"ReferenceFrameLeft",0,28,18,545,Color.white);left.sprite=ShowcaseAuthoring.Frame("Left");
+            var right=Box(metal,"ReferenceFrameRight",282,28,18,545,Color.white);right.sprite=ShowcaseAuthoring.Frame("Right");
+            var foot=Decor(slot.transform,"CardFoot",0,570,300,24,"ProjectVector/Modules/Match/UI/Sprites/CharacterSelect",Color.white);foot.sprite=ShowcaseAuthoring.Frame("Foot");
             Box(slot.transform.Find("CardFoot"),"LightStrip",30,17,240,3,new Color32(96,199,225,255));
             var nick=Ref<TMP_Text>(slot,"nicknameText");var label=nick.transform.parent;Place(label,14,53,272,42);label.GetComponent<Image>().color=new Color32(22,30,39,242);Stretch(nick.transform);nick.text="닉네임";nick.fontSize=25;nick.color=new Color32(255,220,121,255);
             var leader=label.Find("LeaderImage");Place(leader,78,-104,116,30);leader.GetComponent<Image>().sprite=Art("ProjectVector/Modules/Match/UI/Sprites/Timer");leader.GetComponent<Image>().color=new Color32(44,55,67,255);var title=leader.GetComponentInChildren<TMP_Text>(true);Stretch(title.transform);title.text="팀 리더";title.fontSize=20;

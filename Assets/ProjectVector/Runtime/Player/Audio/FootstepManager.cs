@@ -13,7 +13,7 @@ public class FootstepManager : MonoBehaviour
     float speed;
     int motionFrame = -1;
     Vector3 previous;
-    int lastClip = -1, lastFoot = -1;
+    int lastClip = -1, previousClip = -1, lastFoot = -1, contactFoot = -1;
     Collider lastGround;
     FootstepSurfaceKind surface;
     Transform leftFoot, rightFoot;
@@ -42,11 +42,33 @@ public class FootstepManager : MonoBehaviour
         }
     }
 
+    // Unity's custom rolloff uses distance / maxDistance. Reach silence at
+    // the range boundary instead of retaining the logarithmic gain forever.
+    const float Range = 35f;
+    static AnimationCurve falloff;
+    static AnimationCurve FootfallCurve()
+    {
+        if (falloff != null) return falloff;
+        falloff = new AnimationCurve(new Keyframe(0, 1), new Keyframe(1 / Range, 1),
+            new Keyframe(4 / Range, .56f), new Keyframe(9 / Range, .285f),
+            new Keyframe(17 / Range, .12f), new Keyframe(26 / Range, .038f), new Keyframe(1, 0));
+        for (int i = 2; i < falloff.length - 1; ++i) falloff.SmoothTangents(i, 0);
+        return falloff;
+    }
+
     void Awake()
     {
         if (!_audioSource) _audioSource = GetComponent<AudioSource>();
         if (!soundBank) soundBank = Resources.Load<FootstepSoundBank>("VectorFootsteps");
-        if (_audioSource) { _audioSource.spatialBlend = 1; _audioSource.dopplerLevel = 0; _audioSource.minDistance = 1; _audioSource.maxDistance = 35; }
+        if (_audioSource)
+        {
+            _audioSource.spatialBlend = 1;
+            _audioSource.dopplerLevel = 0;
+            _audioSource.minDistance = 1;
+            _audioSource.maxDistance = Range;
+            _audioSource.rolloffMode = AudioRolloffMode.Custom;
+            _audioSource.SetCustomCurve(AudioSourceCurveType.CustomRolloff, FootfallCurve());
+        }
         health = GetComponent<PlayerHP>();
         movement = GetComponent<PlayerMovement>();
         view = GetComponent<PlayerCameraController>();
@@ -110,7 +132,10 @@ public class FootstepManager : MonoBehaviour
         // Heel/toe settling in one foot is one step, not two separate impacts.
         int foot = left && lastFoot != 0 ? 0 : right && lastFoot != 1 ? 1 : -1;
         if (foot < 0 || distance < .08f) return false;
-        if (!EmitStep(now)) return false;
+        contactFoot = foot;
+        bool played = EmitStep(now);
+        contactFoot = -1;
+        if (!played) return false;
         distance = 0; lastFoot = foot;
         return true;
     }
@@ -144,8 +169,17 @@ public class FootstepManager : MonoBehaviour
         var clips = soundBank ? soundBank.Clips(surface) : null;
         if (clips == null || clips.Length == 0) clips = _footstepClips;
         if (clips == null || clips.Length == 0) return false;
-        int index = Random.Range(0, clips.Length);
-        if (clips.Length > 1 && index == lastClip) index = (index + 1) % clips.Length;
+        // In the recorded six-take banks even/odd slots are left/right pairs.
+        int stride = contactFoot >= 0 && clips.Length == 6 && soundBank &&
+            (clips == soundBank.stone || clips == soundBank.sand) ? 2 : 1;
+        int first = stride == 2 ? contactFoot : 0;
+        int index = first, options = 0;
+        for (int i = first; i < clips.Length; i += stride)
+        {
+            if (clips.Length > 1 && i == lastClip || clips.Length > 2 && i == previousClip) continue;
+            if (Random.Range(0, ++options) == 0) index = i;
+        }
+        previousClip = lastClip;
         lastClip = index; _audioSource.pitch = pitch * Random.Range(.98f, 1.02f);
         VectorAudio.Route(_audioSource,"FootstepVolume");
         // The listener sits next to their own (or spectated) feet. Keep that

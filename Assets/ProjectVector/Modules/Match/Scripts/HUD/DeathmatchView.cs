@@ -21,12 +21,11 @@ public sealed class DeathmatchView : MonoBehaviour
     void Awake() { Instance=this; hudRoot.SetActive(false);boardRoot.SetActive(false); }
     void OnDestroy() { if(Instance==this)Instance=null; }
 
-    public void ShowLoading(MatchLoadingInfoData data, MatchLoadingPresentation source)
+    public void ShowLoading(MatchLoadingInfoData data, MatchLoadingPresentation source, MatchLoadingPanelUI table)
     {
         normalLoadingRoot.SetActive(false);loadingRoot.SetActive(true);
         var net=NetworkManager.Instance;
-        var intro=FindFirstObjectByType<MapIntroPresentation>(FindObjectsInactive.Include);
-        loadingTitle.text=(string.IsNullOrEmpty(intro?.MapName)?"":intro.MapName.ToUpperInvariant()+"  /  ")+"데스매치 · 6인 개인전";
+        loadingTitle.text=(string.IsNullOrEmpty(source.MapLabel)?"":source.MapLabel+"  /  ")+"데스매치 · 6인 개인전";
         var players=data.attackMembers.Concat(data.defenseMembers).OrderByDescending(p=>net && p.playerId==net.MyPlayerId).ThenBy(p=>p.playerId).ToArray();
         for(int i=0;i<loadingCards.Length;i++)
         {
@@ -41,15 +40,41 @@ public sealed class DeathmatchView : MonoBehaviour
             var art=id>=0&&id<source.characterArt.Length?source.characterArt[id]:null;
             if(id>=0 && source.portraitOverrides!=null && id<source.portraitOverrides.Length && source.portraitOverrides[id])art=source.portraitOverrides[id];
             loadingPortraits[i].sprite=art;loadingPortraits[i].enabled=art;
-            loadingRoles[i].text=mine?"나":"상대";
+            var name=table.CharacterName(id);
+            var relation=mine?"나":"상대";
+            loadingRoles[i].text=p==null?"":string.IsNullOrEmpty(name)?relation:relation+"  ·  "+name;
             loadingRoles[i].color=mine?new Color(.6f,.9f,1):Color.white;
+        }
+    }
+
+    // A mode change can reuse the same scene. Restore only the HUD elements
+    // that were visible when the individual match took over.
+    bool[] savedTeamVisibility;
+    bool savedBoardVisibility;
+    void SetSoloPresentation(bool solo)
+    {
+        if(solo)
+        {
+            if(savedTeamVisibility==null)
+            {
+                savedTeamVisibility=normalHudVisuals.Select(v=>v.activeSelf).ToArray();
+                savedBoardVisibility=normalBoardHost.activeSelf;
+            }
+            foreach(var visual in normalHudVisuals)if(visual.activeSelf)visual.SetActive(false);
+            if(normalBoardHost.activeSelf)normalBoardHost.SetActive(false);
+        }
+        else if(savedTeamVisibility!=null)
+        {
+            for(int i=0;i<normalHudVisuals.Length;i++)normalHudVisuals[i].SetActive(savedTeamVisibility[i]);
+            normalBoardHost.SetActive(savedBoardVisibility);
+            savedTeamVisibility=null;
         }
     }
 
     void Update()
     {
         var net=NetworkManager.Instance;bool dm=ClientMatchContext.Presentation.FreeForAll;
-        if(dm) {foreach(var visual in normalHudVisuals)visual.SetActive(false);normalBoardHost.SetActive(false);}
+        SetSoloPresentation(dm);
         bool playing=dm && net && net.MyPlayer && MatchManager.Instance && MatchManager.Instance.IsGameplayVisible;
         hudRoot.SetActive(playing);
         bool tab=playing && Keyboard.current!=null && Keyboard.current.tabKey.isPressed && !VectorSettingsPanel.BlocksInput &&

@@ -93,7 +93,7 @@ public static class ShotConsistencyVerification
             UnityEngine.Object.DestroyImmediate(visual.gameObject);
             var network=new GameObject("ConfirmationVerification").AddComponent<NetworkManager>();
             const BindingFlags flags=BindingFlags.Instance|BindingFlags.NonPublic;
-            var pending=(Dictionary<ulong,(uint target,float time)>)typeof(NetworkManager).GetField("pendingTrackedHits",flags).GetValue(network);
+            var pending=(Dictionary<ulong,(uint target,float time,Vector3? point,Transform part,Vector3 local)>)typeof(NetworkManager).GetField("pendingTrackedHits",flags).GetValue(network);
             var confirm=typeof(NetworkManager).GetMethod("HandleShotConfirmed",flags);
             byte[] body=new byte[18];
             Buffer.BlockCopy(BitConverter.GetBytes((uint)7),0,body,0,4);
@@ -103,10 +103,19 @@ public static class ShotConsistencyVerification
             try
             {
                 confirm.Invoke(network,new object[]{body});Check(feedback==0,"unrequested confirmation shown");
-                pending[7UL<<8]=(99,Time.unscaledTime);confirm.Invoke(network,new object[]{body});Check(feedback==0,"wrong target confirmation shown");
-                pending[7UL<<8]=(2,Time.unscaledTime);confirm.Invoke(network,new object[]{body});Check(feedback==1,"accepted damage missing feedback");
+                pending[7UL<<8]=(99,Time.unscaledTime,null,null,default);confirm.Invoke(network,new object[]{body});Check(feedback==0,"wrong target confirmation shown");
+                pending[7UL<<8]=(2,Time.unscaledTime,null,null,default);confirm.Invoke(network,new object[]{body});Check(feedback==1,"accepted damage missing feedback");
                 confirm.Invoke(network,new object[]{body});Check(feedback==1,"duplicate confirmation shown twice");
-                pending[7UL<<8]=(2,Time.unscaledTime-6);confirm.Invoke(network,new object[]{body});Check(feedback==1,"expired confirmation shown");
+                var part = new GameObject("HitPart").transform;
+                var point = new Vector3(.1f,.4f,0);
+                pending[7UL<<8]=(2,Time.unscaledTime,point,part,part.InverseTransformPoint(point));
+                part.position += Vector3.right;
+                confirm.Invoke(network,new object[]{body});
+                var spark = UnityEngine.Object.FindFirstObjectByType<ShotFeedback>();
+                Check(spark && Vector3.Distance(spark.transform.position,point+Vector3.right)<.001f && feedback==1,
+                    "Confirmed hit must follow the struck part without a center marker");
+                UnityEngine.Object.DestroyImmediate(part.gameObject);
+                pending[7UL<<8]=(2,Time.unscaledTime-6,null,null,default);confirm.Invoke(network,new object[]{body});Check(feedback==1,"expired confirmation shown");
             }
             finally{HitManager.OnEnemyHit-=onHit;UnityEngine.Object.DestroyImmediate(network.gameObject);}
             report.AppendLine("PASS server-confirmed hit feedback: matching shot/target only, no unsolicited/duplicate/expired marker");
@@ -182,7 +191,9 @@ public static class ShotConsistencyVerification
         System.Net.Sockets.TcpClient peer = null;
         try
         {
-            listener.Start(); transport.Connect("127.0.0.1", ((System.Net.IPEndPoint)listener.LocalEndpoint).Port);
+            listener.Start();
+            Check(transport.ConnectAsync("127.0.0.1", ((System.Net.IPEndPoint)listener.LocalEndpoint).Port)
+                .GetAwaiter().GetResult(), "Loopback transport not ready");
             peer = listener.AcceptTcpClient(); peer.GetStream().ReadTimeout = 3000;
             for (byte part = 0; part < 3; part++)
             {

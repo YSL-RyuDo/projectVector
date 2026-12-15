@@ -24,7 +24,8 @@ public sealed class StoreTeamRowUI : MonoBehaviour
     {
         gameObject.SetActive(member!=null);if(member==null)return;
         own=member.playerId==myId;current=request;
-        portrait.sprite=sprite;portrait.enabled=sprite;nickname.text=member.nickname+(own?"  나":"");credits.text=member.credits.ToString("N0");
+        portrait.sprite=sprite;portrait.enabled=sprite;nickname.text=member.nickname+(own?"  나":"");
+        credits.text=own ? StorePanelUI.FormatBalance(budget) : member.credits.ToString("N0");
         accent.color=own?new Color(.48f,.84f,.94f):new Color(.23f,.33f,.42f);
         loadout.SetData(member);requestText.text="";action.gameObject.SetActive(false);
         if(request==null || !buying)return;

@@ -28,9 +28,7 @@ public static class FootstepMotionVerification
             settings.preloadAudioData = true;
             importer.defaultSampleSettings = settings; importer.SaveAndReimport();
         }
-        var bank = Resources.Load<FootstepSoundBank>("VectorFootsteps");
-        bank.grass = Enumerable.Range(1, 4).Select(i => AssetDatabase.LoadAssetAtPath<AudioClip>(folder + "Grass" + i + ".wav")).ToArray();
-        EditorUtility.SetDirty(bank); AssetDatabase.SaveAssets(); Run();
+        CombatPerformanceAuthoring.AuthorFootsteps(); AssetDatabase.SaveAssets(); Run();
     }
     public static void Run()
     {
@@ -42,10 +40,10 @@ public static class FootstepMotionVerification
             var bank = Resources.Load<FootstepSoundBank>("VectorFootsteps");
             foreach (FootstepSurfaceKind surface in Enum.GetValues(typeof(FootstepSurfaceKind)))
             {
-                Check(bank.Clips(surface).Length == 4, surface + " retains four variants");
+                Check(bank.Clips(surface).Length >= 5 && bank.Clips(surface).Distinct().Count()==bank.Clips(surface).Length, surface + " has distinct variants");
                 foreach (var clip in bank.Clips(surface))
                 {
-                    Check(clip && clip.channels == 1 && clip.length >= .27f && clip.length <= .35f, clip.name + " mono contact and short natural decay");
+                    Check(clip && clip.channels == 1 && clip.length >= .27f && clip.length <= .49f, clip.name + " mono contact and short natural decay");
                     clip.LoadAudioData(); var data = new float[clip.samples]; Check(clip.GetData(data, 0), clip.name + " PCM readable");
                     float jump = 0;
                     for (int i = 1; i < data.Length; i++) jump = Mathf.Max(jump, Mathf.Abs(data[i] - data[i - 1]));

@@ -31,15 +31,49 @@ public static class CombatHudAuthoring
     static void ClearFace(Transform t){var g=t.GetComponent<Graphic>();if(g){g.color=Color.clear;g.raycastTarget=false;}}
     static void MoveText(UnityEngine.Object owner,string field,Transform p,float x,float y,float w,float h,float size,Color color){var t=Get<TMP_Text>(owner,field);Move(t.transform,p,x,y,w,h);Style(t,size,color);}
 
+    // Black closes the counters of 0, 6, 8 and 9 at HUD sizes. Use the project's
+    // Regular atlas and reserve extra weight for large values on dark plates.
+    internal static void ApplyHudType(TMP_Text label)
+    {
+        var regular = AssetDatabase.LoadAssetAtPath<TMP_FontAsset>("Assets/ProjectVector/Shared/UI/Settings/SettingsFont.asset");
+        if (!regular) throw new InvalidOperationException("HUD font missing");
+        label.font = regular;
+        label.fontSharedMaterial = regular.material;
+        label.fontStyle = label.fontSize >= 24 ? FontStyles.Bold : FontStyles.Normal;
+        EditorUtility.SetDirty(label);
+    }
+
+    internal static void ApplyHudType(Transform root)
+    {
+        foreach (var label in root.GetComponentsInChildren<TMP_Text>(true))
+        {
+            // Portrait death symbols need their original heavy glyph and contrast.
+            if (!label.GetComponentInParent<TeamLifeBadge>(true)) ApplyHudType(label);
+        }
+    }
+
+    static void AuthorMovementBadge(CombatHudReadout read)
+    {
+        var badge = Node(read.health.transform.parent, "MovementNotice").transform;
+        R(badge, -42, 61, 134, 32);
+        Shape(badge, "Plate", 0, 0, 134, 32, Dark).transform.SetAsFirstSibling();
+        read.movementState = Text(badge, "Text", "이동 둔화", 0, 0, 122, 30, 18, Gold);
+        badge.gameObject.SetActive(false);
+        EditorUtility.SetDirty(read);
+    }
+
     public static void Run()
     {
         if(!Application.isBatchMode || EditorApplication.isPlayingOrWillChangePlaymode)throw new Exception("Batch authoring only");
         Directory.CreateDirectory(Output);var scene=EditorSceneManager.OpenScene(ScenePath);var roots=scene.GetRootGameObjects();
         T Find<T>() where T:Component=>roots.SelectMany(r=>r.GetComponentsInChildren<T>(true)).First();
-        var source=Find<TMP_Text>();font=source.font;fontMaterial=source.fontSharedMaterial;
+        font = AssetDatabase.LoadAssetAtPath<TMP_FontAsset>("Assets/TextMesh Pro/Fonts/Pretendard-Black SDF.asset");
+        fontMaterial = font.material;
         icons=AssetDatabase.LoadAssetAtPath<EquipmentIconCatalog>(EquipmentIconsAuthoring.CatalogPath);ink=AssetDatabase.LoadAssetAtPath<Material>(EquipmentIconsAuthoring.Folder+"/EquipmentInk.mat");
         var top=Find<TopInfoUI>();var hud=Find<InGameUIManager>();var match=Find<MatchManager>();var kill=Find<KillLogManager>();var feedback=Find<CombatFeedbackUI>();var prompt=Find<InteractionPromptUI>();
         AuthorTop(top,match);AuthorBottom(hud);AuthorKillFeed(kill);AuthorObjective(feedback,prompt);AuthorChat(Find<InGameChatUI>());AuthorMiniMap(Find<MiniMapManager>());AnchorEdges(top,hud,kill);
+        ApplyHudType(top.transform);
+        ApplyHudType(hud.GetComponent<CombatHudReadout>().health.transform.parent.parent);
         foreach(var voice in roots.SelectMany(r=>r.GetComponentsInChildren<VectorVoicePanel>(true)))
         {
             // Hidden in the saved scene as well as at runtime: no login/pick-frame F10 flash.
@@ -162,6 +196,7 @@ public static class CombatHudAuthoring
         var ammo=Node(weapons,"AmmoReadout").transform;R(ammo,564,-450,200,114);Shape(ammo,"AmmoPlate",0,0,200,112,Dark).transform.SetAsFirstSibling();
         MoveText(hud,"bulletText",ammo,-27,0,100,66,52,Color.white);read.reserve=Text(ammo,"Reserve","90",63,-8,64,40,24,Muted);Text(ammo,"Divider","/",25,-7,22,38,22,Muted);
         read.ammoRoot=ammo.gameObject;read.ammoState=Text(ammo,"AmmoState","잔탄",0,39,170,22,13,Muted);Text(ammo,"ReserveLabel","예비",63,21,64,20,12,Muted);
+        AuthorMovementBadge(read);
         var reload=Node(info,"ReloadNotice").transform;R(reload,0,-218,240,36);Shape(reload,"Plate",0,0,240,36,Dark);read.reloadText=Text(reload,"Text","재장전 중",0,0,224,32,20,Gold);read.reloadRoot=reload.gameObject;read.reloadRoot.SetActive(false);
         var so=new SerializedObject(hud);so.FindProperty("slotColor").colorValue=new Color(.04f,.075f,.12f,.62f);so.FindProperty("selectedSlotColor").colorValue=new Color(.16f,.28f,.37f,.94f);so.ApplyModifiedPropertiesWithoutUndo();
         read.PresentHealth(100,0,100,0);read.PresentAmmo(12,36);read.PresentSkills();ShopReadabilityAuthoring.AuthorVitals(hud);EditorUtility.SetDirty(read);
@@ -220,18 +255,21 @@ public static class CombatHudAuthoring
         var read=roots.SelectMany(r=>r.GetComponentsInChildren<CombatHudReadout>(true)).First();read.PresentHealth(28,43,100,100);if(read.health.text!="28"||read.armor.text!="43"||read.healthState.text!="체력 위험")throw new Exception("Vitals mismatch");read.PresentHealth(100,0,100,0);
         File.WriteAllText(Output+"/Authoring-checks.txt","PASS saved hierarchy, separate HP/armor, server round rule roles, voice context gating.\n");
     }
-    static void Preview(TopInfoUI top,InGameUIManager hud,MatchManager match,KillLogManager kill,CombatFeedbackUI feedback,InteractionPromptUI prompt,string mapName="TestMap")
+    internal static void Preview(TopInfoUI top,InGameUIManager hud,MatchManager match,KillLogManager kill,CombatFeedbackUI feedback,InteractionPromptUI prompt,string mapName="TestMap",string output=Output)
     {
+        if (!icons) icons = AssetDatabase.LoadAssetAtPath<EquipmentIconCatalog>(EquipmentIconsAuthoring.CatalogPath);
         var pick=UnityEngine.Object.FindFirstObjectByType<PickManager>(FindObjectsInactive.Include);
         var canvas=top.GetComponentInParent<Canvas>().gameObject;var map=UnityEngine.Object.Instantiate(AssetDatabase.LoadAssetAtPath<GameObject>("Assets/ProjectVector/Shared/Maps/Prefabs/"+mapName+".prefab"));
         map.transform.SetPositionAndRotation(Vector3.zero,Quaternion.identity);
+        var sceneSky = RenderSettings.skybox;
+        map.GetComponent<MapInfo>().ApplyMatchSky();
         var savedCam=UnityEngine.Object.FindFirstObjectByType<MiniMapCamera>(FindObjectsInactive.Include);
         var mapCamGo=UnityEngine.Object.Instantiate(savedCam.gameObject);var mapCam=mapCamGo.GetComponent<Camera>();mapCam.enabled=false;
         var mapTexture=new RenderTexture(768,768,24);mapCam.targetTexture=mapTexture;
         var controller=mapCamGo.GetComponent<MiniMapCamera>();MiniMapCamera.Instance=null;
         typeof(MiniMapCamera).GetMethod("Awake",System.Reflection.BindingFlags.Instance|System.Reflection.BindingFlags.NonPublic).Invoke(controller,null);
         var refs=map.GetComponentInChildren<MiniMapWorldReferences>(true);var sr=new SerializedObject(refs);
-        controller.SetMapFraming(sr.FindProperty("hudSize").floatValue,sr.FindProperty("fullMapSize").floatValue,sr.FindProperty("hudHeight").floatValue,sr.FindProperty("fullMapHeight").floatValue);
+        controller.SetMapFraming(sr.FindProperty("hudSize").floatValue,sr.FindProperty("fullMapSize").floatValue,sr.FindProperty("hudHeight").floatValue,sr.FindProperty("fullMapHeight").floatValue, sr.FindProperty("additionalVisibleLayers").intValue);
         controller.SetOverlayMapCenter((Transform)sr.FindProperty("fullMapCenter").objectReferenceValue);
         var spawn=map.GetComponent<MapInfo>().attackSpawnPoints[0];var origin=spawn.position+Vector3.up*1.5f;
         var view=new GameObject("HUD preview view").AddComponent<Camera>();view.enabled=false;view.transform.SetPositionAndRotation(origin,spawn.rotation);
@@ -244,11 +282,13 @@ public static class CombatHudAuthoring
             map.GetComponent<MapInfo>().SetBarriersActive(state==0);
             top.ApplyGameStartInfo();top.SetScoreByTeam(3,2);top.SetCurrentRoundRole(state==0?(byte)6:(byte)8);top.SetTimer(state==0?(ushort)21:(ushort)48);
             SkillInventoryState.SetCharacter(pick.GetCharacterData(1));SkillInventoryState.ApplyServerState(15,state==0?(byte)0:(byte)2);SkillInventoryState.ApplyUltimateState(state==0?4:7,7,100,false);
-            hud.InitializeLocalPlayerUI(1,pick.GetCharacterData(1).characterImage,pick.GetCharacterData(1));hud.SetHpBarrier(state==0?100:28,state==0?100:0,100,100);hud.SetBulletText(state==0?30:0,90);hud.SetSelectedWeaponSlot(0);hud.SetSpikePossession(false);
+            hud.InitializeLocalPlayerUI(1,pick.GetCharacterData(1).characterImage,pick.GetCharacterData(1));hud.SetHpBarrier(state==0?100:28,state==0?100:0,100,100);hud.SetBulletText(state==0?30:state==1?0:5,90);hud.SetSelectedWeaponSlot(0);hud.SetSpikePossession(false);
             Get<Image>(hud,"mainWeaponImage").sprite=icons.Weapon(9);Get<Image>(hud,"mainWeaponImage").enabled=true;
             Get<GameObject>(match,"ourTeamListRoot").SetActive(true);Get<GameObject>(match,"enemyTeamListRoot").SetActive(true);
             foreach(var pair in new[]{("ourTeamImages",0),("enemyTeamImages",1)}){var ims=Refs<Image>(match,pair.Item1);for(int i=0;i<ims.Length;i++){ims[i].sprite=pick.GetCharacterData((i+pair.Item2)%4).characterImage;ims[i].enabled=true;ims[i].color=Color.white;ims[i].GetComponent<TeamLifeBadge>().Present(state>0 && i==2);}}
-            var read=hud.GetComponent<CombatHudReadout>();read.PresentSkills();read.PresentReload(state==1);
+            var read=hud.GetComponent<CombatHudReadout>();read.PresentSkills();
+            read.PresentReload(state==1, 1.3f, 30);
+            read.PresentMovement(state!=0, false);
             kill.ClearAll();kill.ShowDeath(1,2,true,1,3,"LYS","JJY");kill.ApplyDetails(1,2,9,true,"KSW");kill.ShowDeath(4,5,false,0,2,"KDH","CJU");kill.ApplyDetails(4,5,12,false,"");
             if(state>0){top.SetGameDescription("전투 단계");Get<TMP_Text>(top,"announcementText").gameObject.SetActive(false);}
             var objective=Get<GameObject>(feedback,"objectiveNoticePanel");objective.SetActive(state==2);if(state==2){top.SetGameDescription("디바이스 접속 중");top.SetUnknownTimer();Get<GameObject>(feedback,"objectiveIcon").SetActive(true);Get<TMP_Text>(feedback,"objectiveNoticeText").text="디바이스가 설치되었습니다";}
@@ -259,15 +299,19 @@ public static class CombatHudAuthoring
             if(mini){var miniCopy=UnityEngine.Object.Instantiate(Get<RectTransform>(mini,"_miniMapHUD").gameObject,wrapper.transform,false);miniCopy.SetActive(true);foreach(var raw in miniCopy.GetComponentsInChildren<RawImage>(true))raw.texture=mapTexture;}
             var topCopy=UnityEngine.Object.Instantiate(top.gameObject,wrapper.transform,false);topCopy.name=top.name;topCopy.SetActive(true);
             var gameCopy=UnityEngine.Object.Instantiate(canvas.transform.Find("GameUIs").gameObject,wrapper.transform,false);gameCopy.name="GameUIs";gameCopy.SetActive(true);
-            EquipmentIconsAuthoring.Render(wrapper,Output+"/"+mapName+new[]{"-HUD-Buy.png","-HUD-Combat.png","-HUD-Device.png"}[state],clone=>{
+            EquipmentIconsAuthoring.Render(wrapper,output+"/"+mapName+new[]{"-HUD-Buy.png","-HUD-Combat.png","-HUD-Device.png"}[state],clone=>{
+                var channels = AdditionalCanvasShaderChannels.TexCoord1 | AdditionalCanvasShaderChannels.Normal | AdditionalCanvasShaderChannels.Tangent;
+                clone.GetComponentInParent<Canvas>().additionalShaderChannels |= channels;
                 foreach(string n in new[]{"PlayerPick","MatchLoadingPanel"}){var t=clone.transform.Find(n);if(t)t.gameObject.SetActive(false);}
                 foreach(var chat in clone.GetComponentsInChildren<InGameChatUI>(true)){Get<GameObject>(chat,"inputRoot").SetActive(false);Get<CanvasGroup>(chat,"messageCanvasGroup").alpha=0;}
                 var game=clone.transform.Find("GameUIs");game.gameObject.SetActive(true);clone.GetComponentInChildren<TopInfoUI>(true).gameObject.SetActive(true);
                 foreach(var board in clone.GetComponentsInChildren<InGameScoreboardUI>(true))Get<GameObject>(board,"rootPanel").SetActive(false);
                 foreach(var store in clone.GetComponentsInChildren<StorePanelUI>(true))Get<GameObject>(store,"storePanelRoot").SetActive(false);
-            },null,cam=>{cam.cullingMask|=LayerMask.GetMask("Default","MiniMap");cam.transform.position=origin;cam.transform.rotation=view.transform.rotation;cam.fieldOfView=65;cam.nearClipPlane=.03f;cam.farClipPlane=300;cam.backgroundColor=new Color(.45f,.56f,.68f);});
+            },null,cam=>{if (RenderSettings.skybox != sceneSky) cam.clearFlags = CameraClearFlags.Skybox;
+                cam.cullingMask|=LayerMask.GetMask("Default","MiniMap","Ground");cam.transform.position=origin;cam.transform.rotation=view.transform.rotation;cam.fieldOfView=65;cam.nearClipPlane=.3f;cam.farClipPlane=300;cam.backgroundColor=new Color(.45f,.56f,.68f);});
             UnityEngine.Object.DestroyImmediate(wrapper);
         }
+        RenderSettings.skybox = sceneSky;
         UnityEngine.Object.DestroyImmediate(view.gameObject);UnityEngine.Object.DestroyImmediate(mapTexture);UnityEngine.Object.DestroyImmediate(mapCamGo);UnityEngine.Object.DestroyImmediate(map);UnityEngine.Object.DestroyImmediate(lightGO);SkillInventoryState.Reset();
     }
 }
