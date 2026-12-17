@@ -36,7 +36,7 @@ public static class VectorShopPlayVerification
         // Isolate the saved shop fixture from login/match controllers; never save this scene.
         foreach (var script in scene.GetRootGameObjects().SelectMany(r => r.GetComponentsInChildren<MonoBehaviour>(true)))
             if (script != null && script.GetType().Assembly == typeof(VectorShopPanel).Assembly &&
-                script is not VectorShopPanel && script is not VectorShopPreview && script is not GachaManager && script is not VectorShopNavigation && script is not StorePanelController && script is not MoneyManager)
+                script is not VectorShopPanel && script is not VectorShopPreview && script is not GachaManager && script is not ShopStageGraphic && script is not VectorShopNavigation && script is not StorePanelController && script is not MoneyManager)
                 script.enabled = false;
         EditorApplication.EnterPlaymode();
     }
@@ -115,13 +115,13 @@ public static class VectorShopPlayVerification
                 {
                     if (manager.ActivatedCellCount != 10) throw new Exception("Each result must light one separate cell");
                     if (holdUntil == 0) holdUntil = EditorApplication.timeSinceStartup + 3;
-                    if (completed || manager.RevealedMythCount != advanced + 1) throw new Exception("Myth advanced without input");
+                    if (completed || manager.Position != advanced + 1 || manager.RevealedMythCount != Math.Min(advanced+1,2)) throw new Exception("Myth advanced without input");
                     if (EditorApplication.timeSinceStartup >= holdUntil)
                     { CaptureSavedUI("VectorShopSettledReveal.png"); manager.Skip(); ++advanced; holdUntil = 0; }
                 }
                 if (completed)
                 {
-                    if (advanced != 2 || !manager.IsPlaying || manager.overlay.activeSelf) throw new Exception("Summary transition left the presentation covering results");
+                    if (advanced != rewards.Count || !manager.IsPlaying || manager.overlay.activeSelf) throw new Exception("Summary transition left the presentation covering results");
                     if (holdUntil == 0) { holdUntil = EditorApplication.timeSinceStartup + 3; return; }
                     if (EditorApplication.timeSinceStartup < holdUntil) return;
                     var panel = canvasRoot.GetComponent<VectorShopPanel>();
@@ -173,7 +173,7 @@ public static class VectorShopPlayVerification
         nav.tabs[4].GetComponent<Button>().onClick.Invoke();
         if (nav.CurrentPage != 4 || nav.pages.Count(p => p.activeSelf) != 1) throw new Exception("Catalog tab did not switch saved pages");
         nav.filters[1].GetComponent<Button>().onClick.Invoke();
-        if (nav.products.Count(p => p.root.activeSelf) != 4) throw new Exception("Character filter mismatch");
+        if (nav.products.Count(p => p.root.activeSelf) != 16) throw new Exception("Character filter mismatch");
         nav.filters[2].GetComponent<Button>().onClick.Invoke();
         if (nav.products.Count(p => p.root.activeSelf) != 66) throw new Exception("Weapon filter mismatch");
         nav.filters[0].GetComponent<Button>().onClick.Invoke();
@@ -222,10 +222,10 @@ public static class VectorShopPlayVerification
         writer.Write(0); writer.Write(1);
         foreach (var slot in panel.rewardSlots)
         {
-            bool weapon=slot.itemId>=1000; int skin=weapon?(slot.itemId-1000)%100:0;
+            bool weapon=slot.itemId>=1000; int skin=weapon?(slot.itemId-1000)%100:1+(slot.itemId-100)/4;
             int grade=weapon?(skin==1?0:skin<=3?1:2):0;
             writer.Write(slot.itemId); writer.Write((byte)(weapon?1:0)); writer.Write((byte)grade);
-            writer.Write(weapon?(slot.itemId-1000)/100:slot.itemId-100); writer.Write(skin); writer.Write(grade==0?5000:grade==1?2000:800);
+            writer.Write(weapon?(slot.itemId-1000)/100:(slot.itemId-100)%4); writer.Write(skin); writer.Write(grade==0?5000:grade==1?2000:800);
             var name=new byte[64]; var encoded=System.Text.Encoding.UTF8.GetBytes(slot.label.text.Split('\n')[0]);
             Array.Copy(encoded,name,Math.Min(encoded.Length,name.Length)); writer.Write(name);
         }

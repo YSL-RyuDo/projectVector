@@ -19,7 +19,24 @@ public sealed class ResultVictorySequence : MonoBehaviour
     public RouteHighlight route;
     public TMP_Text routeLabel;
     public AudioSource award;
-    float routeTime;
+    public TMP_Text playback;
+    public Button prevClip,nextClip,pauseClip,rateClip;
+    bool paused, slow;
+    void ReplayClip(int change)
+    {
+        MomentTrail.Select(MomentTrail.Selection+change);
+        route.elapsed=0;
+        route.SetVerticesDirty();
+        routeLabel.text=$"처치 동선   {MomentTrail.Selection+1} / {MomentTrail.Available}     {MomentTrail.Chain}연속 처치";
+        if(prevClip)prevClip.interactable=nextClip.interactable=MomentTrail.Available>1;
+        PlaybackLabels();
+    }
+    void PlaybackLabels()
+    {
+        if(!pauseClip)return;
+        pauseClip.GetComponentInChildren<TMP_Text>().text=paused?"재생":"일시정지";
+        rateClip.GetComponentInChildren<TMP_Text>().text=slow?"0.5x":"1.0x";
+    }
     public TMP_Text featuredName;
     public ResultCharacterStage characterStage;
     public RankResultController rank;
@@ -60,6 +77,13 @@ public sealed class ResultVictorySequence : MonoBehaviour
         next.onClick.AddListener(Advance);
         replay.onClick.AddListener(Replay);
         if(routeButton)routeButton.onClick.AddListener(ShowRoute);
+        if(prevClip)
+        {
+            prevClip.onClick.AddListener(()=>ReplayClip(-1));
+            nextClip.onClick.AddListener(()=>ReplayClip(1));
+            pauseClip.onClick.AddListener(()=>{paused=!paused; PlaybackLabels();});
+            rateClip.onClick.AddListener(()=>{slow=!slow; PlaybackLabels();});
+        }
         if(closeRoute)closeRoute.onClick.AddListener(HideRoute);
         viewMvp.onClick.AddListener(ToggleMvp);
         rank.Completed += ShowRewards;
@@ -70,11 +94,9 @@ public sealed class ResultVictorySequence : MonoBehaviour
     {
         if(!MomentTrail.Plan || MomentTrail.Owner!=localId || MomentTrail.Count<2)return;
         routePlan.texture=MomentTrail.Plan;
-        routeTime=Time.unscaledTime;
+        paused=slow=false;
         routePlan.gameObject.SetActive(true);
-        route.elapsed=0;
-        route.SetVerticesDirty();
-        routeLabel.text=$"나의 처치 기록   /   {MomentTrail.Chain}연속 처치";
+        ReplayClip(-MomentTrail.Selection);
     }
     void HideRoute()
     {
@@ -116,7 +138,7 @@ public sealed class ResultVictorySequence : MonoBehaviour
         level.text = appearance == null && !MatchResultCache.hasExperience ? "" : MatchResultCache.ExperienceLevelText(appearance?.level ?? 1);
         celebrate = won || (me == null && mvp != null);
         characterStage.SelectMap(MatchResultCache.mapName);
-        characterStage.Select(featured?.characterId ?? -1, false);
+        characterStage.Select(featured?.characterId ?? -1, false, featured?.outfitStyle ?? 0);
         replay.gameObject.SetActive(false); overlay.SetActive(true);
         SetPage(Page.Banner);
         if (MatchResultCache.members.Count == 0) ShowDetails();
@@ -129,8 +151,15 @@ public sealed class ResultVictorySequence : MonoBehaviour
             {
                 if(Input.GetKeyDown(KeyCode.Escape)){ HideRoute();return; }
                 float seconds=MomentTrail.Best[MomentTrail.Count-1].time-MomentTrail.Best[0].time;
-                route.elapsed=(Time.unscaledTime-routeTime)%(seconds+1.25f);
-                route.SetVerticesDirty();
+                if(Input.GetKeyDown(KeyCode.Space)){paused=!paused;PlaybackLabels();}
+                if(Input.GetKeyDown(KeyCode.LeftArrow))ReplayClip(-1);
+                if(Input.GetKeyDown(KeyCode.RightArrow))ReplayClip(1);
+                if(!paused)
+                {
+                    route.elapsed=(route.elapsed+Time.unscaledDeltaTime*(slow?.5f:1f))%(seconds+1.25f);
+                    route.SetVerticesDirty();
+                }
+                if(playback)playback.SetText("{0:1} / {1:1} s",Mathf.Min(route.elapsed,seconds),seconds);
             }
             return;
         }
@@ -190,7 +219,7 @@ public sealed class ResultVictorySequence : MonoBehaviour
         }
         if(mvpSpotlight!=null) mvpSpotlight.SetActive(page==Page.Mvp);
         pageFade.gameObject.SetActive(page == Page.Rank || page == Page.Rewards);
-        if (page == Page.Character) characterStage.Select(characterStage.SelectedCharacter, celebrate);
+        if (page == Page.Character) characterStage.Select(characterStage.SelectedCharacter, celebrate, (me ?? matchMvp)?.outfitStyle ?? 0);
         banner.gameObject.SetActive(page == Page.Banner);
         banner.alpha = page == Page.Banner ? 1 : 0;
         curtain.alpha = page == Page.Character ? 1 : 0;
@@ -220,7 +249,7 @@ public sealed class ResultVictorySequence : MonoBehaviour
             award.Play();
         }
         FeaturedPlayerId=matchMvp.playerId;
-        characterStage.Select(matchMvp.characterId,true);
+        characterStage.Select(matchMvp.characterId,true,matchMvp.outfitStyle);
         characterStage.SetFraming(.55f);
         featuredName.text="MVP  "+matchMvp.nickname;
         int hero=matchMvp.characterId;
@@ -241,7 +270,7 @@ public sealed class ResultVictorySequence : MonoBehaviour
         var player=me??matchMvp;
         FeaturedPlayerId=player?.playerId??0;
         featuredName.text=player?.nickname??"";
-        characterStage.Select(player?.characterId??-1,false);
+        characterStage.Select(player?.characterId??-1,false,player?.outfitStyle??0);
     }
     public void ShowRewards() { characterStage.SetFraming(1); SetPage(Page.Rewards); }
     public void ToggleMvp()
@@ -252,7 +281,7 @@ public sealed class ResultVictorySequence : MonoBehaviour
         var featured = watchingMvp ? mvp : me;
         FeaturedPlayerId = featured.playerId;
         featuredName.text = watchingMvp ? $"MVP  {featured.nickname}" : featured.nickname;
-        characterStage.Select(featured.characterId, watchingMvp || celebrate);
+        characterStage.Select(featured.characterId, watchingMvp || celebrate,featured.outfitStyle);
         characterStage.SetFraming(1);
         viewMvp.GetComponentInChildren<TMP_Text>().text = watchingMvp ? "내 캐릭터" : "MVP 보기";
         // The right-hand rewards/identity remain the local account's actual settlement.

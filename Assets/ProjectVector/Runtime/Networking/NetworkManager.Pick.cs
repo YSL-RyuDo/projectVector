@@ -21,6 +21,7 @@ public partial class NetworkManager
 
     public void SendPickHover(int characterId)
     {
+        if (ClientMatchContext.IsObserver) return;
         byte[] buffer = new byte[4 + 4];
 
         BitConverter.GetBytes((ushort)buffer.Length).CopyTo(buffer, 0);
@@ -32,6 +33,7 @@ public partial class NetworkManager
 
     public void SendPickLock(int characterId)
     {
+        if (ClientMatchContext.IsObserver) return;
         byte[] buffer = new byte[4 + 4];
 
         BitConverter.GetBytes((ushort)buffer.Length).CopyTo(buffer, 0);
@@ -43,6 +45,12 @@ public partial class NetworkManager
 
     private void HandlePickState(byte[] body)
     {
+        const int prefix = 44, memberBytes = 35;
+        if (body == null || body.Length < prefix) return;
+        bool observer = body[36] == (byte)RoomSlotTeam.Observer;
+        int count = body[43];
+        if (body.Length < prefix + count * memberBytes || (observer ? count != 6 : count > 3)) return;
+        ClientMatchContext.IsObserver = observer;
         if (GameController.Instance != null)
         {
             GameController.Instance.EnterPickPhase();

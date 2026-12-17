@@ -127,6 +127,7 @@ public class CharacterPanelController : MonoBehaviour
 
     private GameObject currentSpawnedModel;  // 스폰된 캐릭터 3D 모델
     private GameObject currentSpawnedWeapon; // 손에 장착된 무기 3D 모델
+    public CharacterWardrobe wardrobe;
     private bool isView3D = true;
 
     private int currentWeaponAnimIndex = -1; // 현재 애니메이션 파라미터 상태 기록
@@ -399,6 +400,7 @@ public class CharacterPanelController : MonoBehaviour
 
     private void UpdateVisibilityByMode()
     {
+        if (wardrobe) wardrobe.choices.SetActive(isView3D);
         if (previewRawImage != null) previewRawImage.gameObject.SetActive(isView3D);
         if (preview2DImage != null) preview2DImage.gameObject.SetActive(!isView3D);
         if (dimensionCaption) dimensionCaption.text = isView3D ? "2D \uC6D0\uD654 \uBCF4\uAE30" : "3D \uBAA8\uB378 \uBCF4\uAE30";
@@ -406,6 +408,8 @@ public class CharacterPanelController : MonoBehaviour
 
     public void ClickPresetButton()
     {
+        isView3D = true;
+        UpdateVisibilityByMode();
         var selected=GetCharacterDataById(currentPreviewCharacterId);
         if(selected!=null && presetHeadings!=null)
             foreach(var heading in presetHeadings)if(heading)heading.text=selected.characterName;
@@ -659,6 +663,14 @@ public class CharacterPanelController : MonoBehaviour
             previewAnimator.Update(0f);
         }
         SetLayerRecursively(currentSpawnedModel, "SelectModel");
+        if (wardrobe) wardrobe.Show(currentSpawnedModel,currentPreviewCharacterId);
+        else RenderCharacterPreview();
+        currentWeaponAnimIndex = -1;
+        ChangePreviewState();
+    }
+
+    public void RenderCharacterPreview()
+    {
         // Populate the shared preview texture immediately, even when the window
         // is in the background and Unity skips its normal camera pass.
         if (previewRawImage && previewRawImage.isActiveAndEnabled && _objectSpawnPoint.parent)
@@ -668,8 +680,6 @@ public class CharacterPanelController : MonoBehaviour
                 camera.Render();
         }
 
-        currentWeaponAnimIndex = -1; // 초기화
-        ChangePreviewState();
     }
 
     private void EquipWeaponToCharacter(GameObject weaponPrefab)
@@ -833,6 +843,7 @@ public class CharacterPanelController : MonoBehaviour
         _previewState = PreviewState.skin;
         UpdatePresetButtonOutlines(_skinButton);
         ChangePreviewState();
+        if (wardrobe) wardrobe.SyncPreset();
     }
 
     public void OnPrimaryWeaponButton()
@@ -871,6 +882,7 @@ public class CharacterPanelController : MonoBehaviour
         {
             case PresetState.skin:
                 _skinPanel.SetActive(true);
+                if (wardrobe) wardrobe.SyncPreset();
                 _customizePanel.SetActive(false);
                 _backgroundStoryPanel.SetActive(false);
                 UpdateNavButtonOutlines(n_SkinButton);

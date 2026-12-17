@@ -428,7 +428,7 @@ public static class VectorCareerPresentationEditor
         Debug.Log("CAREER_REGRESSIONS_VERIFIED: 6 tabs, 4 ranking characters, overall/character packets, stale response, match history and inventory binding.");
     }
 
-    static void Capture(GameObject source, string file, int width = 1920, int height = 1080, bool verifyPanelPointers = true)
+    internal static void Capture(GameObject source, string file, int width = 1920, int height = 1080, bool verifyPanelPointers = true)
     {
         var canvas = new GameObject("CareerDiagnosticCanvas", typeof(Canvas)).GetComponent<Canvas>(); canvas.gameObject.layer = 5;
         canvas.renderMode = RenderMode.WorldSpace; ((RectTransform)canvas.transform).sizeDelta = new Vector2(1920, 1080);

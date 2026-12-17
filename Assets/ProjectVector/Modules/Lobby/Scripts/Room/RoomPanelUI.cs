@@ -156,7 +156,9 @@ public class RoomPanelUI : MonoBehaviour
 
     private void ApplyGameStartButton(RoomStateData data)
     {
-        if(readinessText!=null)readinessText.text=data.canStart?(data.isLeader?"모든 팀원이 모였습니다. 경기를 시작하세요.":"방장이 경기를 시작하기를 기다리고 있습니다."):"A팀 3명 · B팀 3명이 모이면 시작할 수 있습니다.";
+        if (readinessText && NetworkManager.Instance && NetworkManager.Instance.ObserverSeat)
+            readinessText.text = data.canStart ? "옵저버  ·  양 팀 관전  ·  팀 음성 꺼짐" : "옵저버  ·  선수 6명 대기  ·  팀 음성 꺼짐";
+        else if(readinessText!=null)readinessText.text=data.canStart?(data.isLeader?"모든 팀원이 모였습니다. 경기를 시작하세요.":"방장이 경기를 시작하기를 기다리고 있습니다."):"A팀 3명 · B팀 3명이 모이면 시작할 수 있습니다.";
         if (gameStartButton == null)
             return;
 

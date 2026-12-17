@@ -15,7 +15,8 @@ using UnityEngine.UI;
 public sealed class TeamMatchPlaytest : MonoBehaviour
 {
     static readonly BindingFlags Private = BindingFlags.Instance | BindingFlags.NonPublic;
-    static readonly string[] Accounts = Enumerable.Range(0,6).Select(i=>"teamqa"+i).ToArray();
+    static bool ObserverCheck => Environment.GetEnvironmentVariable("VECTOR_TEAM_OBSERVER")=="private";
+    static readonly string[] Accounts = Enumerable.Range(0,ObserverCheck ? 7 : 6).Select(i=>"teamqa"+i).ToArray();
     [Serializable] sealed class Plan { public Vector3[] points; }
     string root, account; int index, mode, selected; byte team; bool finished;
     Keyboard keyboard; Mouse mouse;
@@ -81,6 +82,98 @@ public sealed class TeamMatchPlaytest : MonoBehaviour
         {Check(Time.realtimeSinceStartup<end,"fixture movement rejected");me.transform.position=Vector3.MoveTowards(me.transform.position,destination,5*Time.unscaledDeltaTime);var p=me.transform.position;Net.SendMoveState(p.x,p.y,p.z,me.transform.eulerAngles.y,0,1,false);yield return null;}
         if(me){cc.enabled=!me.GetComponent<PlayerHP>().IsDead;movement.enabled=true;}yield return new WaitForSecondsRealtime(.4f);
     }
+    IEnumerator PrivateRoom(GamePanelController game)
+    {
+        RoomStateData Room() => Field<RoomStateData>(game,"currentRoomState");
+        string invitation = Path.Combine(root,"teamqa0.room");
+        if(index == 0)
+        {
+            Net.SendRoomCreate();
+            yield return Wait(()=>Room()!=null,"private room");
+            Call(game,"OnClickRoomSlot",RoomSlotTeam.Observer,(byte)0);
+            Call(game,"OnClickConfirmSlotChange");
+            yield return Wait(()=>Net.ObserverSeat,"observer seat",12);
+            Write(".room",Room().roomId.ToString());
+            yield return Wait(()=>Room().canStart && Room().members.Count==7,"six occupied seats");
+            yield return new WaitForSecondsRealtime(1);
+            Shot("room");
+            yield return new WaitForSecondsRealtime(.4f);
+            Call(game,"OnClickRoomGameStart");
+        }
+        else
+        {
+            yield return Wait(()=>File.Exists(invitation),"invitation");
+            yield return new WaitForSecondsRealtime(.2f*index);
+            Net.SendRoomEnter(uint.Parse(File.ReadAllText(invitation)));
+        }
+        yield return Wait(()=>PickManager.Instance && Field<PickStateData>(PickManager.Instance,"currentState")!=null,"private draft",45);
+        var pick=PickManager.Instance;
+        PickStateData State() => Field<PickStateData>(pick,"currentState");
+        if(index!=0)
+        {
+            Check(State().members.Count==3 && !ClientMatchContext.IsObserver,"team-only draft");
+            yield return Wait(()=>!Field<bool>(pick,"isInputLockedByPhase"),"pick unlock",26);
+            int choice=(State().members.Single(x=>x.isMe).slotIndex+(State().myTeam==RoomSlotTeam.B?1:0))%4;
+            Call(pick,"OnClickCharacter",choice);
+            yield return Wait(()=>State().members.Any(x=>x.isMe && x.hoverCharacterId==choice),"preview",8);
+            yield return new WaitForSecondsRealtime(index*.75f);
+            Call(pick,"OnClickSelect");
+            yield return Wait(()=>State().members.All(x=>x.isLocked),"team locked",15);
+            yield return Wait(()=>Me && Round && MatchManager.Instance.IsGameplayVisible,"player spawn",90);
+            Check(Me.CharacterId==choice && !ClientMatchContext.IsObserver,"player identity");
+            yield return Wait(()=>File.Exists(Path.Combine(root,"teamqa0.done")),"observer verified",90);
+        }
+        else
+        {
+            Check(ClientMatchContext.IsObserver && State().members.Count==6 && !State().members.Any(x=>x.isMe),"observer draft");
+            yield return Wait(()=>State().members.Count(x=>x.isLocked)>=2,"mixed draft",32);
+            Shot("draft");
+            yield return Wait(()=>State().members.All(x=>x.isLocked),"six locks",16);
+            yield return new WaitForSecondsRealtime(.35f);
+            Shot("locked");
+            yield return Wait(()=>ObserverView.Instance.live.activeInHierarchy && Board?.members.Count==6 && SpectatorManager.Instance.TargetCount==6,"observer spawn",90);
+            yield return new WaitForSecondsRealtime(5.3f);
+            Check(!Me && !ClientMatchContext.CanOpenStore(true) && !MatchTools.Instance.ShowProposal && Board.myTeam==2,"read only");
+            Check(!FindObjectsByType<VectorVoicePanel>(FindObjectsSortMode.None).Any(p=>p.openButton.gameObject.activeInHierarchy),"no voice");
+            var seats=ObserverView.Instance.Seats;
+            bool On(int i) => SpectatorManager.Instance.CurrentTargetPlayerId==seats[i].actor.PlayerId;
+            for(int i=0;i<6;i++)
+            {
+                yield return Press((Key)((int)Key.Digit1+i));
+                Check(On(i),"direct seat "+i);
+                if(i==1 || i==4) Shot("team"+i);
+            }
+            yield return Press(Key.Space);
+            Check(On(2),"swap B to A");
+            yield return Press(Key.Space);
+            Check(On(5),"swap A to B");
+            yield return Click();
+            Check(On(0),"mouse wrap");
+            Keys(Key.Tab);
+            yield return new WaitForSecondsRealtime(.45f);
+            Check(InGameScoreboardUI.Instance.IsOpen(),"scoreboard");
+            Shot("board");
+            yield return new WaitForSecondsRealtime(.3f);
+            Keys();
+            yield return Wait(()=>Round.currentState==RoundManager.RoundState.MainRound,"live round",38);
+            yield return new WaitForSecondsRealtime(1);
+            Shot("live");
+            yield return new WaitForSecondsRealtime(.5f);
+            int completed=Net.CompletedReconnects;
+            Net.RetryReconnect();
+            yield return Wait(()=>Net.CompletedReconnects>completed && !Net.ReconnectBusy,"observer reconnect",50);
+            yield return Wait(()=>ObserverView.Instance && ObserverView.Instance.live.activeInHierarchy &&
+                SpectatorManager.Instance.TargetCount==6 && Board?.myTeam==2,"restored roster",10);
+            Check(ClientMatchContext.IsObserver && !Me && ClientMatchContext.VoiceBlocked,"restored read-only viewer");
+            yield return new WaitForSecondsRealtime(5.5f);
+            yield return Press(Key.Digit6);
+            Check(SpectatorManager.Instance.CurrentTargetPlayerId==ObserverView.Instance.Seats[5].actor.PlayerId,"restored B feed");
+            Shot("restored");
+            yield return new WaitForSecondsRealtime(.5f);
+        }
+        Finish("PASS private observer");
+    }
+
     IEnumerator Run()
     {
         bool review=Environment.GetEnvironmentVariable("VECTOR_TEAM_RENDER_REVIEW")=="full-hd";
@@ -92,6 +185,7 @@ public sealed class TeamMatchPlaytest : MonoBehaviour
         yield return Wait(()=>Net.IsAuthenticated,"authenticated",20);FindFirstObjectByType<LoginUI>().OnClickEnter();
         yield return Wait(()=>SceneManager.GetActiveScene().name=="Lobby"&&Net.MyPlayerId!=0&&LobbySocialController.Instance,"lobby");yield return new WaitForSecondsRealtime(2);
         var game=FindFirstObjectByType<GamePanelController>(FindObjectsInactive.Include);game.OpenPartyLobby();yield return new WaitForSecondsRealtime(.5f);
+        if(ObserverCheck){ yield return PrivateRoom(game); yield break; }
         if(mode==1)game.OnClickRankGameButton();else{game.OnClickNormalGameButton();var menu=FindFirstObjectByType<NormalModeMenu>(FindObjectsInactive.Include);Check(menu.IsOpen,"normal dropdown");menu.demolitionButton.onClick.Invoke();}
         Write(".ready",Net.MyPlayerId.ToString());yield return Wait(()=>All(".ready"),"six clients queued mode="+mode);game.OnClickTempGameStart();
         yield return Wait(()=>LobbySocialController.Instance.readyPanel.activeSelf,"match acceptance");LobbySocialController.Instance.acceptReady.onClick.Invoke();

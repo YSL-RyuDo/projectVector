@@ -100,7 +100,7 @@ public sealed class VectorVoiceChat : MonoBehaviour, IVivoxTokenProvider
         if (reconciling && Time.unscaledTime - operationStarted > 20) Status = "음성 연결 지연 · 게임은 계속할 수 있습니다";
     }
 
-    private static bool DeathmatchVoiceBlocked => ClientMatchContext.State.IsDeathmatch &&
+    private static bool DeathmatchVoiceBlocked => ClientMatchContext.VoiceBlocked || ClientMatchContext.State.IsDeathmatch &&
         ProjectVector.Core.SceneCatalog.CanReconnect(UnityEngine.SceneManagement.SceneManager.GetActiveScene().name);
     private bool FreshContext() => !DeathmatchVoiceBlocked && desired != null && Time.unscaledTime - contextTime < 4f;
     public static bool TransmissionAllowed(bool channelReady, bool muted, bool hasFocus, bool inputBlocked,

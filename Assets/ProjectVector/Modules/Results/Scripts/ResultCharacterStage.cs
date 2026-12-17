@@ -15,13 +15,15 @@ public sealed class ResultCharacterStage : MonoBehaviour
         for (int i = 0; i < maps.Length; i++) maps[i].SetActive(i == SelectedMap);
     }
     public int SelectedCharacter { get; private set; } = -1;
-    public void Select(int characterId, bool celebrate)
+    public void Select(int characterId, bool celebrate, int style=0)
     {
         SelectedCharacter = characterId >= 0 && characterId < models.Length ? characterId : -1;
         for (int i = 0; i < models.Length; ++i)
         {
             models[i].SetActive(i == SelectedCharacter);
-            if (i != SelectedCharacter || animators[i] == null) continue;
+            if (i != SelectedCharacter) continue;
+            if (Application.isPlaying) OutfitPalette.Apply(models[i],i,style);
+            if (animators[i] == null) continue;
             var animator = animators[i];
             animator.Rebind(); animator.Update(0);
             animator.Play(celebrate ? "Celebrate" : "Idle", 0, 0);

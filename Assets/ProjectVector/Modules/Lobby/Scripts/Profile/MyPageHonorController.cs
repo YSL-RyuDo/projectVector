@@ -128,8 +128,8 @@ public sealed class MyPageHonorController : MonoBehaviour
         claimedGrade = updatedGrade;
         RefreshRewards();
         var rewards = new List<RewardReceiptPopup.RewardItem>();
-        if (freeAward > 0) rewards.Add(new RewardReceiptPopup.RewardItem("재화 0", currency0Icon, freeAward));
-        if (victoryAward > 0) rewards.Add(new RewardReceiptPopup.RewardItem("재화 1", currency1Icon, victoryAward));
+        if (freeAward > 0) rewards.Add(new RewardReceiptPopup.RewardItem("코인", currency0Icon, freeAward));
+        if (victoryAward > 0) rewards.Add(new RewardReceiptPopup.RewardItem("티켓", currency1Icon, victoryAward));
         receiptPopup?.Show(rewards);
         NetworkManager.Instance?.SendHonorRequest(page);
     }

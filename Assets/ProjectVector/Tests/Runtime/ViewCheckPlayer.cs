@@ -689,6 +689,12 @@ public sealed class ViewCheckPlayer : MonoBehaviour
             Application.Quit(errors==0?0:2);
             yield break;
         }
+        if(Environment.GetCommandLineArgs().Contains("-outfit-arms"))
+        {
+            yield return CheckArms();
+            Application.Quit(errors==0?0:2);
+            yield break;
+        }
         if(Environment.GetCommandLineArgs().Contains("-match-characters") || Environment.GetCommandLineArgs().Contains("-honors"))
         {
             yield return CheckMatches();
@@ -699,6 +705,600 @@ public sealed class ViewCheckPlayer : MonoBehaviour
         var lobby=LobbyManager.Instance;
         lobby.Navigation.SelectLobbyMainMenu(LobbyMainMenu.Lobby);
         lobby.Profile.OnRecvLobbyEnter("Preview",1,0,100,0,0,0);
+        if(Environment.GetCommandLineArgs().Contains("-check-lobby-nav"))
+        {
+            view=Camera.main ? Camera.main : Get<Camera>(lobby.Lobby,"lobbyCamera");
+            var navigation=lobby.Navigation;
+            var menus=new[]{LobbyMainMenu.Character,LobbyMainMenu.Game,LobbyMainMenu.Career,LobbyMainMenu.Store,LobbyMainMenu.Lobby};
+            yield return null;
+            foreach(var menu in menus)
+            {
+                Click(Get<Button>(navigation,menu.ToString().ToLowerInvariant()+"MainButton"));
+                yield return null;
+                yield return new WaitForEndOfFrame();
+                Require(navigation.currentLobbyMainMenu==menu,"Open "+menu);
+                foreach(var tab in menus)
+                {
+                    if(tab==LobbyMainMenu.Game) continue;
+                    var prefix=tab.ToString().ToLowerInvariant();
+                    var icon=Get<Button>(navigation,prefix+"MainButton").image;
+                    var expected=Get<Sprite>(navigation,prefix+(tab==menu?"SelectedSprite":"NormalSprite"));
+                    Require(expected && icon.overrideSprite==expected,"Navigation sprite "+tab+" in "+menu);
+                    Require(expected.rect.size==icon.rectTransform.rect.size,"Navigation dimensions "+tab+" in "+menu);
+                }
+                Shot("Tab"+menu);
+            }
+            Debug.Log("VIEWS lobby navigation errors="+errors);
+            Application.Quit(errors==0?0:2);
+            yield break;
+        }
+        if(Environment.GetCommandLineArgs().Contains("-verify-lobby-polish"))
+        {
+            view=Camera.main ? Camera.main : Get<Camera>(lobby.Lobby,"lobbyCamera");
+            typeof(NetworkManager).GetField("myUserId",Private).SetValue(NetworkManager.Instance,"fullmatch0");
+            // Reuse the actual TCP responses captured by CareerAchievementsIntegration.
+            byte[] Packet(string key)=>File.ReadAllBytes(Path.Combine(output,key+".bin"));
+            var pass=FindFirstObjectByType<VectorEventPass>(FindObjectsInactive.Include);
+            pass.Open();
+            yield return null;
+            pass.ApplyState(Packet("pass"));
+            yield return new WaitForEndOfFrame();
+            Require(pass.illustration.sprite==pass.rewardArt && pass.rewardButtons[0].interactable,"Pass availability");
+            Shot("Pass");
+            pass.ShowQuests();
+            yield return new WaitForEndOfFrame();
+            Require(pass.illustration.sprite==pass.questArt,"Quest page");
+            Shot("Quests");
+            pass.Close();
+            lobby.Navigation.SelectLobbyMainMenu(LobbyMainMenu.Store);
+            yield return null;
+            VectorShopPanel.Receive(Packet("shop"));
+            var nav=FindFirstObjectByType<VectorShopNavigation>();
+            yield return new WaitForEndOfFrame();
+            Require(nav.CurrentPage==0 && nav.recommendationScroll.verticalNormalizedPosition>.99f,"Shop start");
+            Shot("Shop");
+            nav.SelectPage(4);
+            yield return null;
+            yield return new WaitForEndOfFrame();
+            Require(nav.products.Count(slot=>slot.root.activeInHierarchy && slot.icon.sprite)==82,"Shop catalog");
+            Shot("Catalog");
+            var shopData=VectorShopState.Parse(Packet("shop"));
+            Require(Math.Abs(shopData.items.Sum(item=>shopData.Chance(item))-100)<.00001,"Odds total");
+            Require(Math.Abs(shopData.Chance(shopData.items.Single(i=>i.id==1001))-5d/17)<.00001,"Weapon odds");
+            nav.Filter(0);
+            Require(nav.products.Count(slot=>slot.root.activeInHierarchy)==16,"Outfit filter");
+            yield return new WaitForEndOfFrame();
+            Shot("DyeCatalog");
+            foreach (var product in nav.products.Where(slot=>slot.itemId<1000))
+            {
+                product.root.GetComponent<Button>().onClick.Invoke();
+                Require(nav.shop.preview.ColoredSlots>0 && nav.shop.description.text.Contains(
+                    shopData.items.Single(i=>i.id==product.itemId).DisplayName),"Catalog binding "+product.itemId);
+                nav.shop.CloseDialogs();
+                yield return null;
+            }
+            nav.Filter(-1);
+            nav.OpenProduct(1001);
+            var modelView = nav.shop.preview;
+            var productPivot = Get<GameObject>(modelView,"pivot").transform;
+            Require(productPivot.localScale.x < 1, "Preview entrance");
+            yield return new WaitForSecondsRealtime(.4f);
+            yield return new WaitForEndOfFrame();
+            void VerifyVisible(string key, VectorShopPreview preview = null)
+            {
+                var rt = Get<RenderTexture>(preview ? preview : modelView,"texture");
+                var old = RenderTexture.active;
+                var sample = new Texture2D(rt.width,rt.height,TextureFormat.RGBA32,false);
+                RenderTexture.active = rt;
+                sample.ReadPixels(new Rect(0,0,rt.width,rt.height),0,0);
+                RenderTexture.active = old;
+                var visible = sample.GetPixels32().Count(x=>x.a>128);
+                Debug.Log("VIEWS model "+key+" opaque pixels="+visible+" camera="+Get<Camera>(preview ? preview : modelView,"previewCamera").transform.position);
+                Destroy(sample);
+                Require(visible>5000 && visible<rt.width*rt.height*.95f,"Preview surface "+key);
+            }
+            Shot("PreviewIntro");
+            yield return new WaitForSecondsRealtime(.8f);
+            yield return new WaitForEndOfFrame();
+            Require(Mathf.Approximately(productPivot.localScale.x,1), "Preview scale");
+            Shot("Preview");
+            VerifyVisible("Preview");
+            var gesture = new UnityEngine.EventSystems.PointerEventData(UnityEngine.EventSystems.EventSystem.current)
+                { delta = Vector2.right*90, scrollDelta = Vector2.up*2, clickCount = 2 };
+            var beforeTurn = productPivot.localRotation;
+            modelView.OnDrag(gesture);
+            modelView.OnScroll(gesture);
+            yield return null;
+            yield return new WaitForEndOfFrame();
+            Require(Quaternion.Angle(beforeTurn,productPivot.localRotation)>40 && productPivot.localScale.x>1.1f,"Rotation and zoom");
+            modelView.OnPointerClick(gesture);
+            Require(productPivot.localScale.x<1,"Double click reset");
+            nav.shop.SelectReward(103);
+            yield return new WaitForSecondsRealtime(1.4f);
+            yield return new WaitForEndOfFrame();
+            Require(!productPivot && Get<GameObject>(modelView,"pivot"),"Preview replacement");
+            Require(modelView.ColoredSlots>0,"Serin material");
+            Shot("CharacterPreview");
+            VerifyVisible("CharacterPreview");
+            if (Environment.GetCommandLineArgs().Contains("-film-preview"))
+            {
+                int frame = 0;
+                foreach (int item in new[]{1001,103,1102})
+                {
+                    nav.shop.SelectReward(item);
+                    yield return FilmFrames("ShopFilm",frame,60,view,true,i=>
+                    {
+                        if(i>=32 && i<55)
+                        {
+                            gesture.delta = Vector2.right * 5;
+                            modelView.OnDrag(gesture);
+                        }
+                    });
+                    frame += 60;
+                }
+            }
+            foreach (int item in new[]{100,101,102})
+            {
+                nav.shop.SelectReward(item);
+                yield return new WaitForSecondsRealtime(1.1f);
+                yield return new WaitForEndOfFrame();
+                Require(modelView.ColoredSlots>0,"Color material "+item);
+                Shot("Character"+item);
+                VerifyVisible("Character"+item);
+            }
+            nav.shop.CloseDialogs();
+            Require(!Get<GameObject>(modelView,"stage"),"Preview release");
+            bool haveRoll = File.Exists(Path.Combine(output,"colorRoll.bin"));
+            if (haveRoll)
+            {
+                var rollBytes = Packet("colorRoll");
+                var roll = VectorShopState.Parse(rollBytes);
+                var drop = roll.items.Single(x=>x.id==roll.rewards.Single().item);
+                Require(drop.OutfitId>=0 && !roll.rewards[0].duplicate,"Color reward");
+                var shopType = typeof(VectorShopPanel);
+                shopType.GetField("pendingSince",Private).SetValue(nav.shop,Time.unscaledTime);
+                shopType.GetField("pending",Private).SetValue(nav.shop,roll.request);
+                VectorShopPanel.Receive(rollBytes);
+                var seq = nav.shop.sequence;
+                IEnumerator RecordDraw(string key, int frames = 120, Action<int> step = null)
+                {
+                    int channels = AudioSettings.speakerMode switch
+                    {
+                        AudioSpeakerMode.Mono => 1, AudioSpeakerMode.Quad => 4,
+                        AudioSpeakerMode.Surround => 5, AudioSpeakerMode.Mode5point1 => 6,
+                        AudioSpeakerMode.Mode7point1 => 8, _ => 2
+                    };
+                    Debug.Log($"VIEWS {key.ToLowerInvariant()} mix {AudioSettings.outputSampleRate} Hz {channels} channels");
+                    using var audio = new BinaryWriter(File.Create(Path.Combine(output,key+".f32")));
+                    AudioRenderer.Start();
+                    try
+                    {
+                        yield return FilmFrames(key,0,frames,view,true,i=>
+                        {
+                            // Hidden players can skip automatic camera renders. Refresh the active feed before reading the HUD.
+                            if (seq.CurrentPhase == GachaManager.Phase.Warp || seq.CurrentPhase == GachaManager.Phase.RingHits)
+                            {
+                                var chamber = Get<Camera>(seq,"output");
+                                Require(chamber.isActiveAndEnabled && chamber.targetTexture == seq.overlay.GetComponent<RawImage>().texture, "Chamber camera feed");
+                                chamber.Render();
+                            }
+                            if (seq.revealPreview.isActiveAndEnabled) Get<Camera>(seq.revealPreview,"previewCamera").Render();
+                            step?.Invoke(i);
+                            int samples = AudioRenderer.GetSampleCountForCaptureFrame() * channels;
+                            using var mix = new Unity.Collections.NativeArray<float>(samples,Unity.Collections.Allocator.Temp);
+                            AudioRenderer.Render(mix);
+                            for (int j=0; j<samples; j++) audio.Write(mix[j]);
+                        });
+                    }
+                    finally { AudioRenderer.Stop(); }
+                }
+                float timeout = Time.realtimeSinceStartup + 25;
+                if (Environment.GetCommandLineArgs().Contains("-film-myth"))
+                {
+                    while (seq.CurrentPhase != GachaManager.Phase.Materialize && Time.realtimeSinceStartup < timeout)
+                        yield return null;
+                    Require(seq.CurrentPhase == GachaManager.Phase.Materialize,"Myth entrance");
+                    Require(seq.revealSound && seq.revealSound.outputAudioMixerGroup && seq.intake &&
+                        seq.inspect && seq.transit && seq.gradeChimes.All(c=>c) && seq.rareReveal.name=="Reveal","Shop mix");
+                    // Record the Unity mix alongside the offscreen frames, without any OS inputs.
+                    yield return RecordDraw("Myth");
+                    timeout = Time.realtimeSinceStartup + 10;
+                }
+                while (!seq.AwaitingAdvance && Time.realtimeSinceStartup < timeout) yield return null;
+                Require(seq.AwaitingAdvance && seq.revealPreview.ColoredSlots>0 &&
+                    NetworkManager.Instance.OwnsOutfit(drop.OutfitId,drop.skin),"Gacha color ownership");
+                Get<Camera>(seq.revealPreview,"previewCamera").Render();
+                yield return new WaitForEndOfFrame();
+                Shot("ColorDraw");
+                seq.Skip();
+                yield return null;
+                yield return new WaitForEndOfFrame();
+                Require(!nav.shop.resultPanel.activeSelf && !seq.IsPlaying && !seq.overlay.activeSelf,"Single myth confirmed");
+                Shot("ColorConfirmed");
+                nav.shop.CloseDialogs();
+                bool outfitsOnly = Environment.GetCommandLineArgs().Contains("-outfit-gallery");
+                bool checkSummary = Environment.GetCommandLineArgs().Contains("-check-summary");
+                if (checkSummary || Environment.GetCommandLineArgs().Contains("-weapon-receipts"))
+                {
+                    // Replay the shop response handler without a transaction or a network connection.
+                    foreach (var ids in new[]{new[]{1904}, new[]{1802}, new[]{1004}, new[]{2204}, new[]{1004,1102,1205,1302,1403,1504,1602,1704,1806,1903}})
+                    {
+                        if (checkSummary && ids[0] != 1802 && ids[0] != 1004) continue;
+                        var sample = VectorShopState.Parse(rollBytes);
+                        sample.rewards.Clear();
+                        foreach (int id in ids)
+                        {
+                            sample.owned.Add(id);
+                            bool duplicate = ids.Length == 1 && id == 1004;
+                            sample.rewards.Add(new VectorShopReward {item=id,duplicate=duplicate,refund=duplicate ? 30 : 0});
+                        }
+                        shopType.GetField("pendingSince",Private).SetValue(nav.shop,Time.unscaledTime);
+                        shopType.GetField("pending",Private).SetValue(nav.shop,sample.request);
+                        shopType.GetMethod("Apply",Private).Invoke(nav.shop,new object[]{sample});
+                        float limit = Time.realtimeSinceStartup + 18;
+                        if (!checkSummary && ids.Length==1 && (ids[0]==1904 || ids[0]==1802))
+                        {
+                            while (seq.CurrentPhase==GachaManager.Phase.Prepare && Time.realtimeSinceStartup<limit) yield return null;
+                            Require(seq.CurrentPhase==GachaManager.Phase.Warp,"Weapon draw started");
+                            yield return RecordDraw(ids[0]==1904 ? "Weapon" : "Rare",168);
+                        }
+                        else if (ids.Length>1) seq.ShowAll();
+                        else seq.Skip();
+                        while (!nav.shop.resultPanel.activeInHierarchy && Time.realtimeSinceStartup<limit) yield return null;
+                        yield return new WaitForEndOfFrame();
+                        var store=nav.shop;
+                        Require(seq.CurrentPhase==GachaManager.Phase.Summary && seq.RevealedMythCount==0,"Weapon summary");
+                        if (ids.Length==1)
+                        {
+                            var item=sample.items.Single(x=>x.id==ids[0]);
+                            Require(!store.resultGrid.activeSelf && store.weaponReceipt.isActiveAndEnabled &&
+                                store.receiptGrade.text.Contains(item.GradeName) && store.receiptName.text==item.DisplayName &&
+                                store.receiptStatus.text.Contains(sample.rewards[0].duplicate ? "+30" : "신규 획득"),"Single weapon receipt");
+                            yield return new WaitForSecondsRealtime(1.1f);
+                            yield return new WaitForEndOfFrame();
+                            var feed=Get<Camera>(store.weaponReceipt,"previewCamera");
+                            Require(feed && feed.targetTexture.IsCreated() && !store.receiptName.isTextTruncated,"Weapon model");
+                            Shot("Weapon"+ids[0]);
+                            Click(store.receiptConfirm);
+                            Require(!store.resultPanel.activeSelf && !seq.IsPlaying && !Get<GameObject>(store.weaponReceipt,"stage"),"Weapon confirm");
+                            if (checkSummary && ids[0]==1802)
+                            {
+                                var database=store.skins;
+                                try
+                                {
+                                    store.skins=null;
+                                    shopType.GetMethod("ShowResults",Private).Invoke(store,new object[]{sample.rewards});
+                                    yield return null;
+                                    yield return new WaitForEndOfFrame();
+                                    Require(store.receiptFallback.isActiveAndEnabled && store.receiptFallback.sprite==store.Icon(item) &&
+                                        !store.resultGrid.activeSelf && !store.receiptHint.isActiveAndEnabled &&
+                                        !store.weaponReceipt.isActiveAndEnabled,"Single icon fallback");
+                                    Shot("MissingModel");
+                                    Click(store.receiptConfirm);
+                                    Require(!store.resultPanel.activeSelf,"Fallback confirm");
+                                }
+                                finally { store.skins=database; }
+                            }
+                            continue;
+                        }
+                        Require(!store.weaponReceipt.isActiveAndEnabled && store.resultSlots.Count(slot=>slot.root.activeInHierarchy)==ids.Length,"Weapon grid");
+                        for(int i=0;i<ids.Length;i++)
+                        {
+                            var item=sample.items.Single(x=>x.id==ids[i]);
+                            var slot=nav.shop.resultSlots[i];
+                            Require(slot.icon.sprite && slot.icon.sprite==nav.shop.Icon(item) &&
+                                slot.label.text.Contains(item.DisplayName) && slot.acquisition.text.Contains("NEW") &&
+                                slot.rarity.color==VectorShopPanel.GradeColors[item.grade],"Weapon card "+item.id);
+                        }
+                        Shot("WeaponTen");
+                        nav.shop.CloseDialogs();
+                    }
+                }
+                if (checkSummary || Environment.GetCommandLineArgs().Contains("-multi-draw"))
+                {
+                    var ids = new[]{1904,1802,1901,102,1004,1702,1904,2204,1502,2003};
+                    var next = seq.overlay.transform.Find("SkipButton").GetComponent<Button>();
+                    foreach (var mode in checkSummary ? new[]{"Direct"} : new[]{"Full","Skip","Direct"})
+                    {
+                        var batch = VectorShopState.Parse(rollBytes);
+                        batch.rewards.Clear();
+                        foreach (var id in ids)
+                        {
+                            bool repeat = batch.rewards.Any(x => x.item==id);
+                            batch.owned.Add(id);
+                            batch.rewards.Add(new VectorShopReward {item=id,duplicate=repeat,refund=repeat ? 30 : 0});
+                        }
+                        shopType.GetField("pendingSince",Private).SetValue(nav.shop,Time.unscaledTime);
+                        shopType.GetField("pending",Private).SetValue(nav.shop,batch.request);
+                        shopType.GetMethod("Apply",Private).Invoke(nav.shop,new object[]{batch});
+                        int seen = 0, settled = 0;
+                        // Allow the newly enabled canvas to complete its first layout before hit testing.
+                        yield return null;
+                        yield return new WaitForEndOfFrame();
+                        if (mode == "Direct")
+                        {
+                            Click(seq.showAll);
+                            yield return new WaitForSecondsRealtime(.5f);
+                        }
+                        else
+                        {
+                            if (mode == "Skip") Click(next);
+                            float limit = Time.realtimeSinceStartup + 3;
+                            while (seq.CurrentPhase == GachaManager.Phase.Prepare && Time.realtimeSinceStartup<limit) yield return null;
+                            yield return RecordDraw(mode,mode=="Full" ? 714 : 162, frame =>
+                            {
+                                if (seq.CurrentPhase==GachaManager.Phase.Summary) return;
+                                Require(!nav.shop.resultPanel.activeInHierarchy,"No early summary");
+                                if (seq.CurrentPhase!=GachaManager.Phase.Materialize) return;
+                                if (mode=="Skip" && seq.Position==3 && !seq.AwaitingAdvance)
+                                {
+                                    Click(seq.showAll);
+                                    return;
+                                }
+                                if (!seq.AwaitingAdvance || ++settled<19) return;
+                                settled=0;
+                                var item=batch.items.Single(x=>x.id==ids[seen]);
+                                Require(seq.Position==seen+1 && !string.IsNullOrEmpty(seq.CurrentTitle.text) &&
+                                    item.DisplayName.Contains(seq.CurrentTitle.text) && !seq.CurrentTitle.isTextTruncated,"Draw order "+seen);
+                                Require(seq.positionLabel.text.StartsWith(seq.Position.ToString("00")) &&
+                                    (seq.weaponStage.isActiveAndEnabled == (item.kind!=0)),"Stage "+seen);
+                                if (seen==6) Require(seq.weaponStatus.text.Contains("+30"),"Duplicate refund");
+                                Debug.Log($"VIEWS {mode} {seq.Position} id={item.id} frame={frame}");
+                                ++seen;
+                                Click(next);
+                            });
+                        }
+                        Require(seq.CurrentPhase==GachaManager.Phase.Summary && !seq.overlay.activeSelf &&
+                            nav.shop.resultGrid.activeInHierarchy && seen==(mode=="Full"?10:mode=="Skip"?2:0),"Summary "+mode+" "+seen);
+                        for (int i=0;i<ids.Length;i++)
+                        {
+                            var slot=nav.shop.resultSlots[i];
+                            var item=batch.items.Single(x=>x.id==ids[i]);
+                            Require(slot.root.activeInHierarchy && slot.icon.sprite==nav.shop.Icon(item) &&
+                                slot.label.text.Contains(item.DisplayName) && slot.acquisition.text.Contains(i==6?"+30":"NEW"),"Summary order "+i);
+                        }
+                        yield return new WaitForEndOfFrame();
+                        Shot(mode+"Results");
+                        if (checkSummary)
+                        {
+                            foreach (int card in new[]{1,3,6})
+                            {
+                                Click(nav.shop.resultSlots[card].root.GetComponent<Button>());
+                                yield return new WaitForSecondsRealtime(2.25f);
+                                yield return new WaitForEndOfFrame();
+                                var product = batch.items.Single(x => x.id==ids[card]);
+                                Require(nav.shop.receiptName.text==product.DisplayName && nav.shop.weaponReceipt.isActiveAndEnabled &&
+                                    !nav.shop.resultGrid.activeSelf && !nav.shop.receiptFallback.isActiveAndEnabled &&
+                                    (card!=6 || nav.shop.receiptStatus.text.Contains("+30")),"Detail "+card);
+                                VerifyVisible("Detail"+card,nav.shop.weaponReceipt);
+                                Shot("Detail"+card);
+                                Click(nav.shop.receiptConfirm);
+                                yield return null;
+                                yield return new WaitForEndOfFrame();
+                                Require(nav.shop.resultGrid.activeInHierarchy && seq.IsPlaying && !nav.shop.weaponReceipt.isActiveAndEnabled,"Back to results");
+                            }
+                            Shot("ReturnedResults");
+                        }
+                        Click(nav.shop.resultGrid.transform.Find("CloseButton").GetComponent<Button>());
+                        Require(!nav.shop.resultPanel.activeSelf && !seq.IsPlaying,"Return to shop");
+                    }
+                }
+                if (outfitsOnly || Environment.GetCommandLineArgs().Contains("-shop-gallery"))
+                {
+                    var resolve = (Func<VectorShopItem,GameObject>)shopType.GetMethod("ResolveModel",Private)
+                        .CreateDelegate(typeof(Func<VectorShopItem,GameObject>),nav.shop);
+                    var manifest = new List<string>();
+                    foreach (var item in roll.items.OrderBy(x=>x.kind).ThenBy(x=>x.id))
+                    {
+                        var prefab = resolve(item);
+                        Require(prefab,"Missing preview prefab "+item.id);
+                        manifest.Add($"{item.id}|{item.DisplayName}|{item.grade}|{item.model}|{item.skin}|{prefab.name}");
+                        if (item.grade != 0 || (outfitsOnly && item.kind != 0)) continue;
+                        seq.Play(new[]{new VectorShopReward{item=item.id}},roll.items,resolve,()=>{});
+                        seq.Skip();
+                        float limit = Time.realtimeSinceStartup + 12;
+                        while (!seq.AwaitingAdvance && Time.realtimeSinceStartup < limit) yield return null;
+                        Require(seq.AwaitingAdvance && !string.IsNullOrEmpty(seq.CurrentTitle.text) &&
+                            item.DisplayName.Contains(seq.CurrentTitle.text) && !seq.CurrentTitle.isTextTruncated,"Myth title "+item.id);
+                        Require(item.kind != 0 || seq.CurrentPreview.ColoredSlots>0,"Dye "+item.id);
+                        Get<Camera>(seq.CurrentPreview,"previewCamera").Render();
+                        yield return new WaitForEndOfFrame();
+                        Shot("Myth"+item.id);
+                        VerifyVisible("Myth"+item.id,seq.CurrentPreview);
+                        seq.Skip();
+                        yield return null;
+                        yield return new WaitForEndOfFrame();
+                        nav.shop.CloseDialogs();
+                    }
+                    File.WriteAllLines(Path.Combine(output,"catalog.txt"),manifest);
+                    if (!outfitsOnly) nav.OpenProduct(1001);
+                    foreach (var item in roll.items.Where(x=>!outfitsOnly && x.kind==1))
+                    {
+                        nav.shop.SelectReward(item.id);
+                        yield return new WaitForSecondsRealtime(1.04f);
+                        yield return new WaitForEndOfFrame();
+                        Require(nav.shop.description.text.Contains(item.DisplayName),"Skin name "+item.id);
+                        VerifyVisible("Item"+item.id);
+                        Shot("Item"+item.id);
+                    }
+                    nav.shop.CloseDialogs();
+                }
+                if (Environment.GetCommandLineArgs().Contains("-verify-myth-set"))
+                {
+                    var resolve = (Func<VectorShopItem,GameObject>)shopType.GetMethod("ResolveModel",Private)
+                        .CreateDelegate(typeof(Func<VectorShopItem,GameObject>),nav.shop);
+                    var set = new[] { 103,100,101,1701 }.Select(id=>new VectorShopReward {item=id}).ToArray();
+                    bool done = false;
+                    seq.Play(set,roll.items,resolve,()=>done=true);
+                    seq.Skip();
+                    foreach (var reward in set)
+                    {
+                        float limit = Time.realtimeSinceStartup + 12;
+                        yield return null;
+                        while (!seq.AwaitingAdvance && Time.realtimeSinceStartup < limit) yield return null;
+                        var item = roll.items.Single(x=>x.id==reward.item);
+                        Require(seq.AwaitingAdvance && item.DisplayName.Contains(seq.CurrentTitle.text) &&
+                            !string.IsNullOrEmpty(seq.CurrentTitle.text) && !seq.CurrentTitle.isTextTruncated,"Reward title "+reward.item);
+                        var cam = Get<Camera>(seq.CurrentPreview,"previewCamera");
+                        Require(cam && cam.orthographic && (item.kind!=0 || seq.CurrentPreview.ColoredSlots>0),
+                            "Reward model "+reward.item);
+                        cam.Render();
+                        yield return new WaitForEndOfFrame();
+                        Shot("Myth"+item.id);
+                        Click(seq.overlay.transform.Find("SkipButton").GetComponent<Button>());
+                    }
+                    yield return null;
+                    yield return new WaitForEndOfFrame();
+                    Require(done && seq.RevealedMythCount==set.Length,"All myth rewards advanced");
+                    nav.shop.CloseDialogs();
+                }
+                VectorShopPanel.Receive(Packet("shop"));
+            }
+            Click(Get<Button>(lobby.Navigation,"characterMainButton"));
+            yield return new WaitForSecondsRealtime(.5f);
+            var owner = lobby.Navigation.GetComponent<CharacterPanelController>();
+            var wardrobe = owner.wardrobe;
+            bool verifyMastery=File.Exists(Path.Combine(output,"mastery.bin"));
+            if(verifyMastery)
+            {
+                for(int lv=1;lv<=50;lv++)
+                {
+                    int threshold=HeroMastery.Floor(lv);
+                    Require(HeroMastery.Level(threshold)==lv && (lv==1 || HeroMastery.Level(threshold-1)==lv-1),"Mastery boundary "+lv);
+                }
+                Reply("ReceiveMastery",Packet("mastery"));
+            }
+            void Costume(string key,byte[] fallback) => Reply("ReceiveWardrobe",haveRoll ? Packet(key) : fallback);
+            Costume("empty",new byte[]{0,0,0,0,0,0});
+            var surface = Get<RawImage>(owner,"previewRawImage");
+            Color32[] SampleModel()
+            {
+                var old = RenderTexture.active;
+                RenderTexture.active = (RenderTexture)surface.texture;
+                var copy = new Texture2D(surface.texture.width,surface.texture.height,TextureFormat.RGBA32,false);
+                copy.ReadPixels(new Rect(0,0,copy.width,copy.height),0,0);
+                var pixels = copy.GetPixels32();
+                RenderTexture.active = old;
+                Destroy(copy);
+                return pixels;
+            }
+            for (int h=0;h<4;h++)
+            {
+                owner.SelectCharacter(h);
+                yield return new WaitForSecondsRealtime(.3f);
+                yield return new WaitForEndOfFrame();
+                if(verifyMastery)
+                {
+                    Require(wardrobe.mastery.isActiveAndEnabled && wardrobe.mastery.level.text.StartsWith("Lv."+
+                        HeroMastery.Level(NetworkManager.Instance.MasteryPoints[h])+" "),"Mastery shown "+h);
+                    if(h==3)Require(wardrobe.mastery.fill.fillAmount==1 && wardrobe.mastery.level.text.Contains("50"),"Master cap");
+                }
+                Shot("Basic"+h);
+                var beforeColor = SampleModel();
+                var art = Get<Image>(owner,"preview2DImage").sprite;
+                foreach(int style in new[]{2,3,4,1})
+                {
+                Click(wardrobe.colors[style-1]);
+                yield return new WaitForSecondsRealtime(.25f);
+                yield return new WaitForEndOfFrame();
+                Require(wardrobe.ChangedSlots>0 && !wardrobe.apply.interactable,"Preview only "+h);
+                Shot("Outfit"+h+"-"+style);
+                var afterColor = SampleModel();
+                int diff = 0;
+                for(int pixel=0;pixel<afterColor.Length;pixel++)
+                {
+                    var a=beforeColor[pixel]; var b=afterColor[pixel];
+                    if (a.a>128 && b.a>128 && Math.Abs(a.r-b.r)+Math.Abs(a.g-b.g)+Math.Abs(a.b-b.b)>64) diff++;
+                }
+                Debug.Log("VIEWS recolored pixels "+h+" "+diff);
+                Require(diff>500,"Visible recolor "+h+"-"+style);
+                }
+                owner.ToggleDimensionView();
+                Require(!wardrobe.choices.activeInHierarchy && Get<Image>(owner,"preview2DImage").sprite==art,"Keep artwork");
+                owner.ToggleDimensionView();
+            }
+            Costume("allOwned",new byte[]{0,255,0,0,0,0,255,0});
+            Require(wardrobe.apply.interactable,"Acquisition refresh");
+            Click(wardrobe.apply);
+            Require(!wardrobe.apply.interactable,"Pending equip");
+            Costume("equipped",new byte[]{0,15,8,2,3,0});
+            Costume("restart",new byte[]{0,15,8,0,0,0});
+            owner.SelectCharacter(3);
+            Require(!wardrobe.apply.interactable && wardrobe.applyText.text=="장착 중","Equip refresh");
+            yield return new WaitForSecondsRealtime(.35f);
+            yield return new WaitForEndOfFrame();
+            Shot("Wardrobe");
+            owner.ClickPresetButton();
+            yield return new WaitForEndOfFrame();
+            Require(wardrobe.selection.SelectedIndex==1 && wardrobe.presetTitle.text=="체리","Preset sync");
+            Shot("OutfitPreset");
+            var skinRows = Get<Button[]>(wardrobe.selection,"skinButtons");
+            for(int i=4;i>=0;--i)
+            {
+                skinRows[i].onClick.Invoke();
+                Require(wardrobe.selection.SelectedIndex==i && wardrobe.presetTitle.text==
+                    (i==0?"기본 색상":OutfitPalette.Names[OutfitPalette.Index(3,i)]),"Preset row "+i);
+            }
+            Require(wardrobe.presetApply.interactable,"Restore default");
+            Click(wardrobe.presetApply);
+            Costume("restored",new byte[]{0,15,0,1,3,0});
+            Require(!wardrobe.apply.interactable && wardrobe.selection.SelectedIndex==0,"Default synced");
+            owner.OnPresetBackButton();
+            lobby.Navigation.SelectLobbyMainMenu(LobbyMainMenu.Career);
+            yield return null;
+            var career=FindFirstObjectByType<CareerPanelController>();
+            var tabs=FindFirstObjectByType<CareerTabsPresentation>(FindObjectsInactive.Include);
+            career.OnAchievementsButton();
+            Reply("HandleCareerOverview",Packet("overview"));
+            yield return null;
+            Require(tabs.accountTab.isActiveAndEnabled && tabs.accountTab.interactable,"Account track");
+            tabs.accountTab.onClick.Invoke();
+            tabs.milestones[2].button.onClick.Invoke();
+            yield return new WaitForEndOfFrame();
+            Require(tabs.milestoneValue.text.StartsWith("21 "),"Cross-season kill progress");
+            Shot("Achievements");
+            Require(tabs.milestoneSummary.text.EndsWith(" / 48"),"48 account achievements");
+            for(int i=0;i<5;i++) tabs.nextBadges.onClick.Invoke();
+            yield return new WaitForEndOfFrame();
+            Require(!tabs.nextBadges.interactable && tabs.badgePage.text=="6 / 6","Last mastery page");
+            Shot("Mastery");
+            tabs.previousBadges.onClick.Invoke();
+            Require(tabs.badgePage.text=="5 / 6","Previous mastery page");
+            tabs.rankedTab.onClick.Invoke();
+            yield return new WaitForEndOfFrame();
+            Require(tabs.badgePage.text=="1 / 4" && tabs.milestoneSummary.text.EndsWith(" / 32"),"32 season achievements");
+            Shot("RankedBadges");
+            career.OnCareerRecordButton();
+            Reply("HandleCareerMatchHistory",Packet("history"));
+            yield return new WaitForEndOfFrame();
+            Require(tabs.matchArtwork.sprite==tabs.cityArtwork && tabs.matchCards[3].artwork.enabled,"History packet");
+            var insights = tabs.insights;
+            Require(insights.columns.Count(x=>x.bar.enabled)==13 && insights.columns[3].reason.text=="폭파","Round history");
+            Shot("History");
+            var rows = Get<System.Collections.Generic.List<Transform>>(career,"_matchMapRows");
+            rows[1].GetComponent<UnityEngine.UI.Button>().onClick.Invoke();
+            yield return new WaitForEndOfFrame();
+            Require(insights.columns.Count(x=>x.bar.enabled)==5 && insights.columns[4].reason.text=="항복","Surrender round");
+            Shot("Surrender");
+            rows[2].GetComponent<UnityEngine.UI.Button>().onClick.Invoke();
+            Require(insights.columns.All(x=>!x.bar.enabled),"Deathmatch reset");
+            rows[3].GetComponent<UnityEngine.UI.Button>().onClick.Invoke();
+            Require(insights.caption.text=="라운드 기록 없음","Old match reset");
+            insights.open.onClick.Invoke();
+            yield return new WaitForEndOfFrame();
+            Require(insights.dashboard.activeInHierarchy && insights.cards[1].scores[1].text=="150" && insights.cards[2].kda.text=="—","Character aggregates");
+            Shot("Characters");
+            insights.close.onClick.Invoke();
+            Require(!insights.dashboard.activeSelf,"Back to history");
+            insights.ShowMatch(new CareerMatchData{myTeam=1,rounds="BbBbBbBbBbBbBbBbDdd"});
+            insights.next.onClick.Invoke();
+            Require(insights.columns[0].score.text=="9:9" && insights.columns[1].score.text=="10:9" && !insights.next.gameObject.activeSelf,"Overtime page");
+            insights.previous.onClick.Invoke();
+            Require(insights.columns[0].score.text=="0:1" && !insights.previous.gameObject.activeSelf,"Overtime back");
+            Debug.Log("VIEWS lobby polish errors="+errors);
+            Application.Quit(errors==0?0:2);
+            yield break;
+        }
         if(Environment.GetCommandLineArgs().Contains("-verify-tabs"))
         {
             view=Camera.main ? Camera.main : Get<Camera>(lobby.Lobby,"lobbyCamera");
@@ -897,6 +1497,258 @@ public sealed class ViewCheckPlayer : MonoBehaviour
             yield break;
         }
         yield return CheckMatches();
+    }
+
+    static void CheckDye(GameObject model,string palette)
+    {
+        var block=new MaterialPropertyBlock();
+        foreach(var r in model.GetComponentsInChildren<SkinnedMeshRenderer>(true))
+        {
+            for(int i=0;i<r.sharedMaterials.Length;i++)
+            {
+                r.GetPropertyBlock(block,i);
+                if(block.GetTexture("_BaseMap") is RenderTexture tex && tex.name.EndsWith("_"+palette))return;
+            }
+        }
+        Require(false,"Dye missing "+model.name+" "+palette);
+    }
+
+    IEnumerator CheckArms()
+    {
+        yield return SceneManager.LoadSceneAsync("Lobby");
+        yield return null;
+        var lobby = LobbyManager.Instance;
+        lobby.Navigation.SelectLobbyMainMenu(LobbyMainMenu.Lobby);
+        lobby.Profile.OnRecvLobbyEnter("Preview",1,0,100,0,0,0);
+        var panel=lobby.Lobby;
+        panel.ApplyCharacter(1);
+        panel.ApplyBackgroundPreset(0);
+        Reply("ReceiveWardrobe",new byte[]{0,2,2,0,0,0});
+        yield return new WaitForSecondsRealtime(3.5f);
+        yield return new WaitForEndOfFrame();
+        CheckDye(Get<GameObject>(panel,"currentCharacter"),"로즈 쿼츠");
+        Shot("SerinLobby",Get<Camera>(panel,"lobbyCamera"));
+        yield return SceneManager.LoadSceneAsync("Game_TestVersion");
+        yield return null;
+        var picker=FindFirstObjectByType<PickManager>(FindObjectsInactive.Include);
+        yield return CheckPick(picker,"TestMap",1);
+        Require(Get<GameObject>(picker,"currentPreviewModel").activeInHierarchy,"Selected player visible on map stage");
+        CheckDye(Get<GameObject>(picker,"currentPreviewModel"),"로즈 쿼츠");
+        yield return SceneManager.LoadSceneAsync("Game_TestVersion");
+        yield return null;
+        var match=MatchManager.Instance;
+        yield return match.PrepareMap("TestMap");
+        var ready=new byte[39+6*110+6];
+        ready[0]=1; ready[36]=15; ready[38]=6;
+        Packet.WriteFixedString(ready,4,"TestMap",32);
+        var result=new byte[5+6*118];
+        result[1]=9; result[2]=6; result[4]=6;
+        for (int i=0;i<6;i++)
+        {
+            int hero=new[]{1,0,2,3,1,0}[i];
+            int at=39+110*i, row=5+118*i;
+            ready[at]=result[row]=(byte)(1+i);
+            Packet.WriteFixedString(ready,at+4,"QA"+i,20);
+            Packet.WriteFixedString(ready,at+24,"QA"+i,20);
+            Packet.WriteFixedString(result,row+10,"QA"+i,20);
+            ready[at+44]=result[row+4]=(byte)(i/3);
+            ready[at+45]=result[row+5]=(byte)(i%3);
+            ready[at+46]=result[row+6]=(byte)hero;
+            ready[699+i]=(byte)(i==4?4:i%4+1);
+            result[row+30]=(byte)(18-i*2);
+            result[row+34]=4;
+            result[row+38]=3;
+            result[row+78]=(byte)(i==0?1:0);
+        }
+        Reply("HandleGameAllReady",ready);
+        yield return new WaitForSecondsRealtime(3);
+        if(StorePanelUI.Instance.IsOpen()) StorePanelUI.Instance.Close();
+        yield return new WaitForSecondsRealtime(.5f);
+        view=Get<PlayerCameraController>(match,"localPlayerCameraController").PlayerCamera;
+        var players=FindObjectsByType<PlayerIdentity>(FindObjectsSortMode.None);
+        var local=players.Single(x=>x.PlayerId==1);
+        Require(players.Count(x=>x.PlayerId>=1 && x.PlayerId<=6)==6,"Six players");
+        CheckDye(local.gameObject,"로즈 쿼츠");
+        CheckDye(players.Single(x=>x.PlayerId==5).gameObject,"제이드");
+        foreach(var identity in players.Where(x=>x.PlayerId>=1 && x.PlayerId<=6))
+        {
+            var arm=identity.GetComponent<PlayerMovement>().FirstPersonOutfitRoot;
+            Require(arm,"Arm rig "+identity.CharacterId);
+            var sleeves=arm.GetComponentsInChildren<SkinnedMeshRenderer>(true).Where(x=>x.name=="Arm1"||x.name=="Arm2").ToArray();
+            Require(sleeves.Length>=2,"Sleeve count "+identity.CharacterId);
+            foreach(var sleeve in sleeves)
+            {
+                var block=new MaterialPropertyBlock();
+                sleeve.GetPropertyBlock(block,0);
+                bool tinted = block.GetTexture("_BaseMap") is RenderTexture;
+                Require(tinted==(identity.CharacterId==1),"Controller sleeves only "+identity.CharacterId);
+            }
+        }
+        foreach (int style in new[]{1,2,3,4,0})
+        {
+            if(style!=1) OutfitPalette.Apply(local.gameObject,1,style);
+            yield return new WaitForSecondsRealtime(.17f);
+            yield return new WaitForEndOfFrame();
+            Shot("SerinArm"+style,view);
+        }
+        Debug.Log("VIEWS Controller arm styles verified");
+        var fx=CombatMoments.Instance;
+        var hp=local.GetComponentInChildren<PlayerHP>(true);
+        Reply("HandleRoundTimer",new byte[]{39,0});
+        yield return new WaitForSecondsRealtime(4.1f);
+        void Health(int player,int value)
+        {
+            var state=new byte[20];
+            state[0]=(byte)player;
+            state[4]=(byte)value;
+            state[12]=100;
+            Reply("HandleHPUpdate",state);
+        }
+        if (Environment.GetCommandLineArgs().Contains("-reward-mix"))
+        {
+            Require(fx.chains.Length==6 && fx.chains.All(c=>c && c.length<.6f) && fx.win && fx.loss &&
+                fx.clutch && fx.ace && fx.ace!=fx.clutch, "Award audio bindings");
+            int channels = AudioSettings.speakerMode switch
+            {
+                AudioSpeakerMode.Mono => 1, AudioSpeakerMode.Quad => 4,
+                AudioSpeakerMode.Surround => 5, AudioSpeakerMode.Mode5point1 => 6,
+                AudioSpeakerMode.Mode7point1 => 8, _ => 2
+            };
+            Debug.Log($"VIEWS combat mix {AudioSettings.outputSampleRate} Hz {channels} channels");
+            using var audio = new BinaryWriter(File.Create(Path.Combine(output,"Combat.f32")));
+            var step = Time.captureDeltaTime;
+            Time.captureDeltaTime=1f/30;
+            AudioRenderer.Start();
+            try
+            {
+                var endFrame = new WaitForEndOfFrame();
+                fx.ResetRound();
+                for(int i=0;i<261;i++)
+                {
+                    yield return null;
+                    switch(i)
+                    {
+                        case 8: fx.Death(1,4,0,1); break;
+                        case 27: fx.Death(1,5,0,1); break;
+                        case 45: fx.Death(1,6,0,1); fx.Round(true,null);
+                            Require(fx.Ace && Get<AudioClip>(fx,"roundCue")==fx.ace,"Ace sound"); break;
+                        case 99: fx.ResetRound(); fx.Round(false,null);
+                            Require(Get<AudioClip>(fx,"roundCue")==fx.loss,"Defeat sound"); break;
+                        case 137: fx.ResetRound(); fx.Round(true,null);
+                            Require(Get<AudioClip>(fx,"roundCue")==fx.win,"Win sound"); break;
+                        case 185: fx.ResetRound(); fx.Death(4,2,1,0); fx.Death(4,3,1,0); break;
+                        case 203: Require(fx.Round(true,null) && Get<AudioClip>(fx,"roundCue")==fx.clutch,"Clutch sound"); break;
+                    }
+                    yield return endFrame;
+                    int samples = AudioRenderer.GetSampleCountForCaptureFrame()*channels;
+                    using var mix = new Unity.Collections.NativeArray<float>(samples,Unity.Collections.Allocator.Temp);
+                    AudioRenderer.Render(mix);
+                    for(int j=0;j<samples;j++) audio.Write(mix[j]);
+                }
+            }
+            finally { AudioRenderer.Stop(); Time.captureDeltaTime=step; }
+            fx.ResetRound();
+            MomentTrail.ClearMatch();
+            Debug.Log("VIEWS combat mix verified");
+        }
+        Health(1,18);
+        for(uint id=2;id<=5;id++)match.SetPlayerDeadVisual(id,true);
+        fx.ResetRound();
+        fx.Death(4,2,1,0);
+        fx.Death(4,3,1,0);
+        yield return new WaitForSecondsRealtime(.4f);
+        fx.Death(1,4,0,1);
+        yield return new WaitForSecondsRealtime(.55f);
+        fx.Death(1,5,0,1);
+        yield return new WaitForSecondsRealtime(.42f);
+        Require(hp.CurrentHP==18 && fx.lowHealth.enabled && fx.callout.text.Contains("1 대 1"),"Low health and duel");
+        yield return new WaitForEndOfFrame();
+        Shot("Duel");
+        Health(1,100);
+        yield return new WaitForEndOfFrame();
+        Require(!fx.lowHealth.enabled,"Health restored");
+        fx.ResetRound();
+        yield return new WaitForSecondsRealtime(.5f);
+        fx.Death(1,4,0,1);
+        Require(MomentTrail.Available>=2 && MomentTrail.Chain==2,"Best chain and second clip");
+        Reply("HandleMatchResultDetail",result);
+        float waitEnd=Time.realtimeSinceStartup+15;
+        while(SceneManager.GetActiveScene().name!="Result" && Time.realtimeSinceStartup<waitEnd) yield return null;
+        yield return new WaitForSecondsRealtime(2.25f);
+        yield return new WaitForEndOfFrame();
+        var honors=FindFirstObjectByType<ResultVictorySequence>();
+        Require(honors && honors.FeaturedPlayerId==1 && MatchResultCache.members[4].outfitStyle==4,"Result roster");
+        CheckDye(honors.characterStage.models[1],"로즈 쿼츠");
+        honors.characterStage.stageCamera.Render();
+        view=Camera.main ? Camera.main : honors.characterStage.stageCamera;
+        Require(honors.award && honors.award.clip && honors.award.clip.name=="Star" &&
+            honors.award.clip.length<2 && honors.award.outputAudioMixerGroup,"MVP sound route");
+        Shot("SerinMvp");
+        honors.Advance();
+        yield return new WaitForSecondsRealtime(.9f);
+        yield return new WaitForEndOfFrame();
+        CheckDye(honors.characterStage.models[1],"로즈 쿼츠");
+        honors.characterStage.stageCamera.Render();
+        Shot("SerinRewards");
+        honors.Advance();
+        yield return new WaitForSecondsRealtime(.55f);
+        yield return new WaitForEndOfFrame();
+        Click(honors.routeButton);
+        yield return new WaitForSecondsRealtime(.35f);
+        yield return new WaitForEndOfFrame();
+        Click(honors.pauseClip);
+        Click(honors.rateClip);
+        float held=honors.route.elapsed;
+        yield return new WaitForSecondsRealtime(.3f);
+        Require(honors.route.elapsed==held,"Paused highlight");
+        Click(honors.nextClip);
+        Require(MomentTrail.Selection==1 && MomentTrail.Chain==1,"Second clip");
+        Click(honors.prevClip);
+        Click(honors.pauseClip);
+        Require(honors.rateClip.GetComponentInChildren<TMPro.TMP_Text>().text=="0.5x","Half speed button");
+        yield return new WaitForSecondsRealtime(.42f);
+        yield return new WaitForEndOfFrame();
+        Require(MomentTrail.Selection==0 && honors.route.elapsed>0 && honors.route.elapsed<.4f,"Half speed");
+        Shot("Playback");
+        Click(honors.closeRoute);
+        yield return SceneManager.LoadSceneAsync("Game_TestVersion");
+        yield return null;
+        ClientMatchContext.State.BeginMatch(ClientMatchMode.Standard,1);
+        ClientMatchContext.IsObserver=true;
+        typeof(NetworkManager).GetField("myPlayerId",Private).SetValue(NetworkManager.Instance,(uint)7);
+        yield return MatchManager.Instance.PrepareMap("TestMap");
+        Reply("HandleGameAllReady",ready);
+        yield return new WaitForSecondsRealtime(2f);
+        for(int i=1;i<=6;i++)
+        {
+            var ammo=new byte[16];
+            ammo[0]=(byte)i;
+            ammo[4]=8;
+            ammo[8]=12;
+            ammo[12]=36;
+            Reply("HandleAmmoUpdate",ammo);
+            Health(i,100-i*6);
+        }
+        var spec=SpectatorManager.Instance;
+        Require(spec.TargetCount==6 && spec.ObserveSlot(3),"Six observer seats");
+        Require(spec.ToggleFlight() && spec.FreeView,"Flight");
+        view=Get<Camera>(spec,"myCamera");
+        view.transform.position+=Vector3.up*5;
+        view.transform.rotation=Quaternion.Euler(22,view.transform.eulerAngles.y,0);
+        var saved=view.transform.position;
+        Require(spec.Bookmark(0,true) && spec.ObserveSlot(0) && !spec.FreeView,"Follow after save");
+        Require(spec.Bookmark(0,false) && spec.FreeView && Vector3.Distance(saved,view.transform.position)<.01f,"Restore angle");
+        yield return new WaitForSecondsRealtime(.3f);
+        yield return new WaitForEndOfFrame();
+        Require(!Get<UnityEngine.UI.Image>(InGameUIManager.Instance,"charImage").gameObject.activeInHierarchy,"Director hides player HUD");
+        Shot("FreeCamera");
+        Require(spec.ObserveSlot(5) && !spec.FreeView && spec.CurrentTargetPlayerId==6,"Back to B3");
+        yield return new WaitForSecondsRealtime(.3f);
+        yield return new WaitForEndOfFrame();
+        Require(Get<UnityEngine.UI.Image>(InGameUIManager.Instance,"charImage").gameObject.activeInHierarchy,"Player HUD restored");
+        Shot("ObserverB3");
+        Debug.Log("VIEWS PASS duel, vitals, playback, observer flight and recall");
+        Debug.Log("VIEWS Lobby, pick, match and MVP verified");
     }
 
     IEnumerator CheckMatches()

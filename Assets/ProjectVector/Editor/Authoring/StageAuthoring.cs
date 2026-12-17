@@ -9,7 +9,7 @@ using UnityEngine;
 using UnityEngine.UI;
 using Object = UnityEngine.Object;
 
-public static class StageAuthoring
+public static partial class StageAuthoring
 {
     const string Root="Assets/ProjectVector/";
     static readonly Color Panel=new(.039f,.063f,.094f,.94f), Ice=new(.34f,.89f,1);
@@ -102,7 +102,7 @@ public static class StageAuthoring
         m.channel=Ensure<AudioSource>(root);
         m.channel.playOnAwake=false;
         m.chains=Enumerable.Range(1,6).Select(i=>Clip("Chain"+i)).ToArray();
-        m.win=Clip("RoundWin");m.loss=Clip("RoundLoss");m.clutch=Clip("Clutch");
+        m.win=Clip("RoundWin");m.loss=Clip("RoundLoss");m.clutch=Clip("Clutch");m.ace=Clip("Ace");
         var world=GameObject.Find("Ability accents");
         if(!world)world=new GameObject("Ability accents");
         var colors=new[]{Ice,new Color(.71f,.47f,1),new Color(.32f,1,.61f),new Color(1,.57f,.16f)};
@@ -217,7 +217,7 @@ public static class StageAuthoring
         s.closeRoute=Action(Box(bar,"Close",254,0,126,49),"닫기");
         plan.gameObject.SetActive(false);
         s.award=Ensure<AudioSource>(Box(s.transform,"Award sound",0,0,0,0));
-        s.award.playOnAwake=false;s.award.clip=Clip("Star");
+        s.award.playOnAwake=false;s.award.clip=Clip("Star");s.award.volume=.52f;
         EditorUtility.SetDirty(s);
     }
     static void Save(string path,System.Action build)

@@ -987,7 +987,7 @@ public class CareerPanelController : MonoBehaviour
         {
             // 이름과 초상이 같은 순서로 기존 여섯 행에 표시되도록 한다.
             friendly.AddRange(opponent);
-            int split = System.Math.Min(friendly.Count, _friendlyPlayerRows.Count);
+            int split = System.Math.Min((friendly.Count + 1) / 2, _friendlyPlayerRows.Count);
             opponent = friendly.GetRange(split, friendly.Count - split);
             friendly.RemoveRange(split, opponent.Count);
         }
@@ -1026,7 +1026,7 @@ public class CareerPanelController : MonoBehaviour
                 $"{player.kills}/{player.deaths}/{player.assists}"
             );
             SetDirectChildText(rows[i], "Text (TMP) (4)", player.damage.ToString());
-            SetDirectChildText(rows[i], "Text (TMP) (5)", player.skillScore.ToString());
+            SetDirectChildText(rows[i], "Text (TMP) (5)", solo ? "-" : player.skillScore.ToString());
             SetDirectChildText(rows[i], "Text (TMP) (6)", player.teamworkScore.ToString());
             SetDirectChildText(rows[i], "Text (TMP) (7)", player.isMvp ? "MVP" : string.Empty);
         }

@@ -167,8 +167,8 @@ public class MiniMapManager : MonoBehaviour
         if (_miniMapCamera == null)
             return;
 
-        if (_localPlayerTransform == null ||
-            _localPlayerIdentity == null)
+        bool director = ClientMatchContext.IsObserver && SpectatorManager.Instance && SpectatorManager.Instance.FreeView;
+        if (_localPlayerTransform == null || (!director && !_localPlayerIdentity))
         {
             return;
         }
@@ -179,7 +179,7 @@ public class MiniMapManager : MonoBehaviour
             RefreshZoneTargets();
         }
 
-        UpdateLocalPlayerMarkers();
+        if(!director) UpdateLocalPlayerMarkers();
         UpdateZoneMarkerPositions();
         UpdateRegisteredPlayerMarkers();
     }
@@ -200,6 +200,19 @@ public class MiniMapManager : MonoBehaviour
             _miniMapCamera =
                 MiniMapCamera.Instance.GetComponent<Camera>();
         }
+    }
+
+    // The director is a camera, never a PlayerIdentity. Keep map geometry and
+    // zone labels live without borrowing the last player's team or position.
+    public void RegisterDirector(Camera lens)
+    {
+        if (!ClientMatchContext.IsObserver || !lens) return;
+        _localPlayerIdentity = null;
+        _localPlayerTransform = lens.transform;
+        _localPlayerCamera = lens;
+        MiniMapCamera.Instance?.SetViewCamera(lens);
+        if (_hudPlayerMarker) _hudPlayerMarker.gameObject.SetActive(false);
+        if (_overlayPlayerMarker) _overlayPlayerMarker.gameObject.SetActive(false);
     }
 
     public void RegisterLocalPlayer(
@@ -399,7 +412,7 @@ public class MiniMapManager : MonoBehaviour
                 continue;
             }
 
-            if (identity.PlayerId ==
+            if (_localPlayerIdentity && identity.PlayerId ==
                 _localPlayerIdentity.PlayerId)
             {
                 HidePlayerMarkers(player);
@@ -412,10 +425,11 @@ public class MiniMapManager : MonoBehaviour
                 continue;
             }
 
-            bool isAlly =
-                ClientMatchContext.AreTeammates(identity,_localPlayerIdentity);
+            bool isAlly = ClientMatchContext.IsObserver
+                ? identity.Team == 0
+                : ClientMatchContext.AreTeammates(identity,_localPlayerIdentity);
 
-            if (!isAlly)
+            if (!isAlly && !ClientMatchContext.IsObserver)
             {
                 // Smoke targeting is a placement map, never an enemy radar.
                 // Keep ordinary HUD discovery rules unchanged after closing it.

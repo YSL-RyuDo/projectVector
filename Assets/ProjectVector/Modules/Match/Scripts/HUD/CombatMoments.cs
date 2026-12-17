@@ -18,13 +18,19 @@ public sealed class CombatMoments : MonoBehaviour
     public RoundRadiance radiance;
     public AudioSource channel;
     public AudioClip[] chains;
-    public AudioClip win, loss, clutch;
+    public AudioClip win, loss, clutch, ace;
     public ParticleSystem[] skills;
 
     readonly Dictionary<uint,byte> teams = new();
     readonly HashSet<uint> fallen = new();
     PlayerIdentity local;
     Camera view;
+    public VitalEdge lowHealth;
+    public AudioClip tension;
+    PlayerHP vitals;
+    bool finalDuel;
+    static readonly Color32[] RoleColors={new(97,236,193,255),new(95,193,255,255),new(201,153,255,255),new(255,157,76,255)};
+    static readonly string[] Duel={"한 명 남았어. 내가 갈게.","마지막 한 명, 집중해.","여기만 지키면 돼.","이제 단둘이네."};
     bool lastStanding, finished;
     int chain;
     public bool Ace {get;private set;}
@@ -63,6 +69,7 @@ public sealed class CombatMoments : MonoBehaviour
     {
         local=player.GetComponentInChildren<PlayerIdentity>(true);
         view=camera;
+        vitals=player.GetComponentInChildren<PlayerHP>(true);
         teams.Clear();
         foreach(var m in ready.members)if(m.team<2)teams[m.playerId]=m.team;
         ResetRound();
@@ -73,7 +80,8 @@ public sealed class CombatMoments : MonoBehaviour
         if(banner)banner.localScale=originalScale;
         banner=null;
         roundCue=null;
-        lastStanding=finished=false;
+        lastStanding=finished=finalDuel=false;
+        if(lowHealth)lowHealth.enabled=false;
         fallen.Clear();
         eliminations.Clear();
         Ace=false;
@@ -158,7 +166,8 @@ public sealed class CombatMoments : MonoBehaviour
             bool known=id>=0 && id<Lines.Length;
             speaker.enabled=known && id<faces.Length && faces[id];
             if(speaker.enabled)speaker.sprite=faces[id];
-            var tint=chain==1?Ice:chain==2?Gold:new Color(1,.46f,.19f);
+            Color signature=known?(Color)RoleColors[id]:Ice;
+            var tint=chain==1?signature:chain==2?Color.Lerp(signature,Gold,.5f):Gold;
             ring.color=tint;
             ring.SetCharge(Mathf.Min(6,chain),6);
             gem.color=tint;
@@ -170,7 +179,7 @@ public sealed class CombatMoments : MonoBehaviour
             label.color=tint;
             // Keep the attack of each confirmed cue audible without stacking six tails.
             channel.Stop();
-            channel.PlayOneShot(chains[Mathf.Min(chain,chains.Length)-1],Mathf.Min(.78f,.59f+.04f*chain));
+            channel.PlayOneShot(chains[Mathf.Min(chain,chains.Length)-1],Mathf.Min(.52f,.35f+.028f*chain));
             MomentTrail.Save(chain,local.PlayerId);
         }
         if(solo || fallen.Contains(local.PlayerId) || (!lastStanding && victimTeam!=local.Team))return;
@@ -181,7 +190,15 @@ public sealed class CombatMoments : MonoBehaviour
             if(fallen.Contains(entry.Key))continue;
             if(entry.Value==local.Team)friends++;else opponents++;
         }
-        if(lastStanding)
+        if(friends==1 && opponents==1 && initial>1 && !finalDuel)
+        {
+            finalDuel=lastStanding=true;
+            int hero=local.CharacterId;
+            survivorLine.text=(uint)hero<4 ? roster.CharacterName(hero)+"   "+Duel[hero] : "";
+            Announce("최후의 1 대 1");
+            if(tension && badgeAge>.5f)channel.PlayOneShot(tension,.26f);
+        }
+        else if(lastStanding)
         {
             if(opponents==0)noticeAge=10;
             else if(noticeAge<2.4f)callout.text="마지막 생존자    1 대 "+opponents;
@@ -208,8 +225,9 @@ public sealed class CombatMoments : MonoBehaviour
         bool rescued=victory && !surrender && lastStanding && local && !fallen.Contains(local.PlayerId);
         if(radiance)radiance.Trigger(victory,rescued,Ace);
         // Separate the final hit transient from the round stinger.
-        roundCue=rescued || Ace ? clutch : victory ? win : loss;
-        cueDelay=Mathf.Max(0,.16f-badgeAge);
+        roundCue = Ace && ace ? ace : rescued || Ace ? clutch : victory ? win : loss;
+        // Give the final confirmed elimination its own transient before the round cue.
+        cueDelay = Mathf.Max(0,.26f-badgeAge);
         return rescued;
     }
 
@@ -275,10 +293,25 @@ public sealed class CombatMoments : MonoBehaviour
         if(Time.captureDeltaTime>0)dt=Time.captureDeltaTime;
 #endif
         if(roundCue && (cueDelay-=dt)<=0){
-            channel.PlayOneShot(roundCue,!won?.34f:Ace?.8f:lastStanding?.73f:.64f);
+            channel.PlayOneShot(roundCue,!won ? .24f : Ace ? .48f : lastStanding ? .43f : .39f);
             roundCue=null;
         }
         bool blocked=(InGameScoreboardUI.Instance && InGameScoreboardUI.Instance.IsOpen()) || ReportUI.OverlayBlocked;
+        if(lowHealth)
+        {
+            float hp=vitals?vitals.CurrentHP/(float)Mathf.Max(1,vitals.MaxHP):1;
+            bool visible=!blocked && !finished && local && view && hp>0 && hp<=.30f &&
+                !fallen.Contains(local.PlayerId) && ClientMatchContext.State.Life!=ClientLifeState.WaitingForRespawn &&
+                !(SpectatorManager.Instance && SpectatorManager.Instance.IsSpectating) &&
+                !(StorePanelUI.Instance && StorePanelUI.Instance.IsOpen()) &&
+                !(MiniMapCamera.Instance && MiniMapCamera.Instance.IsOverlayMode);
+            lowHealth.enabled=visible;
+            if(visible)
+            {
+                float pulse=Mathf.Pow(.5f+.5f*Mathf.Sin(Time.unscaledTime*(finalDuel?9:7)),3);
+                lowHealth.canvasRenderer.SetAlpha(.11f+(.30f-hp)*.35f+.11f*pulse);
+            }
+        }
         if(local && view && !finished && ClientMatchContext.State.Life!=ClientLifeState.WaitingForRespawn && !fallen.Contains(local.PlayerId) && !(SpectatorManager.Instance && SpectatorManager.Instance.IsSpectating))
             MomentTrail.Sample(local.transform.position,view.transform.eulerAngles.y);
         badgeAge+=dt;noticeAge+=dt;bearingAge+=dt;

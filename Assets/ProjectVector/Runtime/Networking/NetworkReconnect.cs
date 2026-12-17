@@ -167,7 +167,7 @@ public partial class NetworkManager
     {
         yield return null; yield return null;
         while (matchBootstrapBusy) yield return null;
-        if (MyPlayer==null || reconnectRoster==null || FindObjectsByType<PlayerIdentity>(FindObjectsSortMode.None).Length<reconnectRoster.members.Count)
+        if ((!ClientMatchContext.IsObserver && MyPlayer==null) || reconnectRoster==null || FindObjectsByType<PlayerIdentity>(FindObjectsSortMode.None).Length<reconnectRoster.members.Count)
         { FailReconnect(); yield break; }
         VectorReconnectView.Show(reconnectRoster,reconnectMessage,false);
         if(ScreenFader.Instance!=null && ScreenFader.Instance.fadeImage!=null) ScreenFader.Instance.fadeImage.gameObject.SetActive(false);

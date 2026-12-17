@@ -344,7 +344,7 @@ public static class VectorCareerTabsEditor
         c.ApplyOverview(fixture); c.OnAchievementsButton();
         v.milestoneFilters[1].onClick.Invoke();
         Require(v.milestones.Count(m => m.button.gameObject.activeSelf) == 1, "In-progress achievement filter");
-        v.milestones[7].button.onClick.Invoke(); Require(v.milestoneValue.text.Contains("8"), "MVP milestone selection");
+        v.milestones[0].button.onClick.Invoke(); Require(v.milestoneValue.text.Contains("8"), "MVP milestone selection");
         v.milestoneFilters[2].onClick.Invoke(); Require(v.milestones.Count(m => m.button.gameObject.activeSelf) == 7, "Completed achievement filter");
         v.milestoneFilters[0].onClick.Invoke(); v.milestones[7].button.onClick.Invoke();
         VectorCareerPresentationEditor.CaptureFullLobby(c, "VectorCareerNew-Achievements.png");
@@ -373,7 +373,7 @@ public static class VectorCareerTabsEditor
                 nickname = p == 0 ? "VECTOR" : $"플레이어 {p:00}", characterId = p % 4, team = (byte)(p / 3), kills = 15 - p, deaths = 5 + p,
                 assists = 4 + p, damage = 3410 - p * 170, combatScore = 301 - p * 19, attackScore = 170 - p * 11, skillScore = 80 - p * 3, teamworkScore = 51 - p * 5, isMvp = p == 0 }).ToList() }).ToList();
         c.ApplyMatchHistory(0, history);
-        Require(v.matchCards[0].artwork.enabled && !v.matchCards[1].artwork.enabled, "Map art must not mislabel TestMap as Desert");
+        Require(v.matchCards[0].artwork.enabled && v.matchCards[1].artwork.sprite == v.testArtwork, "Map art must not mislabel TestMap as Desert");
         var friendly = Field<List<Transform>>(c, "_friendlyPlayerRows");
         Require(friendly[0].Find("Image").GetComponent<Image>().sprite == v.portraits[0], "Character portrait binding");
         Require(friendly[0].Find("Text (TMP) (3)").GetComponent<TMP_Text>().text == "15/5/4", "KDA binding");

@@ -100,13 +100,13 @@ public static class VectorShopLayoutEditor
         nav.filters=new Image[3];
         for(int i=0;i<3;++i)
         {
-            var button=Button(root,"Filter_"+i,new[]{"전체","캐릭터 외형","무기 스킨"}[i],90,230+i*72,240,58,null,i==0?Red:Gray);
+            var button=Button(root,"Filter_"+i,new[]{"전체","의상 색상 스킨","무기 스킨"}[i],90,230+i*72,240,58,null,i==0?Red:Gray);
             UnityEventTools.AddIntPersistentListener(button.onClick,nav.Filter,i-1); nav.filters[i]=button.GetComponent<Image>();
         }
         Label(root,"CurrencyNotice","현금 결제 없음\n게임 내 재화 전용",95,470,230,85,20,Gray);
         Button(root,"DefaultSort","기본",365,176,150,42,nav.DefaultOrder,Dark);
         var sort=Button(root,"PriceSort","가격순 ↕",525,176,210,42,nav.TogglePriceOrder,Gray); nav.sortLabel=sort.GetComponentInChildren<TMP_Text>(true);
-        nav.catalogCount=Label(root,"ProductCount","70개 상품 · 게임 내 재화 전용",1170,176,650,42,20,Dark); nav.catalogCount.alignment=TextAlignmentOptions.Right;
+        nav.catalogCount=Label(root,"ProductCount","82개 상품 · 게임 내 재화 전용",1170,176,650,42,20,Dark); nav.catalogCount.alignment=TextAlignmentOptions.Right;
         nav.catalogScroll=Scroll(root,"ProductScroll",365,236,1460,720,out var content);
         var grid=content.gameObject.AddComponent<GridLayoutGroup>(); grid.constraint=GridLayoutGroup.Constraint.FixedColumnCount; grid.constraintCount=4; grid.cellSize=new Vector2(350,352); grid.spacing=new Vector2(14,18); grid.padding=new RectOffset(0,10,0,16);
         content.gameObject.AddComponent<ContentSizeFitter>().verticalFit=ContentSizeFitter.FitMode.PreferredSize;
@@ -137,7 +137,7 @@ public static class VectorShopLayoutEditor
             var line=Image(backdrop,"StageLine"+i,new Color(.3f,.66f,.95f,.16f)); Box(line,650+i*70,40,2,760); line.localRotation=Quaternion.Euler(0,0,-25);
         }
         Label(draw,"SupplyTitle","VECTOR\n스킨 보급",80,212,440,155,54,Color.white);
-        Label(draw,"SupplyDescription","캐릭터 외형 · 무기 스킨\n게임 내 재화로 획득하는 컬렉션",86,380,450,94,24,new Color32(178,209,242,255));
+        Label(draw,"SupplyDescription","의상 색상 스킨 · 무기 스킨\n게임 내 재화로 획득하는 컬렉션",86,380,450,94,24,new Color32(178,209,242,255));
         foreach(var image in draw.GetComponentsInChildren<RawImage>(true).Where(r=>r.transform.parent==draw))
         { Box(image.rectTransform,470,190,950,660); image.raycastTarget=false; }
         var weaponName=draw.Find("Weapon Name Text"); if(weaponName!=null) {Box((RectTransform)weaponName,660,680,700,60); weaponName.GetComponent<TMP_Text>().color=Color.white;}
@@ -192,7 +192,7 @@ public static class VectorShopLayoutEditor
         if(title!=null) title.GetComponent<TMP_Text>().color=new Color32(28,38,58,255);
         root.Find("Main Panel/RecommendationHeading").GetComponent<TMP_Text>().text="추천";
         root.Find("Main Panel/RecommendationScroll/Content/FeaturedHeading").GetComponent<TMP_Text>().text="스킨 컬렉션";
-        root.Find("SkinCatalogPanel/ProductCount").GetComponent<TMP_Text>().text="70개 상품";
+        root.Find("SkinCatalogPanel/ProductCount").GetComponent<TMP_Text>().text="82개 상품";
         var sequence=shop.sequence; font=shop.description.font;
         var background=sequence.overlay.transform.Find("RevealBackdrop") as RectTransform;
         if(background==null) background=Image(sequence.overlay.transform,"RevealBackdrop",new Color32(177,190,206,255));
@@ -270,7 +270,7 @@ public static class VectorShopLayoutEditor
     public static void Validate(Transform store)
     {
         var nav=store.GetComponent<VectorShopNavigation>();
-        if(nav==null || nav.pages.Length!=5 || nav.products.Length!=70 || nav.tabs.Length!=5 || nav.filters.Length!=3) throw new InvalidOperationException("Shop navigation references incomplete.");
+        if(nav==null || nav.pages.Length!=5 || nav.products.Length!=82 || nav.tabs.Length!=5 || nav.filters.Length!=3) throw new InvalidOperationException("Shop navigation references incomplete.");
         foreach(var slot in nav.products) if(slot.root.GetComponent<Button>().onClick.GetPersistentEventCount()==0 || slot.icon.sprite==null) throw new InvalidOperationException("Unbound catalog card "+slot.itemId);
         VectorShopHierarchyInstaller.Validate(store);
     }

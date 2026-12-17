@@ -8,6 +8,9 @@ public sealed class VectorShopItem
 {
     public int id, kind, grade, model, skin, price;
     public string name;
+    public int OutfitId => kind == 0 ? OutfitPalette.Character(id) : -1;
+    public string DisplayName => OutfitId < 0 || skin < 1 || skin > 4 ? name :
+        $"{OutfitPalette.Heroes[OutfitId]} · {OutfitPalette.Names[OutfitPalette.Index(OutfitId,skin)]}";
     public string GradeName => new[] { "신화", "희귀", "고급" }[grade];
 }
 
@@ -16,6 +19,7 @@ public sealed class VectorShopReward
     public long time;
     public int item, refund;
     public bool duplicate;
+    public string StatusText => duplicate ? $"중복 획득   ·   코인 +{refund}" : "NEW   ·   신규 획득";
 }
 
 public sealed class VectorShopState
@@ -26,7 +30,15 @@ public sealed class VectorShopState
     public readonly List<VectorShopItem> items = new();
     public readonly HashSet<int> owned = new();
     public readonly List<VectorShopReward> rewards = new(), history = new();
-    public double Chance(VectorShopItem item) => new[] { 5d, 24d, 71d }[item.grade] / items.Count(i => i.grade == item.grade);
+    static readonly double[] chances = {5,24,71};
+    public double Chance(VectorShopItem item)
+    {
+        var tier = items.Where(i=>i.grade==item.grade);
+        var heroes = tier.Where(i=>i.kind==0);
+        int groups = tier.Count(i=>i.kind!=0) + heroes.Select(i=>i.model).Distinct().Count();
+        int colors = item.kind==0 ? heroes.Count(i=>i.model==item.model) : 1;
+        return chances[item.grade] / groups / colors;
+    }
     public static VectorShopState Parse(byte[] bytes)
     {
         using var reader = new BinaryReader(new MemoryStream(bytes), Encoding.UTF8);

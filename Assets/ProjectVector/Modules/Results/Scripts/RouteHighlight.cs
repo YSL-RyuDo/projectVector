@@ -2,7 +2,7 @@ using UnityEngine;
 using UnityEngine.UI;
 
 // Six seconds, ten samples per second. Keep only the local route ending in the
-// strongest chain. Never record camera frames, chat or hidden enemy positions.
+// three strongest highlights. Never record camera frames, chat or hidden enemy positions.
 public static class MomentTrail
 {
     public struct SamplePoint { public Vector2 uv; public float yaw, time; public bool elimination; }
@@ -15,8 +15,27 @@ public static class MomentTrail
     public static int Chain {get;private set;}
     public static uint Owner {get;private set;}
     public static Texture2D Plan {get;private set;}
-    public static void ClearMatch(){Plan=null;Owner=0;Count=Chain=0;ResetLife();}
-    public static void ResetLife(){size=next=0;due=0;}
+    // Up to three non-overlapping chains; no recording of other players.
+    sealed class Clip
+    {
+        public int life, count, chain;
+        public readonly SamplePoint[] points=new SamplePoint[Max];
+    }
+    static readonly Clip[] clips={new(),new(),new()};
+    static int life;
+    public static int Available {get;private set;}
+    public static int Selection {get;private set;}
+    public static void Select(int index)
+    {
+        if(Available==0)return;
+        Selection=(index%Available+Available)%Available;
+        var clip=clips[Selection];
+        Chain=clip.chain;
+        Count=clip.count;
+        System.Array.Copy(clip.points,Best,Count);
+    }
+    public static void ClearMatch(){Plan=null;Owner=0;Available=Selection=Count=Chain=0;ResetLife();}
+    public static void ResetLife(){life++;size=next=0;due=0;}
     public static void Sample(Vector3 position,float yaw)
     {
         var camera=MiniMapCamera.Instance;
@@ -36,13 +55,32 @@ public static class MomentTrail
         int last=(next+Max-1)%Max;
         if(Time.unscaledTime-recent[last].time>.5f)return;
         recent[last].elimination=true;
-        if(chain<Chain || size<2)return;
+        if(size<2 || owner==0 || (Owner!=0 && Owner!=owner))return;
         int valid=0;
         while(valid<size && Time.unscaledTime-recent[(last-valid+Max)%Max].time<=6.1f)valid++;
         if(valid<2)return;
         Plan=MiniMapCamera.Instance.TacticalPlan;
-        Owner=owner;Chain=chain;Count=valid;
-        for(int i=0;i<valid;i++)Best[i]=recent[(next-valid+i+Max)%Max];
+        Owner=owner;
+        int slot=0;
+        while(slot<Available && clips[slot].life!=life)slot++;
+        if(slot==clips.Length)
+        {
+            if(chain<clips[slot-1].chain)return;
+            slot--;
+        }
+        else if(slot==Available)Available++;
+        var clip=clips[slot];
+        clip.life=life;
+        clip.count=valid;
+        clip.chain=chain;
+        for(int i=0;i<valid;i++)clip.points[i]=recent[(next-valid+i+Max)%Max];
+        while(slot>0 && clips[slot-1].chain<=chain)
+        {
+            clips[slot]=clips[slot-1];
+            slot--;
+        }
+        clips[slot]=clip;
+        Select(0);
     }
 }
 

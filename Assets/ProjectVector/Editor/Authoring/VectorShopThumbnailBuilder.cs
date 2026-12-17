@@ -41,7 +41,12 @@ public static class VectorShopThumbnailBuilder
         Debug.Log("CONTROLLER_SHOP_THUMBNAIL_UPDATED: character_3 only; sprite IDs retained");
     }
     [MenuItem("Tools/Project Vector/Rebuild Shop Thumbnails")]
-    public static void Build()
+    public static void Build() => RenderAtlas(false);
+
+    [MenuItem("Tools/Project Vector/Refresh Weapon Thumbnails")]
+    public static void RefreshWeapons() => RenderAtlas(true);
+
+    private static void RenderAtlas(bool weaponsOnly)
     {
         var database = AssetDatabase.LoadAssetAtPath<WeaponSkinDatabase>("Assets/ProjectVector/Shared/Weapons/Assets/Weapon Skin Database.asset");
         var entries = new List<(string name, GameObject prefab)>();
@@ -53,10 +58,19 @@ public static class VectorShopThumbnailBuilder
         const int size = 256, columns = 8;
         var atlas = new Texture2D(columns * size, Mathf.CeilToInt(entries.Count / (float)columns) * size, TextureFormat.RGBA32, false);
         var metadata = new SpriteMetaData[entries.Count];
+        var existing = new Dictionary<string, Rect>();
+        if (weaponsOnly)
+        {
+            foreach (var sprite in Resources.LoadAll<Sprite>("Shop/ShopRewardAtlas"))
+                existing.Add(sprite.name,sprite.rect);
+            if (!atlas.LoadImage(File.ReadAllBytes(AtlasPath))) throw new InvalidDataException(AtlasPath);
+        }
         try
         {
             for (int i = 0; i < entries.Count; ++i)
             {
+                bool weapon = entries[i].name.StartsWith("weapon_");
+                if (weaponsOnly && !weapon) continue;
                 var utility = new PreviewRenderUtility();
                 try
                 {
@@ -70,22 +84,36 @@ public static class VectorShopThumbnailBuilder
                     foreach (var light in clone.GetComponentsInChildren<Light>(true)) light.enabled = false;
                     foreach (var animator in clone.GetComponentsInChildren<Animator>(true)) animator.enabled = false;
                     clone.SetActive(true); root.SetActive(true);
-                    clone.transform.rotation = Quaternion.Euler(0, entries[i].name.StartsWith("weapon") ? 65 : 160, 0);
+                    // Rotate the parent so the imported model keeps its authored local axes.
+                    if (weapon) root.transform.rotation = Quaternion.AngleAxis(9,Vector3.forward) * Quaternion.Euler(0,96,0);
+                    else clone.transform.rotation = Quaternion.Euler(0,160,0);
                     var renderers = clone.GetComponentsInChildren<Renderer>();
                     if (renderers.Length == 0) throw new InvalidOperationException("No renderers: " + entries[i].name);
                     var bounds = renderers[0].bounds; foreach (var renderer in renderers) bounds.Encapsulate(renderer.bounds);
+                    if (weapon)
+                    {
+                        utility.camera.orthographic = true;
+                        utility.camera.orthographicSize = Mathf.Max(.001f,bounds.size.x,bounds.size.y)*.55f;
+                    }
                     utility.camera.fieldOfView = 35;
                     float distance = Mathf.Max(.1f, bounds.extents.magnitude) / Mathf.Sin(17.5f * Mathf.Deg2Rad) * 1.1f;
                     utility.camera.transform.position = bounds.center + Vector3.back * distance;
                     utility.camera.transform.rotation = Quaternion.identity;
                     utility.camera.nearClipPlane = distance * .01f; utility.camera.farClipPlane = distance * 4;
                     utility.camera.clearFlags = CameraClearFlags.SolidColor; utility.camera.backgroundColor = new Color(.10f, .13f, .18f, 1);
-                    utility.lights[0].intensity = 1.5f; utility.lights[0].transform.rotation = Quaternion.Euler(40, 30, 0);
+                    utility.lights[0].intensity = weapon ? 2.2f : 1.5f; utility.lights[0].transform.rotation = Quaternion.Euler(40, 30, 0);
                     utility.lights[1].intensity = 1f; utility.lights[1].transform.rotation = Quaternion.Euler(340, 218, 177);
                     utility.ambientColor = new Color(.55f, .55f, .55f);
                     utility.Render(true);
                     var thumb = utility.EndStaticPreview();
                     int x = i % columns * size, y = i / columns * size;
+                    if (weaponsOnly)
+                    {
+                        var tile = existing[entries[i].name];
+                        if (tile.width!=size || tile.height!=size) throw new InvalidDataException(entries[i].name);
+                        x = (int)tile.x;
+                        y = (int)tile.y;
+                    }
                     atlas.SetPixels(x, y, size, size, thumb.GetPixels());
                     UnityEngine.Object.DestroyImmediate(thumb);
                     metadata[i] = new SpriteMetaData { name = entries[i].name, rect = new Rect(x, y, size, size), alignment = 0, pivot = new Vector2(.5f, .5f) };
@@ -96,6 +124,7 @@ public static class VectorShopThumbnailBuilder
         }
         finally { UnityEngine.Object.DestroyImmediate(atlas); }
         AssetDatabase.ImportAsset(AtlasPath, ImportAssetOptions.ForceSynchronousImport);
+        if (weaponsOnly) return;
         var importer = (TextureImporter)AssetImporter.GetAtPath(AtlasPath);
         importer.textureType = TextureImporterType.Sprite; importer.spriteImportMode = SpriteImportMode.Multiple;
         importer.npotScale = TextureImporterNPOTScale.None; importer.maxTextureSize = 4096;

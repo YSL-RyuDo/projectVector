@@ -18,6 +18,13 @@ public class CareerOverviewData
     public int kills;
     public int totalDamage;
     public int mvpCount;
+    public int[] accountAchievements;
+    public CareerCharacterCombat[] combatByCharacter;
+}
+
+public sealed class CareerCharacterCombat
+{
+    public int matches, kills, deaths, assists, damage, attack, skill, teamwork, mvp;
 }
 
 public class CareerDetailSeasonData
@@ -108,6 +115,7 @@ public class CareerMatchData
 {
     public ulong matchId;
     public bool isDeathmatch;
+    public string rounds;
     public string mapName;
     public long startedAtUnix;
     public int durationSeconds;

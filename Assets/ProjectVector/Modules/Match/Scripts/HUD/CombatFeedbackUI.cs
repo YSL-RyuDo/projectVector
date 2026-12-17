@@ -195,21 +195,22 @@ public class CombatFeedbackUI : MonoBehaviour
         if (objectiveNoticePanel != null)
             objectiveNoticePanel.SetActive(false);
 
-        bool teamKnown = localTeam == 0 || localTeam == 1;
+        bool observer = ClientMatchContext.IsObserver;
+        bool teamKnown = !observer && (localTeam == 0 || localTeam == 1);
         bool victory = teamKnown && localTeam == winnerTeam;
         bool clutch = teamKnown && CombatMoments.Instance && roundResultPanel &&
             CombatMoments.Instance.Round(victory,roundResultPanel.transform,winReason==RoundWinReason.SURRENDER);
         bool ace=victory && CombatMoments.Instance && CombatMoments.Instance.Ace;
 
         if(resultVeil)
-            resultVeil.color=!victory ? new Color(.21f,.075f,.12f,.93f) :
+            resultVeil.color=!(observer ? winnerTeam==0 : victory) ? new Color(.21f,.075f,.12f,.93f) :
                 ace || clutch ? new Color(.29f,.12f,.048f,.95f) : new Color(.025f,.19f,.25f,.94f);
 
         if (resultTitleText != null)
         {
             if (!teamKnown)
             {
-                resultTitleText.text = "라운드 종료";
+                resultTitleText.text = observer ? (winnerTeam==0 ? "A팀 승리" : "B팀 승리") : "라운드 종료";
                 resultTitleText.color = Color.white;
             }
             else if (victory)
@@ -232,7 +233,7 @@ public class CombatFeedbackUI : MonoBehaviour
             byte ourScore;
             byte enemyScore;
 
-            if (localTeam == 0)
+            if (observer || localTeam == 0)
             {
                 ourScore = scoreA;
                 enemyScore = scoreB;

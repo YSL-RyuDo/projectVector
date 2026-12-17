@@ -2,7 +2,7 @@ using System.Collections.Generic;
 using UnityEngine;
 using UnityEngine.InputSystem;
 
-public class SpectatorManager : MonoBehaviour
+public partial class SpectatorManager : MonoBehaviour
 {
     public static SpectatorManager Instance;
 
@@ -57,6 +57,7 @@ public class SpectatorManager : MonoBehaviour
             return;
 
         BuildTargets();
+        if (ClientMatchContext.IsObserver && DirectorInput()) return;
 
         if (targets.Count == 0)
         {
@@ -69,6 +70,19 @@ public class SpectatorManager : MonoBehaviour
         if (targets.Count == 1)
             currentIndex = 0;
 
+        if (ClientMatchContext.IsObserver && !ReportUI.OverlayBlocked && !InGameChatUI.IsChatOpen && Keyboard.current != null)
+        {
+            var kb = Keyboard.current;
+            for (int i = 0; i < 6; i++)
+                if (kb[(Key)((int)Key.Digit1 + i)].wasPressedThisFrame) ObserveSlot(i);
+            if (kb.spaceKey.wasPressedThisFrame && currentSpectatorTarget)
+            {
+                int other = currentSpectatorTarget.Team == 0 ? 3 : 0;
+                for (int i = 0; i < 3; i++)
+                    if (ObserveSlot(other + (currentSpectatorTarget.SlotIndex + i) % 3)) break;
+            }
+        }
+
         // Keep following the target while menus are open, but don't interpret
         // settings/voice/chat clicks as spectator target-selection input.
         if (!ReportUI.OverlayBlocked && (UnityEngine.EventSystems.EventSystem.current == null || !UnityEngine.EventSystems.EventSystem.current.IsPointerOverGameObject()) && Mouse.current != null && Mouse.current.leftButton.wasPressedThisFrame)
@@ -78,6 +92,38 @@ public class SpectatorManager : MonoBehaviour
             PrevTarget();
 
         FollowTarget();
+    }
+
+    public void StartObserver(Camera camera)
+    {
+        if (!ClientMatchContext.IsObserver || !camera || isSpectating) return;
+        myCamera = camera;
+        camera.gameObject.SetActive(true);
+        camera.enabled = true;
+        camera.tag = "MainCamera";
+        if (camera.TryGetComponent<AudioListener>(out var listener)) listener.enabled = true;
+        isSpectating = true;
+        currentIndex = 0;
+        SaveLastSpectatorView();
+        BuildTargets();
+        FollowTarget();
+    }
+
+    public bool ObserveSlot(int slot)
+    {
+        if (!isSpectating || !ClientMatchContext.IsObserver || ReportUI.OverlayBlocked) return false;
+        BuildTargets();
+        for (int i = 0; i < targets.Count; i++)
+        {
+            var target = targets[i];
+            if (target.Team * 3 + target.SlotIndex != slot) continue;
+            FreeView = false;
+            DirectorStatus = null;
+            currentIndex = i;
+            FollowTarget();
+            return true;
+        }
+        return false;
     }
 
     public void StartSpectating()
@@ -147,6 +193,7 @@ public class SpectatorManager : MonoBehaviour
     public void StopSpectating()
     {
         // LateUpdate에서 카메라를 다시 옮기지 못하도록 먼저 종료
+        FreeView = false;
         isSpectating = false;
         hasLastSpectatorView = false;
         isHoldingLastSpectatorView = false;
@@ -175,6 +222,19 @@ public class SpectatorManager : MonoBehaviour
             : 0;
 
         targets.Clear();
+
+        if (ClientMatchContext.IsObserver)
+        {
+            var seats = ObserverView.Instance.Seats;
+            for (int i = 0; i < seats.Length; i++)
+            {
+                if (!seats[i].Alive) continue;
+                targets.Add(seats[i].actor);
+                if (seats[i].actor.PlayerId == previousTargetId) currentIndex = targets.Count - 1;
+            }
+            currentIndex = Mathf.Clamp(currentIndex, 0, Mathf.Max(0, targets.Count - 1));
+            return;
+        }
 
         PlayerIdentity mine = FindMyPlayer();
 
@@ -420,6 +480,22 @@ public class SpectatorManager : MonoBehaviour
             return;
         }
 
+        if (!sameTarget && ClientMatchContext.IsObserver)
+        {
+            // The scene camera starts with the draft mask and clips first-person geometry.
+            var lens = targetController.PlayerCamera;
+            if (lens)
+            {
+                myCamera.cullingMask = lens.cullingMask;
+                myCamera.nearClipPlane = lens.nearClipPlane;
+                myCamera.farClipPlane = lens.farClipPlane;
+                myCamera.useOcclusionCulling = lens.useOcclusionCulling;
+            }
+            MiniMapCamera.Instance?.SetTarget(newTarget.transform);
+            MiniMapManager.Instance?.RefreshZoneTargets();
+            MiniMapManager.Instance?.RegisterLocalPlayer(newTarget.transform, myCamera);
+            MiniMapManager.Instance?.ShowHUDMiniMap();
+        }
         currentSpectatorTarget = newTarget;
         currentTargetDroneView = droneView;
 
@@ -622,7 +698,7 @@ public class SpectatorManager : MonoBehaviour
             // myCamera는 부모에서 분리되어 있으므로 위치는 바뀌지 않는다.
             RestoreSpectatorTarget();
             if (DroneModeUIController.Instance) DroneModeUIController.Instance.SetSpectatorDroneViewUI(false);
-            InGameUIManager.Instance?.SetSpectatorPlayerUI(myPlayer.CharacterId,null,0,0,100,0,-1,0,0);
+            InGameUIManager.Instance?.SetSpectatorPlayerUI(myPlayer ? myPlayer.CharacterId : -1,null,0,0,100,0,-1,0,0);
 
             Debug.Log(
                 $"[SPECTATOR HOLD] 마지막 카메라 위치 유지. " +

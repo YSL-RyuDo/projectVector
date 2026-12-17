@@ -3,6 +3,7 @@ using System.Collections.Generic;
 public class MatchResultMemberData
 {
     public MatchAppearanceData appearance;
+    public byte outfitStyle;
     public uint playerId;
     public byte team;
     public byte slotIndex;

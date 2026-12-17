@@ -177,7 +177,7 @@ public static partial class VectorMatchLayoutEditor
         for(int team=0;team<3;team++)
         {
             float x=new[]{110,705,1300}[team],w=team==2?510:550;
-            var head=p.Find(heads[team]);Place(head,x,328,w,50);head.GetComponent<Image>().sprite=Art(team==0?"ProjectVector/Modules/Match/UI/Sprites/EnemyTeamList":team==1?"ProjectVector/Modules/Match/UI/Sprites/OurTeamList":"ProjectVector/Modules/Results/UI/Sprites/TabImage");head.GetComponent<Image>().color=team==2?dark:Color.white;
+            var head=p.Find(heads[team]);Place(head,x,328,w,50);head.GetComponent<Image>().sprite=Art(team==0?"ProjectVector/Modules/Match/UI/Sprites/OurTeamList":team==1?"ProjectVector/Modules/Match/UI/Sprites/EnemyTeamList":"ProjectVector/Modules/Results/UI/Sprites/TabImage");head.GetComponent<Image>().color=team==2?dark:Color.white;
             var label=head.GetComponentInChildren<TMP_Text>();Place(label.transform,22,0,w-44,50);label.alignment=TextAlignmentOptions.MidlineLeft;label.fontSize=25;
             var arr=new SerializedObject(ui).FindProperty(groups[team]);
             for(int i=0;i<arr.arraySize;i++)
@@ -185,7 +185,7 @@ public static partial class VectorMatchLayoutEditor
                 var slot=(RoomPlayerSlotUI)arr.GetArrayElementAtIndex(i).objectReferenceValue;Place(slot.transform,x,394+i*150,w,134);
                 var bg=slot.GetComponent<Image>();bg.sprite=Art("ProjectVector/Modules/Results/UI/Sprites/TabImage");bg.color=new Color32(100,115,133,235);
                 RemoveChild(slot.transform,"SeatTrim");var trim=Rect(slot.transform,"SeatTrim",0,0,w,134);trim.SetAsFirstSibling();
-                var accent=team==0?new Color32(206,64,79,255):team==1?new Color32(85,138,215,255):new Color32(173,190,205,255);
+                var accent=team==0?new Color32(85,138,215,255):team==1?new Color32(206,64,79,255):new Color32(173,190,205,255);
                 Box(trim,"TeamStripe",0,0,5,134,accent);Box(trim,"TopEdge",8,0,w-16,1,new Color(1,1,1,.35f));
                 Box(trim,"BottomEdge",8,133,w-16,1,new Color(0,0,0,.16f));
                 var socket=Decor(trim,"PortraitSocket",15,12,110,110,"ProjectVector/Modules/Match/UI/Sprites/CharacterSelect",new Color32(87,101,119,180));

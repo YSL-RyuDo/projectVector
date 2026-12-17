@@ -79,6 +79,7 @@ public class PlayerMovement : MonoBehaviour
 
     [Header("1인칭 팔 모델")]
     [SerializeField] private GameObject firstPersonArmModel;
+    public GameObject FirstPersonOutfitRoot => firstPersonArmModel;
 
     [Header("3인칭 모델")]
     [SerializeField] private GameObject modelTransform;

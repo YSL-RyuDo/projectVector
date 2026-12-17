@@ -64,7 +64,7 @@ public static class VectorShopHierarchyInstaller
             var entries = new List<VectorShopItem>();
             foreach(var skin in shop.skins.skins.Where(s=>s!=null && s.skinId>0))
                 entries.Add(new VectorShopItem { id=1000+skin.baseWeapon.weaponId*100+skin.skinId,kind=1,model=skin.baseWeapon.weaponId,skin=skin.skinId,grade=skin.skinId==1?0:skin.skinId<=3?1:2,name=skin.skinName });
-            for(int i=0;i<4;++i) entries.Add(new VectorShopItem {id=100+i,kind=0,model=i,grade=0,name=new[]{"Casual1","PicoChan","UnityChan","UnityChanSSU"}[i]});
+            for(int i=0;i<16;++i) entries.Add(new VectorShopItem {id=100+i,kind=0,model=i%4,skin=i/4+1,grade=0,name=OutfitPalette.Names[i/4*4+(i+2)%4]});
             var slots = new List<VectorShopSlot>(); shop.rarityGroups=new GameObject[3];
             for(int grade=0;grade<3;++grade)
             {
@@ -93,7 +93,7 @@ public static class VectorShopHierarchyInstaller
             shop.historyPage=Text(history,"Page","1 / 1",.46f,.07f,.55f,.14f,22,Ink);
             Button(history,"Previous","이전",-180,-270,130,44,shop.PreviousHistory); Button(history,"Next","다음",180,-270,130,44,shop.NextHistory);
             var probability=Modal(store,"DetailedProbabilityPanel","상세 확률",shop.CloseDialogs); shop.probabilityPanel=probability.parent.gameObject;
-            var probabilityContent=Scroll(probability,"ProbabilityScroll",.05f,.12f,.95f,.84f); probabilityContent.sizeDelta=new Vector2(0,2600);
+            var probabilityContent=Scroll(probability,"ProbabilityScroll",.05f,.12f,.95f,.84f); probabilityContent.sizeDelta=new Vector2(0,3100);
             shop.probabilityText=Text(probabilityContent,"ProbabilityText","신화 5% · 희귀 24% · 고급 71%",0,0,1,1,23,Ink);
             var results=Modal(store,"DrawResultPanel","획득한 보상",shop.CloseDialogs); shop.resultPanel=results.parent.gameObject;
             var resultSlots=new List<VectorShopSlot>();
@@ -108,7 +108,7 @@ public static class VectorShopHierarchyInstaller
             EditorUtility.SetDirty(shop); EditorUtility.SetDirty(shop.sequence); EditorSceneManager.MarkSceneDirty(scene);
             Validate(store);
             if(!EditorSceneManager.SaveScene(scene)) throw new IOException("Could not save Lobby scene.");
-            Debug.Log("[SHOP HIERARCHY] Saved all panels, 70 reward cards, 10 result slots and sequence UI in Lobby. Original store sections retained.");
+            Debug.Log("[SHOP HIERARCHY] Saved all panels, 82 reward cards, 10 result slots and sequence UI in Lobby. Original store sections retained.");
         }
         finally { if(opened) EditorSceneManager.CloseScene(scene,true); }
     }
@@ -124,7 +124,7 @@ public static class VectorShopHierarchyInstaller
     public static void Validate(Transform store)
     {
         var shop=store.GetComponent<VectorShopPanel>();
-        if(shop==null || shop.rewardSlots?.Length!=70 || shop.resultSlots?.Length!=10 || shop.sequence?.overlay==null) throw new InvalidOperationException("Saved shop references missing.");
+        if(shop==null || shop.rewardSlots?.Length!=82 || shop.resultSlots?.Length!=10 || shop.sequence?.overlay==null) throw new InvalidOperationException("Saved shop references missing.");
         foreach(var name in new[]{"Main Panel","Profile Gacha Panel","Exchange Store Panel","Weapon Skin Gacha Panel","Money Group"}) if(store.Find(name)==null) throw new InvalidOperationException("Original panel missing: "+name);
         foreach(var slot in shop.rewardSlots.Concat(shop.resultSlots)) if(slot.root==null || slot.icon==null || slot.label==null || slot.rarity==null) throw new InvalidOperationException("Unbound reward slot");
     }

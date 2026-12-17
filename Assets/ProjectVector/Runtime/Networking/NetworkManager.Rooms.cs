@@ -9,6 +9,8 @@ using System.Text;
 // Feature-specific wire handlers. Packet layouts and public methods are unchanged.
 public partial class NetworkManager
 {
+    public bool ObserverSeat { get; private set; }
+
     public void SendTempGameRoomEnter()
     {
         byte[] buffer = new byte[4];
@@ -380,6 +382,7 @@ public partial class NetworkManager
         }
 
         SetPrivateRoomChatContext(roomState.roomId, roomState.roomName);
+        ObserverSeat = roomState.members.Exists(m => m.playerId == MyPlayerId && m.team == RoomSlotTeam.Observer);
         gamePanelController?.OnRecvRoomState(roomState);
     }
 

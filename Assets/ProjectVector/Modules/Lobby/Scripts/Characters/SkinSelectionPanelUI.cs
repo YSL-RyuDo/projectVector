@@ -28,6 +28,8 @@ public sealed class SkinSelectionPanelUI : MonoBehaviour
         ApplySelection(selectedIndex, false);
     }
 
+    public void SyncSelection(int index) => ApplySelection(index, false);
+
     public void SelectSkin(int index)
     {
         ApplySelection(index, true);

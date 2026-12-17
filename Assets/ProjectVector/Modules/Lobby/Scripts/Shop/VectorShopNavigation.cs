@@ -12,8 +12,8 @@ public sealed class VectorShopNavigation : MonoBehaviour
     public Image[] tabs, filters;
     public GameObject legacyMoney;
     public TMP_Text wallet, catalogCount, sortLabel;
-    public ScrollRect catalogScroll;
-    public VectorShopSlot[] products;
+    public ScrollRect catalogScroll, recommendationScroll;
+    public VectorShopSlot[] products, featured;
     public int CurrentPage { get; private set; }
     private int filter = -1;
     private int sort;
@@ -26,6 +26,11 @@ public sealed class VectorShopNavigation : MonoBehaviour
         if (pages == null || shop == null || page < 0 || page >= pages.Length ||
             (shop.sequence != null && shop.sequence.IsPlaying)) return;
         shop.CloseDialogs(); CurrentPage = page;
+        if (page == 0 && recommendationScroll != null)
+        {
+            recommendationScroll.StopMovement();
+            recommendationScroll.verticalNormalizedPosition = 1;
+        }
         for (int i=0;i<pages.Length;++i) pages[i].SetActive(i==page);
         for (int i=0;i<tabs.Length;++i) tabs[i].color=i==page?Selected:Normal;
         if (legacyMoney != null) legacyMoney.SetActive(page==2 || page==3);
@@ -37,23 +42,32 @@ public sealed class VectorShopNavigation : MonoBehaviour
     }
     public void DefaultOrder() { sort=0; ApplyCatalog(); }
     public void TogglePriceOrder() { sort=sort==1?2:1; ApplyCatalog(); }
-    public void OpenProduct(int id) { shop.ShowDetails(); shop.SelectReward(id); }
+    public void OpenProduct(int id) { shop.ShowSelection(-1, id); }
     public void Refresh(VectorShopState value, Func<VectorShopItem,Sprite> icon)
     {
         state=value; wallet.text="";
-        foreach(var slot in products)
+        foreach(var slot in products.Concat(featured ?? Array.Empty<VectorShopSlot>()))
         {
             var item=state.items.FirstOrDefault(i=>i.id==slot.itemId);
             if(item==null) continue;
             slot.icon.sprite=icon(item); slot.rarity.color=VectorShopPanel.GradeColors[item.grade];
-            slot.label.text=$"{item.name}\n<color=#FFD36A>재화 0  {item.price:N0}</color>"+(state.owned.Contains(item.id)?"  ·  보유":"");
+            bool owned = state.owned.Contains(item.id);
+            string cost = owned ? "<color=#78EAD1>보유 중</color>" : $"<color=#FFD36A>코인  {item.price:N0}</color>";
+            slot.label.text = $"{item.DisplayName}\n<size=82%>{cost}</size>";
+            if (slot.gradeLabel != null)
+            {
+                slot.gradeLabel.text = item.GradeName;
+                slot.gradeLabel.color = slot.rarity.color;
+            }
         }
         ApplyCatalog();
     }
     private void ApplyCatalog()
     {
         if(products==null) return;
-        var ordered=products.OrderBy(s=>s.itemId).ToArray();
+        // Keep the four palette variants together in each catalog row.
+        var ordered=products.OrderBy(s=>s.itemId>=1000 ? s.itemId :
+            (s.itemId-100)%4*4 + (s.itemId-100)/4).ToArray();
         if(state!=null && sort!=0)
             ordered=(sort==1?products.OrderBy(s=>state.items.FirstOrDefault(i=>i.id==s.itemId)?.price??int.MaxValue):products.OrderByDescending(s=>state.items.FirstOrDefault(i=>i.id==s.itemId)?.price??0)).ThenBy(s=>s.itemId).ToArray();
         int count=0;

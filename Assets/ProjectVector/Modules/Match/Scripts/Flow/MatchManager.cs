@@ -175,7 +175,7 @@ public class MatchManager : MonoBehaviour
 
         SetGamePlayVisibility(true);
 
-        SetTeamListVisible(!ClientMatchContext.State.IsDeathmatch);
+        SetTeamListVisible(!ClientMatchContext.State.IsDeathmatch && !ClientMatchContext.IsObserver);
 
         if (topInfoUI != null)
         {
@@ -214,7 +214,12 @@ public class MatchManager : MonoBehaviour
         SpawnCharacters(data);
 
         // 로컬 플레이어 카메라가 정상적으로 설정됐는지 확인한다.
-        if (localPlayerCameraController == null ||
+        if (ClientMatchContext.IsObserver)
+        {
+            ObserverView.Instance.Begin();
+            SpectatorManager.Instance.StartObserver(sceneMainCamera);
+        }
+        else if (localPlayerCameraController == null ||
             localPlayerCameraController.PlayerCamera == null ||
             localPlayerTransform == null)
         {
@@ -422,6 +427,7 @@ public class MatchManager : MonoBehaviour
     }
     private void FindMyTeam(GameAllReadyData data)
     {
+        if (ClientMatchContext.IsObserver) { myTeam = 0; return; } // Fixed A-left presentation.
         uint myPlayerId = GetMyPlayerId();
 
         for (int i = 0; i < data.members.Count; i++)
@@ -525,6 +531,7 @@ public class MatchManager : MonoBehaviour
             );
 
             characterObj.name = MakePlayerObjectName(member);
+            if (member.outfitStyle != 0) OutfitPalette.Apply(characterObj,member.characterId,member.outfitStyle);
 
             PlayerIdentity identity = characterObj.GetComponent<PlayerIdentity>();
 
@@ -544,6 +551,7 @@ public class MatchManager : MonoBehaviour
             identity.Team = member.team;
             identity.SlotIndex = member.slotIndex;
             identity.CharacterId = member.characterId;
+            if (ClientMatchContext.IsObserver) ObserverView.Instance.Register(identity);
 
             PlayerSkinLoadout skinLoadout = characterObj.GetComponent<PlayerSkinLoadout>();
             if (skinLoadout == null)

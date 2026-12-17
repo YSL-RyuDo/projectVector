@@ -12,6 +12,7 @@ public class GameReadyMemberData
     public byte slotIndex;
 
     public int characterId;
+    public byte outfitStyle;
     public int rankImageId;
     public Dictionary<int, int> weaponSkinLoadout = new Dictionary<int, int>();
 }

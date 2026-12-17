@@ -194,6 +194,7 @@ public partial class NetworkManager : MonoBehaviour
 
     public void ClearLobbyRoomChatContext()
     {
+        ObserverSeat = false;
         lobbyRoomChatKind = LobbyRoomChatKind.None;
         lobbyRoomChatId = 0;
         lobbyRoomChatName = "";
@@ -338,6 +339,12 @@ public partial class NetworkManager : MonoBehaviour
 
             case 335:
                 FindFirstObjectByType<VectorEventPass>(FindObjectsInactive.Include)?.ApplyState(body);
+                break;
+            case 345:
+                ReceiveMastery(body);
+                break;
+            case 343:
+                ReceiveWardrobe(body);
                 break;
             case 341: // Cosmetic shop response, handled by the main-thread packet queue.
                 VectorShopPanel.Receive(body);
@@ -912,6 +919,8 @@ public partial class NetworkManager : MonoBehaviour
                 data.members.Add(member);
             }
         }
+        if (body.Length >= offset+6)
+            for (int i=0;i<data.members.Count;i++) data.members[i].outfitStyle = body[offset+i];
 
         Debug.Log(
             $"[RECV] GAME ALL READY " +

@@ -22,6 +22,33 @@ public sealed class GachaManager : MonoBehaviour
     public Image flash, glitch;
     public Image revealBackdrop;
     public VectorShopPreview revealPreview;
+    public AudioSource revealSound;
+    public AudioClip[] gradeChimes;
+    public AudioClip inspect, transit, intake, rareReveal;
+    float nextInspect;
+
+    public void PreviewSound()
+    {
+        if (IsPlaying || Time.unscaledTime < nextInspect) return;
+        nextInspect = Time.unscaledTime + .12f;
+        Cue(inspect,.16f);
+    }
+    public ShopStageGraphic spotlight;
+    public TMP_Text mythGrade, mythCategory;
+    public VectorShopPreview weaponStage;
+    public TMP_Text weaponGrade, weaponTitle, weaponStatus, mythStatus, positionLabel;
+    public Button showAll;
+    public int Position { get; private set; }
+    public bool Multiple { get; private set; }
+    public VectorShopPreview CurrentPreview => weaponStage && weaponStage.isActiveAndEnabled ? weaponStage : revealPreview;
+    public TMP_Text CurrentTitle => CurrentPreview == weaponStage ? weaponTitle : label;
+    private bool skipAll;
+    void Cue(AudioClip clip,float gain)
+    {
+        if(!revealSound || !clip)return;
+        VectorAudio.Route(revealSound,"InterfaceVolume");
+        revealSound.PlayOneShot(clip,gain);
+    }
     private GameObject stage;
     private RenderTexture texture;
     private Material lineMaterial;
@@ -47,7 +74,9 @@ public sealed class GachaManager : MonoBehaviour
         { Debug.LogError("[SHOP] Sequence UI must be assigned in the saved scene."); complete?.Invoke(); return; }
         onComplete = complete;
         completionInvoked = false;
-        skipIntro = advanceRequested = false;
+        skipIntro = advanceRequested = skipAll = false;
+        Multiple = rewards.Count > 1;
+        Position = 0;
         AwaitingAdvance = false;
         RevealedMythCount = 0;
         routine = StartCoroutine(Run(rewards, items, model));
@@ -58,6 +87,13 @@ public sealed class GachaManager : MonoBehaviour
         if (CurrentPhase == Phase.Summary) return;
         if (CurrentPhase == Phase.Materialize) { if (AwaitingAdvance) advanceRequested = true; return; }
         skipIntro = true;
+        if (revealSound) revealSound.Stop();
+    }
+    public void ShowAll()
+    {
+        if (!Multiple || !IsPlaying || CurrentPhase == Phase.Summary) return;
+        skipAll = skipIntro = true;
+        if (revealSound) revealSound.Stop();
     }
     public void Dismiss()
     {
@@ -68,12 +104,17 @@ public sealed class GachaManager : MonoBehaviour
     private void OnDestroy() => Cleanup();
     private IEnumerator Run(IReadOnlyList<VectorShopReward> rewards, IReadOnlyList<VectorShopItem> items, Func<VectorShopItem, GameObject> model)
     {
+        if (revealSound) revealSound.Stop();
         CreateStage();
-        SetAdvanceButton("건너뛰기  ESC", true);
+        SetAdvanceButton(Multiple ? "연출 건너뛰기" : "건너뛰기  ESC", true);
+        showAll.gameObject.SetActive(Multiple);
+        positionLabel.gameObject.SetActive(false);
+        weaponStage.studio.gameObject.SetActive(false);
         CurrentPhase = Phase.Prepare;
         label.text = "";
-        yield return Wait(.35f);
+        yield return Animate(.35f, _ => { });
         CurrentPhase = Phase.Warp;
+        if (!skipIntro) Cue(transit,.32f);
         yield return Animate(2.0f, t =>
         {
             virtualCamera.transform.localPosition = new Vector3(0, 0, Mathf.SmoothStep(0, 32, t));
@@ -85,13 +126,12 @@ public sealed class GachaManager : MonoBehaviour
         CurrentPhase = Phase.RingHits;
         if(speedParticles!=null) speedParticles.Stop(true,ParticleSystemStopBehavior.StopEmittingAndClear);
         yield return Animate(.35f, t => output.fieldOfView = Mathf.Lerp(78, 54, t));
-        int revealIndex = 0;
+        float hitSpeed = Multiple ? .24f : 1f;
         foreach (var reward in rewards)
         {
             if (skipIntro) break;
             var item = items.FirstOrDefault(i => i.id == reward.item); if (item == null) continue;
             Color color = VectorShopPanel.GradeColors[item.grade];
-            ++revealIndex;
             var orb = GameObject.CreatePrimitive(PrimitiveType.Sphere); orb.name = "RewardOrb";
             orb.transform.SetParent(stage.transform, false); orb.layer = 31;
             Destroy(orb.GetComponent<Collider>());
@@ -102,50 +142,119 @@ public sealed class GachaManager : MonoBehaviour
             int cell = NextCell(item.grade);
             var target = CellHitPoint(cell);
             var trail=orb.AddComponent<TrailRenderer>(); trail.sharedMaterial=lineMaterial;trail.time=.22f;trail.startWidth=.09f;trail.endWidth=0;trail.startColor=color;trail.endColor=new Color(color.r,color.g,color.b,0);
-            yield return Animate(.52f, t => { orb.transform.localPosition = Vector3.Lerp(from, target, t * t); orb.transform.localScale = Vector3.one * Mathf.Lerp(.12f, .28f, t); });
+            yield return Animate(.52f * hitSpeed, t => { orb.transform.localPosition = Vector3.Lerp(from, target, t * t); orb.transform.localScale = Vector3.one * Mathf.Lerp(.12f, .28f, t); });
             Burst(target, color);
+            if(!Multiple && !skipIntro && gradeChimes!=null && (uint)item.grade<gradeChimes.Length)
+                Cue(gradeChimes[item.grade],.25f);
             litCells.Add(cell);
             var hitCell = rewardCells[cell];
             hitCell.startColor = hitCell.endColor = color;
             Destroy(orb);
-            if (item.grade == 0) yield return Flash(color);
-            yield return Animate(.18f, t => hitCell.widthMultiplier = Mathf.Lerp(.54f, .42f, t));
+            if (!Multiple && item.grade == 0) yield return Flash(color);
+            yield return Animate(.18f * hitSpeed, t => hitCell.widthMultiplier = Mathf.Lerp(.54f, .42f, t));
         }
-        var myths = rewards.Select(r => items.FirstOrDefault(i => i.id == r.item)).Where(i => i != null && i.grade == 0).ToArray();
-        foreach (var myth in myths)
+        output.enabled = false;
+        // Keep packet order, including duplicate drops. A single ordinary item already has a 3D receipt.
+        for (int i = 0; i < rewards.Count && !skipAll; ++i)
         {
+            var reward = rewards[i];
+            var item = items.FirstOrDefault(x => x.id == reward.item);
+            if (item == null || (!Multiple && item.grade != 0)) continue;
+            Position = i + 1;
             CurrentPhase = Phase.Materialize;
-            advanceRequested = false;
-            AwaitingAdvance = false;
-            SetAdvanceButton("다음  ESC", false);
-            if(revealBackdrop!=null) revealBackdrop.gameObject.SetActive(true);
-            revealPreview.gameObject.SetActive(true); revealPreview.Show(model(myth));
-            ++RevealedMythCount;
-            label.text = $"신화 획득  /  {myth.name}  ({RevealedMythCount}/{myths.Length})"; label.color = VectorShopPanel.GradeColors[0];
-            yield return revealPreview.Reveal(2.1f, new Color(.75f,.34f,.035f));
+            advanceRequested = AwaitingAdvance = false;
+            positionLabel.gameObject.SetActive(Multiple);
+            positionLabel.text = $"{Position:00}   /   {rewards.Count:00}";
+            SetAdvanceButton("",false);
+            bool outfit = item.OutfitId >= 0 && item.skin >= 1 && item.skin <= 4;
+            revealBackdrop.gameObject.SetActive(outfit);
+            revealPreview.gameObject.SetActive(outfit);
+            weaponStage.studio.gameObject.SetActive(!outfit);
+            if (item.grade == 0) ++RevealedMythCount;
+            if (outfit)
+            {
+                int index = OutfitPalette.Index(item.OutfitId,item.skin);
+                spotlight.Prepare(item.OutfitId,OutfitPalette.Swatches[index],true);
+                revealPreview.Show(model(item),item.OutfitId,item.skin);
+                label.text = OutfitPalette.Names[index];
+                mythGrade.text = "신화   /   MYTHIC";
+                mythCategory.text = OutfitPalette.Heroes[item.OutfitId] + "    ·    의상 색상 스킨";
+                mythStatus.text = reward.StatusText;
+                Cue(intake,.31f);
+                bool chimed = false;
+                yield return revealPreview.Reveal(2.35f,true,t =>
+                {
+                    spotlight.Focus(t);
+                    mythGrade.alpha = Mathf.InverseLerp(.32f,.5f,t);
+                    label.alpha = Mathf.InverseLerp(.44f,.64f,t);
+                    mythStatus.alpha = mythCategory.alpha = Mathf.InverseLerp(.54f,.72f,t);
+                    if (!chimed && t >= .29f) { Cue(rareReveal,.49f); chimed = true; }
+                }, () => skipAll);
+            }
+            else
+            {
+                bool myth = item.grade == 0;
+                var color = VectorShopPanel.GradeColors[item.grade];
+                weaponGrade.text = myth ? "신화    /    MYTHIC" : item.GradeName + "    /    무기 스킨";
+                weaponGrade.color = color;
+                weaponStatus.color = reward.duplicate ? Color.white : color;
+                weaponTitle.text = item.DisplayName;
+                weaponStatus.text = reward.StatusText;
+                weaponStage.PresentReceipt(model(item),color,myth);
+                if (myth) Cue(intake,.31f);
+                else if (gradeChimes != null && (uint)item.grade < gradeChimes.Length) Cue(gradeChimes[item.grade],.25f);
+                bool chimed = false;
+                for (float t = 0; !skipAll; t += (Time.captureDeltaTime > 0 ? Time.captureDeltaTime : Time.unscaledDeltaTime))
+                {
+                    float progress = t / (myth ? VectorShopPreview.MythDuration : .76f);
+                    weaponGrade.alpha = Mathf.InverseLerp(0,.23f,progress);
+                    weaponTitle.alpha = Mathf.InverseLerp(.24f,.48f,progress);
+                    weaponStatus.alpha = Mathf.InverseLerp(.36f,.60f,progress);
+                    if (myth && !chimed && progress >= .29f) { Cue(rareReveal,.49f); chimed = true; }
+                    if (progress >= 1) break;
+                    yield return null;
+                }
+            }
+            if (skipAll) break;
             AwaitingAdvance = true;
-            SetAdvanceButton(RevealedMythCount == myths.Length ? "결과 보기  ESC" : "다음  ESC", true);
-            yield return new WaitUntil(() => advanceRequested);
+            SetAdvanceButton(!Multiple ? "확인  ESC" : Position == rewards.Count ? "결과 보기" : "다음", true);
+            yield return new WaitUntil(() => advanceRequested || skipAll);
             AwaitingAdvance = false;
         }
+        // The single mythic reveal already displays the item and its acquisition/refund status.
+        if (!Multiple && RevealedMythCount == 1)
+        {
+            Finish();
+            InvokeComplete();
+            yield break;
+        }
+        // The result screen owns its own preview. Release the tunnel camera and effects now.
+        Cleanup();
         CurrentPhase = Phase.Summary;
         SetAdvanceButton("결과 확인", false);
-        overlay.SetActive(false);
         InvokeComplete();
-        // Keep the presentation behind the results until the authored confirmation button is pressed.
+        // Keep transactions locked until the result is acknowledged.
         yield return new WaitUntil(() => false);
     }
     private void SetAdvanceButton(string text, bool interactable)
     {
         var button = overlay.transform.Find("SkipButton")?.GetComponent<Button>();
         if (button == null) return;
+        button.gameObject.SetActive(interactable);
         button.interactable = interactable;
         var caption = button.GetComponentInChildren<TMP_Text>(true);
         if (caption != null) caption.text = text;
     }
     private IEnumerator Animate(float duration, Action<float> update)
-    { for (float t = 0; t < duration && !skipIntro; t += Time.unscaledDeltaTime) { update(Mathf.Clamp01(t / duration)); yield return null; } update(1); }
-    private IEnumerator Wait(float duration) { yield return new WaitForSecondsRealtime(duration); }
+    {
+        for (float t = 0; t < duration && !skipIntro;)
+        {
+            update(Mathf.Clamp01(t / duration));
+            yield return null;
+            t += Time.captureDeltaTime > 0 ? Time.captureDeltaTime : Time.unscaledDeltaTime;
+        }
+        update(1);
+    }
     private IEnumerator Flash(Color color)
     {
         flash.gameObject.SetActive(true);
@@ -245,7 +354,10 @@ public sealed class GachaManager : MonoBehaviour
     private void Finish()
     {
         routine = null;
+        if(revealSound)revealSound.Stop();
         AwaitingAdvance = false;
+        Multiple = false;
+        Position = 0;
         Cleanup();
         CurrentPhase = Phase.Idle;
     }

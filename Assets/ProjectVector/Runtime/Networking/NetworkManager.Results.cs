@@ -134,6 +134,8 @@ public partial class NetworkManager
             offset += 4;
 
             if (appearances.TryGetValue(member.playerId, out var appearance)) member.appearance = appearance;
+            var seat = reconnectRoster?.members.Find(s=>s.playerId==member.playerId && s.characterId==member.characterId);
+            if (seat != null) member.outfitStyle = seat.outfitStyle;
             MatchResultCache.members.Add(member);
 
             if (member.playerId == MyPlayerId)

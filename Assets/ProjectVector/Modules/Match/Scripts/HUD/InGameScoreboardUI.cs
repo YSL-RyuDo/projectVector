@@ -160,7 +160,7 @@ public class InGameScoreboardUI : MonoBehaviour
         ScoreboardData data)
     {
         currentData = data;
-        myTeam = data.myTeam;
+        myTeam = ClientMatchContext.IsObserver ? (byte)0 : data.myTeam;
         if(roundHistoryUI)roundHistoryUI.ApplyRoundRules(data.firstHalfRounds,data.secondHalfRounds);
 
         if (!roundHistoryInitialized)
@@ -201,7 +201,7 @@ public class InGameScoreboardUI : MonoBehaviour
     public void InitRoundHistory(
         byte myTeamValue)
     {
-        myTeam = myTeamValue;
+        myTeam = ClientMatchContext.IsObserver ? (byte)0 : myTeamValue;
 
         if (roundHistoryUI != null)
         {

@@ -24,6 +24,44 @@ public class LobbyPanelController : MonoBehaviour
     [SerializeField] private GameObject[] CharacterPrefebs;
     [SerializeField] private Camera lobbyCamera;
     private GameObject currentCharacter;
+    int displayedCharacter;
+    Vector3 home;
+    Quaternion homeRotation;
+    Vector2 sway;
+    bool framed;
+    float arrival;
+    Vector3 anchor;
+    void LateUpdate()
+    {
+        if(!framed || !currentCharacter || !lobbyCamera || !lobbyCamera.isActiveAndEnabled) return;
+        float dt=Mathf.Min(Time.unscaledDeltaTime,.1f);
+        Vector2 pointer=Vector2.zero;
+        var mouse=UnityEngine.InputSystem.Mouse.current;
+        if(mouse!=null && Application.isFocused && Cursor.lockState!=CursorLockMode.Locked)
+        {
+            var xy=mouse.position.ReadValue();
+            if(xy.x>0 && xy.y>0 && xy.x<Screen.width && xy.y<Screen.height)
+                pointer=new Vector2(xy.x/Screen.width-.5f,xy.y/Screen.height-.5f);
+        }
+        sway=Vector2.Lerp(sway,pointer,1-Mathf.Exp(-5f*dt));
+        arrival=Mathf.Max(0,arrival-dt/.82f);
+        float ease=arrival*arrival*arrival;
+        // Each background preset is a separate room. Ease inside its frame, never fly between rooms.
+        Vector3 center=anchor;
+        float distance=Mathf.Max(.1f,Vector3.Distance(home,center));
+        var offset=homeRotation*new Vector3(.058f*sway.x+.034f*ease,.03f*sway.y,-.085f*ease)*distance;
+        var look=Quaternion.FromToRotation(center-home,center-home-offset);
+        lobbyCamera.transform.SetPositionAndRotation(home+offset,look*homeRotation);
+    }
+    void OnDisable()
+    {
+        if(framed && lobbyCamera)lobbyCamera.transform.SetPositionAndRotation(home,homeRotation);
+    }
+    public void RefreshOutfit()
+    {
+        if (currentCharacter && NetworkManager.Instance)
+            OutfitPalette.Apply(currentCharacter,displayedCharacter,NetworkManager.Instance.WearingOutfit(displayedCharacter));
+    }
 
     [Header("Background")]
     [SerializeField] private LobbyBackgroundPreset[] backgroundPresets;
@@ -59,6 +97,8 @@ public class LobbyPanelController : MonoBehaviour
             characterId = 0;
 
         currentCharacter = Instantiate(CharacterPrefebs[characterId]);
+        displayedCharacter = characterId;
+        RefreshOutfit();
 
         // A newly selected model has no visibility history until the camera renders.
         // Evaluate its first pose before showing it, even during a background switch.
@@ -88,8 +128,13 @@ public class LobbyPanelController : MonoBehaviour
 
         if (lobbyCamera != null)
         {
-            lobbyCamera.transform.position = preset.cameraPosition;
-            lobbyCamera.transform.rotation = Quaternion.Euler(preset.cameraRotation);
+            home=preset.cameraPosition;
+            anchor=preset.characterPosition+Vector3.up*(Vector3.Distance(home,preset.characterPosition)*.25f);
+            homeRotation=Quaternion.Euler(preset.cameraRotation);
+            sway=Vector2.zero;
+            framed=true;
+            arrival=1;
+            lobbyCamera.transform.SetPositionAndRotation(home,homeRotation);
         }
     }
 

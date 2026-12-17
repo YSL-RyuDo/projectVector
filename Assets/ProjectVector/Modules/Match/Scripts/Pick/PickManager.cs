@@ -199,6 +199,13 @@ public partial class PickManager : MonoBehaviour
     public void OnRecvPickState(PickStateData state)
     {
         currentState = state;
+        if (state.myTeam == RoomSlotTeam.Observer)
+        {
+            isInputLockedByPhase = true;
+            if (presentation) presentation.gameObject.SetActive(false);
+            ObserverView.Instance.Draft(state, this);
+            return;
+        }
         ReconcilePickActions();
         if (mapBackdrop != null) mapBackdrop.ApplyMap(state != null ? state.mapName : null);
         if (mapIntro != null) mapIntro.Begin(state);
@@ -223,6 +230,11 @@ public partial class PickManager : MonoBehaviour
     public void OnRecvPickTimer(PickPhase phase, ushort remainSeconds)
     {
         if (ClientMatchContext.Presentation.SkipCharacterPick) return;
+        if (ClientMatchContext.IsObserver)
+        {
+            ObserverView.Instance.Timer(phase, remainSeconds);
+            return;
+        }
         currentPhase = phase;
         ApplyTimer(remainSeconds);
 
@@ -669,6 +681,7 @@ public partial class PickManager : MonoBehaviour
 
     public void OnRecvMatchLoadingInfo(MatchLoadingInfoData data)
     {
+        if (ClientMatchContext.IsObserver) ObserverView.Instance.EndDraft();
         FinishPickInteractions();
         // 개인전에서는 로딩 명단이 먼저 도착해도 진행 중인 맵 소개를 끝까지 재생한다.
         if (mapIntro != null && !ClientMatchContext.Presentation.SkipCharacterPick) mapIntro.Finish();
@@ -699,6 +712,7 @@ public partial class PickManager : MonoBehaviour
             currentPreviewModel = authoredPreviewModels[characterId];
             currentPreviewCharacterId = characterId;
             currentPreviewModel.SetActive(true);
+            OutfitPalette.ApplyLocal(currentPreviewModel,characterId);
             var animator = currentPreviewModel.GetComponentInChildren<Animator>(true);
             if (animator != null)
             {
@@ -744,6 +758,7 @@ public partial class PickManager : MonoBehaviour
         ClearPreviewModel();
 
         currentPreviewModel = Instantiate(prefab);
+        OutfitPalette.ApplyLocal(currentPreviewModel,characterId);
         currentPreviewCharacterId = characterId;
 
         currentPreviewModel.transform.SetParent(previewSpawnPoint, false);

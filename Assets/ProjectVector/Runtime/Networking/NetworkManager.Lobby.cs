@@ -33,6 +33,7 @@ public partial class NetworkManager
         ResetLocalCombatReport();
         ResetSocialState();
         myUserId = id.Trim();
+        if (!ReconnectBusy) { ResetWardrobe(); MasteryPoints=null; }
         equippedWeaponSkinsByCharacter.Clear();
         ClearLobbyRoomChatContext();
 
@@ -538,6 +539,8 @@ public partial class NetworkManager
             victoryCurrency
         );
 
+        SendWardrobe(0,0);
+        client?.Send(new byte[]{4,0,88,1}); // 344, current account only
         profilePanelController?.OnRecvLobbyEnter(
             nickname,
             level,
@@ -764,8 +767,27 @@ public partial class NetworkManager
         data.totalDamage = BitConverter.ToInt32(body, offset);
         offset += 4;
         data.mvpCount = BitConverter.ToInt32(body, offset);
+        offset += 4;
+        if (body.Length >= offset + 8 * sizeof(int))
+        {
+            data.accountAchievements = new int[8];
+            for (int i = 0; i < data.accountAchievements.Length; ++i)
+                data.accountAchievements[i] = BitConverter.ToInt32(body, offset + i * sizeof(int));
+        }
 
         CareerPanelController panel = FindFirstObjectByType<CareerPanelController>();
+        // Appended after the eight account counters. Older servers stop at either prefix.
+        offset += 8 * sizeof(int);
+        if (body.Length >= offset + 4 * 9 * sizeof(int))
+        {
+            int NextStat() { int stat = BitConverter.ToInt32(body, offset); offset += sizeof(int); return stat; }
+            data.combatByCharacter = new CareerCharacterCombat[4];
+            for (int i = 0; i < data.combatByCharacter.Length; i++)
+                data.combatByCharacter[i] = new CareerCharacterCombat {
+                    matches = NextStat(), kills = NextStat(), deaths = NextStat(), assists = NextStat(),
+                    damage = NextStat(), attack = NextStat(), skill = NextStat(), teamwork = NextStat(), mvp = NextStat()
+                };
+        }
         panel?.ApplyOverview(data);
     }
 
@@ -1047,6 +1069,9 @@ public partial class NetworkManager
                     match.players.Add(player);
             }
 
+            int logOffset = 2 + MatchEntrySize * MaxMatches + i * 256;
+            if (!match.isDeathmatch && body.Length >= logOffset + 256)
+                match.rounds = Packet.ReadFixedString(body, logOffset, 256);
             matches.Add(match);
         }
 

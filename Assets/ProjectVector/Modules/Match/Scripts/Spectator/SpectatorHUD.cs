@@ -18,7 +18,7 @@ public sealed class SpectatorHUD : MonoBehaviour
     void LateUpdate()
     {
         var spectate=SpectatorManager.Instance;
-        if(!spectate || !spectate.IsSpectating) { if(root)root.SetActive(false); return; }
+        if(ClientMatchContext.IsObserver || !spectate || !spectate.IsSpectating) { if(root)root.SetActive(false); return; }
         if(root)root.SetActive(true);
         var net=NetworkManager.Instance;uint id=spectate.CurrentTargetPlayerId;
         var member=net?.CurrentScoreboard?.members.Find(m=>m.playerId==id && m.team==net.CurrentScoreboard.myTeam);

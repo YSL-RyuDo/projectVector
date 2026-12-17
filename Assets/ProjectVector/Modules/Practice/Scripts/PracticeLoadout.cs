@@ -33,6 +33,7 @@ public sealed class PracticeLoadout : MonoBehaviour
     public void BeginSelection()
     {
         Admitted = false;
+        if (range.player) OutfitPalette.ApplyLocal(range.player.gameObject,selectedCharacter);
         for (int i=0;i<weapons.Length;i++) if (weapons[i]==range.rifle) equippedIndex=i;
         range.spawner.StopTraining(); range.OpenMenu(); panel.SetActive(true); Refresh();
     }
@@ -52,6 +53,7 @@ public sealed class PracticeLoadout : MonoBehaviour
         var context=players[index]; selectedCharacter=index;
         range.player=context.transform; range.inventory=context.GetComponent<PlayerItem>();
         context.gameObject.SetActive(true);
+        OutfitPalette.ApplyLocal(context.gameObject,index);
         yield return null; // Existing prefab Awake/Start initialize holders and camera first.
         range.inventory.InitializeForMatch();
         context.GetComponent<PlayerMovement>().SetLocalPlayer(true);

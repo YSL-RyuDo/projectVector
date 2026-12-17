@@ -5,18 +5,134 @@ using System.Collections;
 using System.Collections.Generic;
 
 // Owns only temporary shop preview objects; gameplay prefabs and their materials are never edited.
-public sealed class VectorShopPreview : MonoBehaviour, IDragHandler
+public sealed class VectorShopPreview : MonoBehaviour, IDragHandler, IScrollHandler, IPointerClickHandler
 {
     private GameObject stage, pivot;
     private static readonly HashSet<int> occupiedStages = new();
     private int stageSlot = -1;
     private RenderTexture texture;
-    private readonly Dictionary<Renderer, Material[]> originals = new();
-    private readonly List<Material> holograms = new();
+    private Camera previewCamera;
     private readonly List<Material> previewMaterials = new();
+    public int ColoredSlots { get; private set; }
     private Transform modelRoot;
     private Renderer[] modelRenderers;
-    public void Show(GameObject prefab)
+    private static readonly int Edge = Shader.PropertyToID("_EdgeColor");
+    private static readonly int Sweep = Shader.PropertyToID("_Sweep");
+    private bool presenting, manual, characterPreview, receipt;
+    public ShopStageGraphic studio;
+    private static readonly int RevealProgress = Shader.PropertyToID("_Reveal");
+    private float yaw, zoom, elapsed;
+
+    public void Present(GameObject prefab, Color grade, bool character, int outfit = -1,int style = 0)
+    {
+        Show(prefab,outfit,style);
+        if (!pivot) return;
+        presenting = true;
+        // Render this isolated stage once after the animator has evaluated, even when
+        // the main camera is throttled or the window is running in the background.
+        previewCamera.enabled = false;
+        characterPreview = character;
+        Color previewTint=character && (uint)outfit<4 && style>=1 && style<=4
+            ? (Color)OutfitPalette.Swatches[OutfitPalette.Index(outfit,style)] : grade;
+        previewCamera.orthographic = true;
+        // Size the frame from the centered model, leaving room for hair and idle poses.
+        var modelBounds = VisibleBounds();
+        float diameter = Mathf.Max(modelBounds.size.y, new Vector2(modelBounds.size.x,modelBounds.size.z).magnitude);
+        previewCamera.orthographicSize = Mathf.Max(.01f,diameter * (character ? .585f : .61f));
+        if (studio) studio.Prepare(outfit, previewTint, false);
+        foreach (var material in previewMaterials) material.SetColor(Edge, previewTint);
+        ResetView();
+    }
+
+    public const float MythDuration = 2.1f;
+    private bool mythReceipt;
+
+    public bool PresentReceipt(GameObject prefab, Color accent, bool mythic = false, int outfit = -1, int style = 0)
+    {
+        Show(prefab,outfit,style);
+        if (!pivot) return false;
+        presenting = receipt = true;
+        mythReceipt = mythic;
+        characterPreview = outfit >= 0;
+        previewCamera.enabled = false;
+        previewCamera.orthographic = true;
+        pivot.transform.localRotation = Quaternion.identity;
+        var bounds = VisibleBounds();
+        float width = new Vector2(bounds.size.x,bounds.size.z).magnitude;
+        // Fit both long and compact silhouettes in the space between the grade and title.
+        float frame = characterPreview
+            ? Mathf.Max(.01f, width / .76f, bounds.size.y / .405f)
+            : Mathf.Max(.01f, width / .87f, (bounds.size.y + .12f * width) / .38f);
+        previewCamera.orthographicSize = frame * .5f;
+        foreach (var material in previewMaterials) material.SetColor(Edge,accent);
+        studio.Prepare(-1,accent,mythic,true);
+        ResetView();
+        return true;
+    }
+
+    private void ResetView()
+    {
+        manual = false;
+        elapsed = 0;
+        zoom = 1;
+        yaw = characterPreview ? 180f : receipt ? 97f : 113f;
+        Animate(0);
+    }
+
+    private void Update()
+    {
+        if (presenting && pivot) Animate(Time.captureDeltaTime > 0 ? Time.captureDeltaTime : Time.unscaledDeltaTime);
+    }
+
+    private void LateUpdate()
+    {
+        if (presenting && previewCamera) previewCamera.Render();
+    }
+
+    private void Animate(float dt)
+    {
+        bool entering = elapsed <= (mythReceipt ? MythDuration : .95f);
+        elapsed += dt;
+        float arrival = Mathf.Clamp01(elapsed / MythDuration);
+        float t = mythReceipt ? Mathf.SmoothStep(0,1,Mathf.InverseLerp(.04f,.81f,arrival)) : Mathf.Clamp01(elapsed / .85f);
+        float remaining = (1-t)*(1-t)*(1-t);
+        if (studio && entering) studio.Focus(mythReceipt ? arrival : 1 - remaining);
+        if (!manual)
+        {
+            float turn = Mathf.Sin(Mathf.Max(0, elapsed-.85f)*.65f) * (characterPreview ? 6 : 9);
+            pivot.transform.localRotation = receipt && !characterPreview
+                ? Quaternion.AngleAxis(7f + 7f*remaining,Vector3.forward) * Quaternion.Euler(0,yaw + 51f*remaining + turn*.55f,0)
+                : Quaternion.Euler(0,yaw + 30*remaining + turn,0);
+        }
+        pivot.transform.localScale = Vector3.one * (zoom * (1 - .09f*remaining));
+        if (mythReceipt && entering)
+        {
+            pivot.transform.localScale = Vector3.one * (1 + .32f*remaining);
+            foreach (var material in previewMaterials)
+            {
+                material.SetFloat(RevealProgress,arrival);
+                material.SetFloat(Sweep,Mathf.Lerp(-.3f,1.6f,Mathf.InverseLerp(.32f,.88f,arrival)));
+            }
+        }
+        else if (entering)
+        {
+            float sweep = Mathf.Lerp(-.28f,1.55f,elapsed/.95f);
+            foreach (var material in previewMaterials) material.SetFloat(Sweep,sweep);
+        }
+    }
+
+    public void OnScroll(PointerEventData data)
+    {
+        if (presenting && !receipt) zoom = Mathf.Clamp(zoom + .1f*data.scrollDelta.y,.7f,1.6f);
+    }
+
+    public void OnPointerClick(PointerEventData data)
+    {
+        if (presenting && data.button == PointerEventData.InputButton.Left && data.clickCount == 2)
+            ResetView();
+    }
+
+    public void Show(GameObject prefab,int outfit = -1,int style = 0)
     {
         Clear();
         if (prefab == null) return;
@@ -51,11 +167,13 @@ public sealed class VectorShopPreview : MonoBehaviour, IDragHandler
         var bounds = VisibleBounds();
         modelRoot.position += stage.transform.position - bounds.center;
         ApplyPreviewMaterials(renderers);
+        ColoredSlots = outfit >= 0 ? OutfitPalette.Apply(model,outfit,style) : 0;
         float size = Mathf.Max(0.1f, bounds.size.magnitude);
         var cameraObject = new GameObject("ShopPreviewCamera", typeof(Camera));
         cameraObject.transform.SetParent(stage.transform, false);
         cameraObject.transform.localPosition = new Vector3(0, 0, -size * 1.1f);
-        var previewCamera = cameraObject.GetComponent<Camera>();
+        previewCamera = cameraObject.GetComponent<Camera>();
+        previewCamera.useOcclusionCulling = false;
         previewCamera.clearFlags = CameraClearFlags.SolidColor;
         previewCamera.backgroundColor = new Color(0, 0, 0, 0);
         previewCamera.cullingMask = 1 << 31;
@@ -63,7 +181,8 @@ public sealed class VectorShopPreview : MonoBehaviour, IDragHandler
         previewCamera.farClipPlane = size * 6f;
         previewCamera.fieldOfView = 45f;
         previewCamera.allowHDR = false;
-        texture = new RenderTexture(1024, 1024, 24);
+        texture = new RenderTexture(1024, 1024, 24, RenderTextureFormat.ARGB32);
+        texture.Create();
         previewCamera.targetTexture = texture;
         GetComponent<RawImage>().texture = texture;
         bool character = model.GetComponentInChildren<Animator>(true) != null;
@@ -120,50 +239,53 @@ public sealed class VectorShopPreview : MonoBehaviour, IDragHandler
         target.SetColor("_BaseColor", source.HasProperty("_BaseColor") ? source.GetColor("_BaseColor") :
             source.HasProperty("_Color") ? source.GetColor("_Color") : Color.white);
     }
-    public IEnumerator Reveal(float seconds, Color color)
+    public IEnumerator Reveal(float seconds, bool character, System.Action<float> present, System.Func<bool> cancel = null)
     {
-        var shader = Resources.Load<Shader>("Shop/VectorHologram");
-        if (shader == null || pivot == null) yield break;
-        foreach (var renderer in pivot.GetComponentsInChildren<Renderer>())
+        if (!pivot) { present(1); yield break; }
+        var bounds = VisibleBounds();
+        float diameter = Mathf.Max(.01f, bounds.size.y, new Vector2(bounds.size.x,bounds.size.z).magnitude);
+        var origin = previewCamera.transform.localPosition;
+        previewCamera.orthographic = true;
+        foreach (var material in previewMaterials)
+            material.SetColor(Edge, new Color(1,.71f,.36f));
+
+        // Pull out of the portrait framing into the fitted, draggable item view.
+        float time = 0;
+        while (pivot)
         {
-            var source = renderer.sharedMaterials; originals[renderer] = source;
-            var replacements = new Material[source.Length];
-            for (int i = 0; i < source.Length; ++i)
-            {
-                var material = new Material(shader); holograms.Add(material); replacements[i] = material;
-                CopyAlbedo(source[i], material);
-                material.SetColor("_GlowColor", color);
-            }
-            renderer.sharedMaterials = replacements;
-        }
-        for (float elapsed = 0; elapsed < seconds; elapsed += Time.unscaledDeltaTime)
-        {
-            foreach (var material in holograms) material.SetFloat("_Reveal", elapsed / seconds);
+            if (cancel != null && cancel()) yield break;
+            float t = Mathf.Clamp01(time / seconds);
+            float settle = Mathf.SmoothStep(0, 1, Mathf.InverseLerp(.08f,.86f,t));
+            float close = (1-settle)*(1-settle);
+            previewCamera.orthographicSize = diameter * (character ? .606f - .325f*close : .556f - .14f*close);
+            previewCamera.transform.localPosition = origin + Vector3.up * (character ? diameter * .254f * close : 0);
+            pivot.transform.localRotation = Quaternion.Euler(0, (character ? 174 : 102) + close * (character ? 42 : 53), character ? 0 : 9);
+            foreach (var material in previewMaterials) material.SetFloat(RevealProgress,t);
+            present(t);
+            if (t >= 1) break;
             yield return null;
+            time += Time.captureDeltaTime > 0 ? Time.captureDeltaTime : Time.unscaledDeltaTime;
         }
-        RestoreMaterials();
-        if (pivot != null)
-            foreach (var animator in pivot.GetComponentsInChildren<Animator>())
-                foreach (var parameter in animator.parameters)
-                    if (parameter.name == "Greeting" && parameter.type == AnimatorControllerParameterType.Trigger) animator.SetTrigger("Greeting");
-    }
-    private void RestoreMaterials()
-    {
-        foreach (var pair in originals) if (pair.Key != null) pair.Key.sharedMaterials = pair.Value;
-        originals.Clear();
-        foreach (var material in holograms) if (material != null) Destroy(material);
-        holograms.Clear();
+        if (!pivot) yield break;
+        foreach (var animator in pivot.GetComponentsInChildren<Animator>())
+            foreach (var parameter in animator.parameters)
+                if (parameter.name == "Greeting" && parameter.type == AnimatorControllerParameterType.Trigger)
+                    animator.SetTrigger("Greeting");
     }
     public void OnDrag(PointerEventData data)
     {
         if (data.button == PointerEventData.InputButton.Left && pivot != null)
+        {
+            manual = true;
             pivot.transform.Rotate(Vector3.up, -data.delta.x * 0.5f, Space.World);
+        }
     }
     private void OnDisable() => Clear();
     private void OnDestroy() => Clear();
     private void Clear()
     {
-        RestoreMaterials();
+        presenting = receipt = mythReceipt = false;
+        previewCamera = null;
         foreach (var material in previewMaterials) if (material != null) Destroy(material);
         previewMaterials.Clear(); modelRoot = null; modelRenderers = null;
         if (stage != null) { stage.SetActive(false); Destroy(stage); }

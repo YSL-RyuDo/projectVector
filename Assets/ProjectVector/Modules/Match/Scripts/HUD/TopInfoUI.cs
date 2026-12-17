@@ -25,8 +25,8 @@ public class TopInfoUI : MonoBehaviour
     public void ApplyRoundRules(int first,int second){if(first<1||second<1||first+second>=255)return;firstHalf=first;secondHalf=second;if(playing)RefreshRole();}
     public void SetMyTeam(byte team){myTeam=team;if(playing)RefreshRole();}
     public void SetScoreByTeam(int a,int b){if(ourTeamScoreText)ourTeamScoreText.text=(myTeam==0?a:b).ToString();if(enemyTeamScoreText)enemyTeamScoreText.text=(myTeam==0?b:a).ToString();}
-    public void SetRoundWinnerText(byte winner){planted=false;SetGameDescription(winner==myTeam?"라운드 승리":"라운드 패배");}
-    public void SetMatchWinnerText(byte winner){planted=false;SetGameDescription(winner==myTeam?"최종 승리":"최종 패배");}
+    public void SetRoundWinnerText(byte winner){planted=false;SetGameDescription(ClientMatchContext.IsObserver ? (winner==0?"A팀 라운드 승리":"B팀 라운드 승리") : winner==myTeam?"라운드 승리":"라운드 패배");}
+    public void SetMatchWinnerText(byte winner){planted=false;SetGameDescription(ClientMatchContext.IsObserver ? (winner==0?"A팀 최종 승리":"B팀 최종 승리") : winner==myTeam?"최종 승리":"최종 패배");}
     public void SetMapText(string name){if(mapText)mapText.text=name;}
     public void SetGameDescription(string text)
     {
@@ -38,7 +38,7 @@ public class TopInfoUI : MonoBehaviour
         else {phase=text;if(text.Contains("차단")||text.Contains("승리")||text.Contains("패배"))planted=false;}
         if(gameDescriptionText)gameDescriptionText.text=phase;
         if(phaseAccent)phaseAccent.color=planted?Warm:Ice;
-        if(phaseHint)phaseHint.text=planted?"AI 제어권 접속 중":phase=="구매 단계"?"B  장비 구매":phase=="전투 중"?(OurAttack()?"디바이스를 설치하세요":"설치 구역을 방어하세요"):"";
+        if(phaseHint)phaseHint.text=ClientMatchContext.IsObserver ? "옵저버" : planted?"AI 제어권 접속 중":phase=="구매 단계"?"B  장비 구매":phase=="전투 중"?(OurAttack()?"디바이스를 설치하세요":"설치 구역을 방어하세요"):"";
     }
     public void Announce(string message){if(!announcementText)return;announcementText.text=message;announcementText.gameObject.SetActive(true);announcementUntil=Time.unscaledTime+4;}
     public void SetTimer(ushort seconds){if(!timerText)return;if(planted){timerText.text="접속 중";timerText.fontSize=23;return;}timerText.fontSize=34;timerText.text=$"{seconds/60:00}:{seconds%60:00}";timerText.color=seconds<=10?Warm:Color.white;}
@@ -49,8 +49,16 @@ public class TopInfoUI : MonoBehaviour
     IEnumerator Countdown(ushort seconds){for(int n=seconds;n>=0;n--){SetTimer((ushort)n);if(n==0)break;yield return new WaitForSecondsRealtime(1);}timerRoutine=null;}
     public bool IsATeamAttackRound(int round)=>round<=firstHalf || (round>firstHalf+secondHalf && (round-firstHalf-secondHalf-1)%2==0);
     bool OurAttack()=>myTeam==0?IsATeamAttackRound(currentRound):!IsATeamAttackRound(currentRound);
-    public void SetCurrentRoundRole(byte round){bool changed=playing && currentRound+1==round && IsATeamAttackRound(currentRound)!=IsATeamAttackRound(round);currentRound=round;playing=true;RefreshRole();if(changed)Announce("공수 교대  /  "+(OurAttack()?"공격 시작":"수비 시작"));}
-    void RefreshRole(){if(ourTeamRoleText)ourTeamRoleText.text=OurAttack()?"공격":"수비";if(enemyTeamRoleText)enemyTeamRoleText.text=OurAttack()?"수비":"공격";if(roundLabel)roundLabel.text=currentRound>firstHalf+secondHalf?$"연장  {currentRound-firstHalf-secondHalf}":$"ROUND  {currentRound:00}";}
+    public void SetCurrentRoundRole(byte round){bool changed=playing && currentRound+1==round && IsATeamAttackRound(currentRound)!=IsATeamAttackRound(round);currentRound=round;playing=true;RefreshRole();if(changed && !ClientMatchContext.IsObserver)Announce("공수 교대  /  "+(OurAttack()?"공격 시작":"수비 시작"));}
+    void RefreshRole(){
+        if (ClientMatchContext.IsObserver)
+        {
+            if(ourTeamRoleText) ourTeamRoleText.text="";
+            if(enemyTeamRoleText) enemyTeamRoleText.text="";
+            ObserverView.Instance?.SetRoles(IsATeamAttackRound(currentRound));
+        }
+        else {if(ourTeamRoleText)ourTeamRoleText.text=OurAttack()?"공격":"수비";if(enemyTeamRoleText)enemyTeamRoleText.text=OurAttack()?"수비":"공격";}
+        if(roundLabel)roundLabel.text=currentRound>firstHalf+secondHalf?$"연장  {currentRound-firstHalf-secondHalf}":$"ROUND  {currentRound:00}";}
     public void SetUnknownTimer(){StopLocalCountdown();if(timerText){timerText.text=planted?"접속 중":"—";timerText.fontSize=23;timerText.color=Warm;}}
     public void SetDeathmatch(ClientMatchPhase matchPhase,float remaining,int kills,int leader,float respawn,float protection,bool winner)
     {

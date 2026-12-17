@@ -107,6 +107,27 @@ public class InGameUIManager : MonoBehaviour
         }
     }
 
+    public void ShowObserverSubject(bool visible)
+    {
+        if (!ClientMatchContext.IsObserver) return;
+        var panel=charImage.transform.parent.gameObject;
+        if(panel.activeSelf!=visible)panel.SetActive(visible);
+        if(!visible)
+        {
+            if(combatReadout && combatReadout.ammoRoot)combatReadout.ammoRoot.SetActive(false);
+            SetCrosshairVisible(false);
+        }
+        else RefreshSpectatorCrosshair();
+    }
+
+    public void EnterObserverMode()
+    {
+        foreach (var row in weaponSlotBackgrounds)
+            if (row) row.gameObject.SetActive(false);
+        if (combatReadout && combatReadout.skillGroup)
+            combatReadout.skillGroup.gameObject.SetActive(false);
+    }
+
     public void SetSelectedWeaponSlot(int inventorySlot)
     {
         int row = inventorySlot == 4 ? 3 : inventorySlot;
@@ -479,7 +500,7 @@ public class InGameUIManager : MonoBehaviour
             return;
         }
 
-        if (hasSpike)
+        if (hasSpike && !ClientMatchContext.IsObserver)
         {
             if (equipmentIcons && equipmentIcons.device) spikeImage.sprite = equipmentIcons.device;
             if (spikeImage.sprite == null)
