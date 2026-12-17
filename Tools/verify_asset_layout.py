@@ -26,12 +26,17 @@ def verify(baseline=None):
     duplicates = [guid for guid, count in Counter(metas.values()).items() if count > 1]
     assert not duplicates, f'Duplicate GUIDs: {duplicates}'
     moved_assets = 0
+    renamed_keys = {}
     for item in migration['files']:
         assert (ROOT/item['new']).is_file(), f'Missing relocated asset: {item["new"]}'
         assert not (ROOT/item['old']).exists(), f'Old path remains: {item["old"]}'
         if 'guid' in item:
             assert metas[item['new']+'.meta'] == item['guid'], f'Identity changed: {item["new"]}'
-            assert resource_key(item['old']) == resource_key(item['new']), f'Resource name changed: {item["new"]}'
+            old_key = resource_key(item['old'])
+            if 'newResourceKey' in item:
+                assert old_key == item['resourceKey'], f'Original key mismatch: {item["old"]}'
+                renamed_keys[old_key] = item['newResourceKey']
+            assert item.get('newResourceKey', old_key) == resource_key(item['new']), f'Resource name changed: {item["new"]}'
             moved_assets += 1
     allowed = {'ProjectVector', 'ThirdParty', 'Plugins', 'TextMesh Pro'}
     assert {path.name for path in (ROOT/'Assets').iterdir() if path.is_dir()} <= allowed, 'Unclassified Assets root folder'
@@ -49,7 +54,8 @@ def verify(baseline=None):
     if baseline:
         before = json.loads(Path(baseline).read_text(encoding='utf-8'))
         assert set(before['guids'].values()) <= set(metas.values()), 'Original GUID lost'
-        assert Counter(before['resources'].values()) == Counter(resources.values()), 'Resources catalog changed'
+        expected = Counter(renamed_keys.get(key, key) for key in before['resources'].values())
+        assert expected == Counter(resources.values()), 'Resources catalog changed'
         old_entries = re.findall(r'- enabled: (\d)\s+path: (.+)\s+guid: (\w+)', before['buildSettings'])
         # A disabled legacy scene had a stale Build Settings GUID before this
         # migration. Identity comes from its original .meta, not that stale entry.
