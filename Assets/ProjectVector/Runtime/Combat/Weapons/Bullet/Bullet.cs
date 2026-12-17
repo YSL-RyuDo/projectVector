@@ -11,6 +11,10 @@ public class Bullet : MonoBehaviour
     private Vector3 direction;
     private bool canSendHit, finished, visualOnly, visualSurface;
     private Vector3 visualTarget, visualNormal;
+    private Transform movingSurface;
+    private Vector3 localPoint,localNormal;
+    static Transform TrainSurface(Collider hit) =>
+        hit && hit.GetComponentInParent<PayloadTrainController>() ? hit.transform : null;
     private int hitMask = ~0;
     private uint shotId;
     private byte pelletIndex;
@@ -24,6 +28,7 @@ public class Bullet : MonoBehaviour
     void ResetShot()
     {
         enabled = true; finished = false;
+        movingSurface = null;
         LastImpactCollider = null; LastImpactPoint = default;
         ownerIdentity = null; deviceImpact = null;
         practiceDamage = 0; practiceShot = practiceGeneration = 0; practiceWeaponId = -1;
@@ -58,11 +63,17 @@ public class Bullet : MonoBehaviour
         DisablePhysicalContact();
     }
 
-    public void InitVisual(Vector3 target, Vector3 normal, bool surface, float speed)
+    public void InitVisual(Vector3 target, Vector3 normal, bool surface, float speed, Collider hit = null)
     {
         ResetShot();
         visualOnly = true; finished = false; canSendHit = false;
         trace = ShotFeedback.BeginTrace(tracePrefab, transform.position);
+        movingSurface = surface ? TrainSurface(hit) : null;
+        if (movingSurface)
+        {
+            localPoint = movingSurface.InverseTransformPoint(target);
+            localNormal = movingSurface.InverseTransformDirection(normal);
+        }
         visualTarget = target; visualNormal = normal; visualSurface = surface;
         bulletSpeed = Mathf.Max(1f, speed);
         DisablePhysicalContact();
@@ -93,7 +104,9 @@ public class Bullet : MonoBehaviour
             if (trace) trace.Extend(transform.position);
             if ((transform.position - visualTarget).sqrMagnitude < 0.000001f)
             {
-                if (visualSurface) SpawnBulletHole(visualTarget, visualNormal);
+                if (movingSurface)
+                    SpawnBulletHole(movingSurface.TransformPoint(localPoint), movingSurface.TransformDirection(localNormal), movingSurface);
+                else if (visualSurface) SpawnBulletHole(visualTarget, visualNormal, null);
                 Finish();
             }
             return;
@@ -141,7 +154,7 @@ public class Bullet : MonoBehaviour
             }
             return;
         }
-        SpawnBulletHole(point, normal);
+        SpawnBulletHole(point, normal, TrainSurface(collider));
     }
 
     private void Finish()
@@ -151,11 +164,11 @@ public class Bullet : MonoBehaviour
         if (Application.isPlaying) CombatEffectPool.Release(gameObject);
     }
 
-    private void SpawnBulletHole(Vector3 point, Vector3 normal)
+    private void SpawnBulletHole(Vector3 point, Vector3 normal, Transform surface)
     {
         if (bulletHolePrefab == null || normal.sqrMagnitude < 0.01f) return;
         var hole = CombatEffectPool.Rent(bulletHolePrefab, point + normal * 0.006f,
             Quaternion.LookRotation(normal) * Quaternion.Euler(0f, 180f, 0f), 3f);
-        hole.transform.SetParent(null);
+        hole.transform.SetParent(surface, true);
     }
 }

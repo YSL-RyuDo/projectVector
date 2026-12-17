@@ -105,7 +105,7 @@ public sealed class ViewCheckPlayer : MonoBehaviour
         return encode[Mathf.RoundToInt(65535*Mathf.Clamp01(value))];
     }
 
-    static void RenderView(Camera camera,Texture2D texture,bool ui)
+    internal static void RenderView(Camera camera,Texture2D texture,bool ui)
     {
         var overlays=FindObjectsByType<Canvas>(FindObjectsSortMode.None)
             .Where(c=>ui && c.isActiveAndEnabled && c.isRootCanvas && c.renderMode==RenderMode.ScreenSpaceOverlay)

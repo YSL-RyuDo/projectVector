@@ -241,7 +241,7 @@ public sealed class TestMapFacilityAuthoring : MapSignGeometry
     }
     // Project only static surfaces along the match scene's sun ray. Store highest
     // occluder per texel, so ramps and raised decks receive the same light-space test.
-    const int Resolution=1024;
+
     static void BakeShade(GameObject map)
     {
         var tex=BakeSun(map,Art+"RangeSun.asset",true);
@@ -253,8 +253,11 @@ public sealed class TestMapFacilityAuthoring : MapSignGeometry
             AssetDatabase.SaveAssetIfDirty(mat);
         }
     }
-    internal static Texture2D BakeSun(GameObject map,string path,bool range=false)
+    internal static Texture2D BakeSun(GameObject map,string path,bool range=false,bool depot=false)
     {
+        int Resolution=depot?2048:1024;
+        var center=depot?new Vector2(100,144):Vector2.zero;
+        float scale=depot?4:8;
         var pixels=new byte[Resolution*Resolution];
         foreach(var filter in map.GetComponentsInChildren<MeshFilter>())
         {
@@ -264,12 +267,15 @@ public sealed class TestMapFacilityAuthoring : MapSignGeometry
                 (!renderer.sharedMaterial || renderer.sharedMaterial.shader.name!="Vector/Environment/Facility")) continue;
             if(!range && (!renderer.sharedMaterial || renderer.sharedMaterial.shader.name.Contains("Decal") ||
                 renderer.sharedMaterial.shader.name.Contains("SpikeZone") || filter.GetComponentInParent<TMPro.TMP_Text>()))continue;
+            if(depot && (filter.GetComponentInParent<PayloadTrainController>() ||
+                filter.GetComponentInParent<LODGroup>() && filter.name.Contains("LOD1") ||
+                filter.transform.parent.name.Contains("Item") || filter.name=="Departure gates"))continue;
             var verts=filter.sharedMesh.vertices;
             var tris=filter.sharedMesh.triangles;
             for(int i=0;i<verts.Length;i++)
             {
                 var p=filter.transform.TransformPoint(verts[i]);
-                verts[i]=new Vector3((p.x-.4195f*p.y+64)*8-.5f,(p.z+.7267f*p.y+64)*8-.5f,p.y);
+                verts[i]=new Vector3((p.x-.4195f*p.y-center.x)*scale+Resolution*.5f-.5f,(p.z+.7267f*p.y-center.y)*scale+Resolution*.5f-.5f,p.y);
             }
             for (int t=0;t<tris.Length;t+=3)
             {

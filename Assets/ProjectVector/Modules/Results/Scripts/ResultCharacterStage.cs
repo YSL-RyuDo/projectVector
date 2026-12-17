@@ -48,7 +48,11 @@ public sealed class ResultCharacterStage : MonoBehaviour
     public int SelectedMap { get; private set; }
     public void SelectMap(string mapName)
     {
-        SelectedMap = string.Equals(mapName, "City", System.StringComparison.OrdinalIgnoreCase) ? 3 : string.Equals(mapName, "Construction", System.StringComparison.OrdinalIgnoreCase) ? 2 : string.Equals(mapName, "Desert", System.StringComparison.OrdinalIgnoreCase) ? 1 : 0;
+        SelectedMap = mapName?.ToLowerInvariant() switch
+        {
+            "desert" => 1, "construction" => 2, "city" => 3, "train" => 4, _ => 0
+        };
+        if (SelectedMap >= maps.Length || !maps[SelectedMap]) SelectedMap = 0;
         for (int i = 0; i < maps.Length; i++) maps[i].SetActive(i == SelectedMap);
     }
     public int SelectedCharacter { get; private set; } = -1;

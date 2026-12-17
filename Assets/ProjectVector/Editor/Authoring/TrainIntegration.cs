@@ -174,6 +174,7 @@ public static class TrainIntegration
             pose.localRotation=Quaternion.LookRotation(target-pose.localPosition);
         }
         var prefab=PrefabUtility.SaveAsPrefabAsset(stage,path);
+        FreightArt.ResultStage(prefab,focus,look);
         var scene=EditorSceneManager.OpenScene("Assets/ProjectVector/Modules/Match/Scenes/Game_TestVersion.unity");
         T Get<T>() where T:Component=>Object.FindFirstObjectByType<T>(FindObjectsInactive.Include);
         var labels=Object.FindObjectsByType<TMP_Text>(FindObjectsInactive.Include,FindObjectsSortMode.None);
@@ -297,6 +298,7 @@ public static class TrainIntegration
         File.WriteAllText(Path.Combine(output,"TrainRoute.generated.h"),export.ToString().Replace("\r\n","\n"));
         Setup(map);
         SetUpFreight(map,output);
+        FreightArt.Dress(map);
         var prefab=PrefabUtility.SaveAsPrefabAsset(map,Target);
         if(!prefab)throw new Exception("Could not bake train");
         scene=EditorSceneManager.OpenScene("Assets/ProjectVector/Modules/Match/Scenes/Game_TestVersion.unity");

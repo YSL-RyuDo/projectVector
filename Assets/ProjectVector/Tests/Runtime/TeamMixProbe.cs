@@ -56,13 +56,14 @@ public sealed class TeamRecording
         }
         Volatile.Write(ref written,offset);
     }
-    public void Frame()
+    public void Frame(Camera live=null)
     {
         double time=AudioSettings.dspTime-start;
         int tick=(int)Math.Round(time*30);
         if(tick<=last)return;
         last=tick;
-        frame.ReadPixels(new Rect(0,0,frame.width,frame.height),0,0,false);
+        if(live)ViewCheckPlayer.RenderView(live,frame,true);
+        else frame.ReadPixels(new Rect(0,0,frame.width,frame.height),0,0,false);
         string file=frameCount.ToString("D5")+".jpg";
         File.WriteAllBytes(Path.Combine(dir,file),frame.EncodeToJPG(93));
         times.WriteLine($"{file}\t{tick}\t{Volatile.Read(ref written)}");

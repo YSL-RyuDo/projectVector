@@ -38,12 +38,7 @@ public sealed class TeamMatchPlaytest : MonoBehaviour
 #if VECTOR_VIEW_CHECK && !UNITY_EDITOR
         if(mode==4)
         {
-            // Hidden players do not always refresh the stage RenderTexture
-            // that the rewards and details canvases sample.
-            var stage=FindFirstObjectByType<ResultCharacterStage>();
-            if(stage && stage.stageCamera && stage.stageCamera.isActiveAndEnabled)stage.stageCamera.Render();
-            var camera=Me ? Me.GetComponent<PlayerCameraController>().PlayerCamera : Camera.main ? Camera.main :
-                Camera.allCameras.FirstOrDefault(c=>!c.targetTexture);
+            var camera=FreightCamera();
             if(!camera)camera=FindObjectsByType<Camera>(FindObjectsInactive.Include,FindObjectsSortMode.None)
                 .FirstOrDefault(c=>!c.targetTexture && c.gameObject.activeInHierarchy);
             if(camera){ViewCheckPlayer.CaptureLiveView(path,camera);return;}
@@ -331,7 +326,10 @@ public sealed class TeamMatchPlaytest : MonoBehaviour
         var end=new WaitForEndOfFrame();
         while(recording!=null){
             yield return end;
-            recording?.Frame();
+            if(mode==4){
+                var cam=FreightCamera();
+                if(cam)recording?.Frame(cam);
+            }else recording?.Frame();
         }
     }
     void AttachMix(Scene scene,LoadSceneMode mode){if(recording!=null)TeamRecording.Attach();}
@@ -435,37 +433,222 @@ public sealed class TeamMatchPlaytest : MonoBehaviour
     }
 #endif
 
+    Camera FreightCamera()
+    {
+        if(Me){
+            var camera=Me.GetComponent<PlayerCameraController>().PlayerCamera;
+            if(camera && (camera.isActiveAndEnabled || !Me.GetComponent<PlayerHP>().IsDead))return camera;
+        }
+        var stage=FindFirstObjectByType<ResultCharacterStage>();
+        if(stage && stage.stageCamera && stage.stageCamera.isActiveAndEnabled)stage.stageCamera.Render();
+        return Camera.main ? Camera.main : Camera.allCameras.FirstOrDefault(c=>!c.targetTexture);
+    }
+
+    void BeginClip(string clip)
+    {
+#if VECTOR_VIEW_CHECK && !UNITY_EDITOR
+        if(Environment.GetEnvironmentVariable("VECTOR_FREIGHT_FILM")!="1")return;
+        recording=new TeamRecording(Path.Combine(root,clip));
+        SceneManager.sceneLoaded+=AttachMix;
+        StartCoroutine(RecordGame());
+#endif
+    }
+    void EndClip()
+    {
+#if VECTOR_VIEW_CHECK && !UNITY_EDITOR
+        if(recording==null)return;
+        SceneManager.sceneLoaded-=AttachMix;
+        var take=recording;recording=null;
+        take.Stop();
+#endif
+    }
+
+    IEnumerator Travel(Vector3 goal,Vector3 look)
+    {
+        float deadline=Time.realtimeSinceStartup+50;
+        var actor=Me;
+        actor.GetComponent<PlayerMovement>().enabled=false;
+        actor.GetComponent<CharacterController>().enabled=false;
+        while(Vector3.Distance(actor.transform.position,goal)>.02f)
+        {
+            Check(Time.realtimeSinceStartup<deadline,"freight travel");
+            var p=Vector3.MoveTowards(actor.transform.position,goal,5*Mathf.Min(.1f,Time.unscaledDeltaTime));
+            actor.transform.position=p;
+            Aim(look);
+            Net.SendMoveState(p.x,p.y,p.z,actor.transform.eulerAngles.y,0,1,false);
+            yield return null;
+        }
+        // Resume production movement and its stationary pose heartbeat.
+        // Hit validation depends on the timestamp of the rendered target.
+        actor.GetComponent<CharacterController>().enabled=true;
+        actor.GetComponent<PlayerMovement>().enabled=true;
+        yield return new WaitForSecondsRealtime(.45f);
+    }
+
+    IEnumerator GunTest(PlayerIdentity target,bool covered,int retries=2)
+    {
+        Physics.SyncTransforms();
+        var camera=Me.GetComponent<PlayerCameraController>().PlayerCamera;
+        var weapon=Me.GetComponent<PlayerItem>().GetCurrentWeapon();
+        var hp=target.GetComponent<PlayerHP>();
+        var center=target.GetComponentsInChildren<HitCollider>()
+            .Where(h=>h.Part==HitPart.Body).Select(h=>h.GetComponent<Collider>())
+            .Where(c=>c && c.enabled && !c.isTrigger).OrderByDescending(c=>c.bounds.size.y).First();
+        var point=center.bounds.center;
+        Check(WeaponShotTrace.FirstHit(new Ray(camera.transform.position,point-camera.transform.position),60,~0,Me,Me.transform,out var hit),"freight shot trace");
+        Stage($"trace cover={covered} first={hit.collider.name} from={Me.transform.position} to={point}");
+        Check(covered ? hit.collider.GetComponentInParent<PayloadTrainController>()!=null :
+            hit.collider.GetComponentInParent<PlayerIdentity>()==target,"freight line of sight");
+        Aim(point);
+        int before=hp.CurrentHP,ammo=weapon.CurrentAmmo;
+        yield return new WaitForSecondsRealtime(.22f);
+        Aim(point);
+        yield return Click();
+        yield return new WaitForSecondsRealtime(.4f);
+        Stage($"shot covered={covered} ammo={ammo}->{weapon.CurrentAmmo} target={target.PlayerId} health={before}->{hp.CurrentHP}");
+        Check(weapon.CurrentAmmo<ammo,"freight weapon fired");
+        if(covered)Check(hp.CurrentHP==before,"freight blocks incoming fire");
+        else if(hp.CurrentHP==before && retries>0)
+            yield return GunTest(target,false,retries-1);
+        else Check(hp.CurrentHP<before,"exposed hit confirmed");
+    }
+
+    IEnumerator FreightCombat(PayloadTrainController train)
+    {
+        team=Me.Team;
+        bool blue=team==0;
+        int lane=Me.SlotIndex;
+        var target=FindObjectsByType<PlayerIdentity>(FindObjectsSortMode.None)
+            .Single(p=>p.PlayerId!=0 && p.Team!=team && p.SlotIndex==lane);
+        var hp=Me.GetComponent<PlayerHP>();
+        var supplies=MatchManager.Instance.TrainHud.pickups;
+        var med=supplies[20].transform.position;med.y=0;
+        Vector3 side=train.LocomotiveA.right*(blue?1:-1);
+        Vector3 center=train.LocomotiveA.position;
+        Vector3 start=lane==0?center+side*4.55f:
+            med+new Vector3(blue?7:1,0,lane==1?1.9f:6.1f);
+        Stage($"encounter team={team} lane={lane} start={start}");
+        yield return Travel(start,lane==0?center+Vector3.up*1.3f:med+Vector3.up);
+        Write(".station","ready");
+        yield return Wait(()=>All(".station"),"all encounter positions",65);
+        yield return Press(Key.Digit2);
+        yield return new WaitForSecondsRealtime(.7f);
+        Aim(target.transform.position+Vector3.up*1.2f);
+        if(lane==0)
+        {
+            center=train.LocomotiveA.position+train.LocomotiveA.forward*2.2f;
+            yield return Travel(center+side*3.12f,center+Vector3.up*1.35f);
+            yield return Wait(()=>train.State==PayloadTrainController.PushState.Contested,"train contested",8);
+            Shot("contest");
+            if(blue)BeginClip("cover");
+            yield return new WaitForSecondsRealtime(1);
+            yield return GunTest(target,true);
+            yield return new WaitForSecondsRealtime(.45f);
+            if(!blue)yield return Travel(center+side*4.55f,center+Vector3.up*1.25f);
+            yield return Wait(()=>train.State==PayloadTrainController.PushState.MovingToB,"moving shield",8);
+            float previous=train.Progress;
+            if(blue){
+                yield return GunTest(target,true);
+                Check(Mathf.Abs(train.Progress-previous)>.3f,"locomotive in motion");
+                Shot("cover");
+            }
+            yield return Wait(()=>train.LocomotiveA.position.x<center.x-9.4f,"clear after train passed",11);
+            Aim(target.transform.position+Vector3.up*1.2f);
+            yield return new WaitForSecondsRealtime(.42f);
+            yield return GunTest(target,false);
+            yield return Wait(()=>hp.CurrentHP<100,"incoming fire after cover",6);
+            yield return new WaitForSecondsRealtime(.8f);
+            Shot("exposed");
+            if(blue){
+                var enemy=target.GetComponent<PlayerHP>();
+                for(int i=0;i<6 && !enemy.IsDead;i++)yield return GunTest(target,false);
+                Check(enemy.IsDead,"confirmed train kill");
+                yield return new WaitForSecondsRealtime(1.2f);
+                Shot("kill");
+            }else{
+                BeginClip("respawn");
+                yield return Wait(()=>hp.IsDead,"train death",14);
+                float died=Time.realtimeSinceStartup;
+                yield return Wait(()=>!hp.IsDead && hp.CurrentHP==hp.MaxHP,"full train respawn",9);
+                float delay=Time.realtimeSinceStartup-died;
+                Stage($"respawn after {delay:F2}s health={hp.CurrentHP}");
+                Check(delay>4.5f && delay<6.5f && Vector3.Distance(Me.transform.position,center)>15,"timed spawn");
+                yield return new WaitForSecondsRealtime(1.8f);
+                Shot("revived");
+            }
+            EndClip();
+        }
+        else
+        {
+            if(!blue && lane==1)BeginClip("healing");
+            yield return new WaitForSecondsRealtime(1);
+            yield return GunTest(target,false);
+            yield return Wait(()=>hp.CurrentHP<100,"received enemy fire",6);
+            if(lane==1){
+                if(blue){
+                    for(int i=0;i<2;i++){
+                        yield return new WaitForSecondsRealtime(.25f);
+                        yield return GunTest(target,false);
+                    }
+                    Write(".volley","done");
+                }else{
+                    yield return Wait(()=>Directory.GetFiles(root,"*.volley").Length==1,"volley complete",12);
+                    yield return new WaitForSecondsRealtime(.6f);
+                    int initial=hp.CurrentHP;
+                    int armor=hp.CurrentBarrier;
+                    Check(initial>0 && initial<100 && supplies[20].activeSelf,"injured, pickup present");
+                    var cam=Me.GetComponent<PlayerCameraController>().PlayerCamera;
+                    var from=cam.transform.rotation;
+                    var look=Quaternion.LookRotation(med+Vector3.up*.32f-cam.transform.position);
+                    for(float t=0;t<1;t+=Time.unscaledDeltaTime*1.55f){
+                        Aim(cam.transform.position+Quaternion.Slerp(from,look,t)*Vector3.forward*3);
+                        yield return null;
+                    }
+                    Aim(med+Vector3.up*.32f);
+                    yield return new WaitForSecondsRealtime(1);
+                    Shot("injured");
+                    yield return Travel(med,med+Vector3.up*.3f);
+                    yield return Wait(()=>!supplies[20].activeSelf && hp.CurrentHP==Mathf.Min(initial+50,hp.MaxHP),"server heal and despawn",6);
+                    Check(hp.CurrentBarrier==armor,"armor preserved");
+                    Stage($"medkit hp={initial}->{hp.CurrentHP} armor={armor}");
+                    Aim(target.transform.position+Vector3.up);
+                    Shot("healed");
+                    yield return new WaitForSecondsRealtime(1.6f);
+                    EndClip();
+                }
+            }
+        }
+        yield return Wait(()=>!supplies[20].activeSelf,"pickup hidden on all clients",20);
+        Write(".combat","pass");
+        yield return Wait(()=>All(".combat"),"all six exchanged fire",45);
+    }
+
     IEnumerator FreightFinish(PayloadTrainController train)
     {
         // As in Position(), only travel is scripted. No client sets the
         // train pose, progress, clock, result, HP, or rewards.
         var actor=Me;
-        bool driver=actor.SlotIndex==0;
         bool blue=actor.Team==0;
-        if(driver)
-        {
-            actor.GetComponent<PlayerMovement>().enabled=false;
-            actor.GetComponent<CharacterController>().enabled=false;
-        }
+        bool driver=actor.SlotIndex==0 && blue;
         var eye=actor.GetComponent<PlayerCameraController>().PlayerCamera;
         foreach(var car in new[]{train.LocomotiveA,train.LocomotiveB})
             Check(car.GetComponentsInChildren<MeshRenderer>().Any(r=>r.enabled && (eye.cullingMask&(1<<r.gameObject.layer))!=0),"locomotive visible to gameplay camera");
-        Stage("approaching freight");
+        yield return FreightCombat(train);
+        if(driver){
+            actor.GetComponent<PlayerMovement>().enabled=false;
+            actor.GetComponent<CharacterController>().enabled=false;
+        }
+        Stage("pushing freight");
         float timeout=Time.realtimeSinceStartup+260;
-        float release=-1;
-        Vector3 parking=Vector3.zero;
-        bool pushed=false;
+        bool pushed=false,filming=false;
         while(train && Round && Round.currentState!=RoundManager.RoundState.GameOver)
         {
             Check(Time.realtimeSinceStartup<timeout,"freight did not reach terminal");
-            if(train.State==PayloadTrainController.PushState.Contested && release<0)
-            {
-                release=Time.realtimeSinceStartup+3;
-                parking=train.LocomotiveA.position-train.LocomotiveA.right*14;
-                Stage("contested");
-                Shot("contest");
+            if(driver && !filming && Mathf.InverseLerp(train.StopDistanceA,train.StopDistanceB,train.Progress)>.978f){
+                filming=true;
+                BeginClip("finish");
             }
-            if(!pushed && release>=0 && train.State==PayloadTrainController.PushState.MovingToB &&
+            if(!pushed && train.State==PayloadTrainController.PushState.MovingToB &&
                 Mathf.InverseLerp(train.StopDistanceA,train.StopDistanceB,train.Progress)>.72f)
             {
                 pushed=true;
@@ -475,16 +658,15 @@ public sealed class TeamMatchPlaytest : MonoBehaviour
             if(driver)
             {
                 var loco=train.LocomotiveA;
-                var target=!blue && release>=0 && Time.realtimeSinceStartup>release ?
-                    parking : loco.position+loco.right*(blue?2.35f:-2.35f);
+                var target=loco.position+loco.right*2.82f+loco.forward*6;
                 var p=Vector3.MoveTowards(actor.transform.position,target,5*Mathf.Min(.12f,Time.unscaledDeltaTime));
                 actor.transform.position=p;
-                if((p-loco.position).sqrMagnitude>1)Aim(loco.position+loco.forward*4+Vector3.up*1.4f);
+                if((p-loco.position).sqrMagnitude>1)Aim(loco.position-loco.forward*4+Vector3.up*1.45f);
                 Net.SendMoveState(p.x,p.y,p.z,actor.transform.eulerAngles.y,0,1,false);
             }
             yield return null;
         }
-        Check(release>=0 && pushed && train && train.State==PayloadTrainController.PushState.ReachedB,"train objective outcome");
+        Check(pushed && train && train.State==PayloadTrainController.PushState.ReachedB,"train objective outcome");
         yield return new WaitForSecondsRealtime(.4f);
         Shot("terminal");
         yield return Wait(()=>SceneManager.GetActiveScene().name=="Result" && MatchResultCache.members.Count==6,"freight settlement",40);
@@ -496,16 +678,21 @@ public sealed class TeamMatchPlaytest : MonoBehaviour
         var sequence=FindFirstObjectByType<ResultVictorySequence>();
         yield return new WaitForSecondsRealtime(3);
         Check(sequence.CurrentPage==ResultVictorySequence.Page.Mvp && sequence.next.interactable,"freight MVP");
+        Check(sequence.characterStage.SelectedMap==4 && sequence.characterStage.maps[4].activeInHierarchy &&
+            !sequence.characterStage.maps[0].activeInHierarchy,"train result stage");
         Shot("mvp");
         sequence.next.onClick.Invoke();
         yield return Wait(()=>sequence.CurrentPage==ResultVictorySequence.Page.Rewards &&
             sequence.FeaturedPlayerId==Net.MyPlayerId,"freight personal rewards",5);
         yield return new WaitForSecondsRealtime(1);
         Shot("rewards");
+        yield return new WaitForSecondsRealtime(1.5f);
         sequence.next.onClick.Invoke();
         yield return Wait(()=>sequence.CurrentPage==ResultVictorySequence.Page.Details,"freight details",5);
         yield return new WaitForSecondsRealtime(.5f);
         Shot("details");
+        yield return new WaitForSecondsRealtime(1.2f);
+        EndClip();
         Write(".result",MatchResultCache.experienceReward.ToString());
         yield return Wait(()=>All(".result"),"all six freight rewards",35);
         FindFirstObjectByType<ResultUI>().OnClickLeave();

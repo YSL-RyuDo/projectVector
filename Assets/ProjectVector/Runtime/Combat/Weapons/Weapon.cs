@@ -710,7 +710,7 @@ public class Weapon : Item
         if (enclosing != null)
         {
             TryHandlePlayerCollider(enclosing, activeShotId, 0, origin);
-            SpawnBulletVisual(direction, origin, -direction, enclosing.GetComponentInParent<PlayerIdentity>() == null);
+            SpawnBulletVisual(direction, origin, -direction, enclosing.GetComponentInParent<PlayerIdentity>() == null, enclosing);
             return;
         }
         bool hasHit = TryGetFirstValidHit(new Ray(origin, direction), weaponData.range, out var hit);
@@ -723,7 +723,7 @@ public class Weapon : Item
                 TryHandlePlayerCollider(hit.collider, activeShotId, 0, hit.point);
         }
         SpawnBulletVisual(direction, target, hasHit ? hit.normal : Vector3.zero,
-            hasHit && hit.collider.GetComponentInParent<PlayerIdentity>() == null && !hit.collider.TryGetComponent<PracticeTargetZone>(out _));
+            hasHit && hit.collider.GetComponentInParent<PlayerIdentity>() == null && !hit.collider.TryGetComponent<PracticeTargetZone>(out _), hasHit ? hit.collider : null);
     }
 
     private Transform ShotOwnerRoot => _playerIdentity != null ? _playerIdentity.transform : transform.root;
@@ -806,12 +806,12 @@ public class Weapon : Item
         return true;
     }
 
-    private void SpawnBulletVisual(Vector3 shootDir, Vector3 targetPoint, Vector3 normal, bool surfaceImpact)
+    private void SpawnBulletVisual(Vector3 shootDir, Vector3 targetPoint, Vector3 normal, bool surfaceImpact, Collider surface)
     {
         if (bulletPrefab == null || firePoint == null) return;
         var bullet = CombatEffectPool.Rent(bulletPrefab, firePoint.position, Quaternion.LookRotation(shootDir));
         var visual = bullet.GetComponent<Bullet>();
-        if (visual != null) visual.InitVisual(targetPoint, normal, surfaceImpact, 1000f);
+        if (visual != null) visual.InitVisual(targetPoint, normal, surfaceImpact, 1000f, surface);
         else Destroy(bullet);
     }
 
