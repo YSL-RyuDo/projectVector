@@ -42095,6 +42095,7 @@ MonoBehaviour:
   - {fileID: 1381213780}
   - {fileID: 1269193129}
   - {fileID: 1604451555}
+  - {fileID: 1833795815}
 --- !u!114 &400796034
 MonoBehaviour:
   m_ObjectHideFlags: 0
@@ -42107,6 +42108,7 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: c480d49fe8c223f448de79626c721aaf, type: 3}
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::PickSelectionPresentation
+  objective: {fileID: 26143771}
   mapLabel: {fileID: 43773797}
   selectionStatus: {fileID: 589738896}
   roleCaption: {fileID: 529418817}
@@ -92277,6 +92279,8 @@ MonoBehaviour:
   m_EditorClassIdentifier: Assembly-CSharp::MatchLoadingPresentation
   mapTitle: {fileID: 1263941801}
   status: {fileID: 1599738860}
+  teamALabel: {fileID: 88874803}
+  teamBLabel: {fileID: 1486664766}
   cards:
   - {fileID: 110656578}
   - {fileID: 1110558812}
@@ -92314,6 +92318,7 @@ MonoBehaviour:
   city: {fileID: 2800000, guid: 17e2c695b1dcd2947a8abfbe63cb4cc9, type: 3}
   construction: {fileID: 2800000, guid: 1e0ad9df7c67a304c8671b95b8138701, type: 3}
   desert: {fileID: 2800000, guid: 5d7d202ed9438c64e88efb7390d2e597, type: 3}
+  train: {fileID: 2800000, guid: 44204d14e2cd0b84aa2b145d49a187a9, type: 3}
 --- !u!114 &784630292
 MonoBehaviour:
   m_ObjectHideFlags: 0
@@ -115282,6 +115287,7 @@ MonoBehaviour:
   - {fileID: 8231130973371251128, guid: 28be3716366de4f45b78a9de43865dcc, type: 3}
   - {fileID: 374692215249890853, guid: 575c8a50d01c1da4a9de34210f9cf4ae, type: 3}
   - {fileID: 8251141965915762059, guid: da166e98cf509c849a55a169f9817675, type: 3}
+  - {fileID: 4041160514390820598, guid: 1bc25c511f07afc40b3e947b1c79f29b, type: 3}
   characterPrefabs:
   - {fileID: 9177276548501388304, guid: 18efd26e582c63a4fb1d607fbeae8ee3, type: 3}
   - {fileID: 635509965751519011, guid: ba14cdd812064cb43850ac0e60266e8b, type: 3}
@@ -163312,6 +163318,7 @@ MonoBehaviour:
   - {fileID: 2800000, guid: 17e2c695b1dcd2947a8abfbe63cb4cc9, type: 3}
   - {fileID: 2800000, guid: 1e0ad9df7c67a304c8671b95b8138701, type: 3}
   - {fileID: 2800000, guid: 5d7d202ed9438c64e88efb7390d2e597, type: 3}
+  - {fileID: 2800000, guid: 44204d14e2cd0b84aa2b145d49a187a9, type: 3}
   feed: {fileID: 105342251}
 --- !u!114 &1448808936
 MonoBehaviour:
@@ -164106,6 +164113,7 @@ Transform:
   - {fileID: 495057318}
   - {fileID: 1269193128}
   - {fileID: 1604451554}
+  - {fileID: 1833795816}
   m_Father: {fileID: 0}
   m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
 --- !u!1 &1455674679
@@ -200525,6 +200533,87 @@ CanvasRenderer:
   m_PrefabAsset: {fileID: 0}
   m_GameObject: {fileID: 1833440091}
   m_CullTransparentMesh: 1
+--- !u!1001 &1833795814
+PrefabInstance:
+  m_ObjectHideFlags: 0
+  serializedVersion: 2
+  m_Modification:
+    serializedVersion: 3
+    m_TransformParent: {fileID: 1455070375}
+    m_Modifications:
+    - target: {fileID: 358431968468859712, guid: f0236e3a4cda1d749aa0a7908f55bf35, type: 3}
+      propertyPath: m_Name
+      value: TrainPickStage
+      objectReference: {fileID: 0}
+    - target: {fileID: 358431968468859712, guid: f0236e3a4cda1d749aa0a7908f55bf35, type: 3}
+      propertyPath: m_IsActive
+      value: 0
+      objectReference: {fileID: 0}
+    - target: {fileID: 7432409070491797303, guid: f0236e3a4cda1d749aa0a7908f55bf35, type: 3}
+      propertyPath: m_LocalPosition.x
+      value: 0
+      objectReference: {fileID: 0}
+    - target: {fileID: 7432409070491797303, guid: f0236e3a4cda1d749aa0a7908f55bf35, type: 3}
+      propertyPath: m_LocalPosition.y
+      value: 0
+      objectReference: {fileID: 0}
+    - target: {fileID: 7432409070491797303, guid: f0236e3a4cda1d749aa0a7908f55bf35, type: 3}
+      propertyPath: m_LocalPosition.z
+      value: 1.5
+      objectReference: {fileID: 0}
+    - target: {fileID: 7432409070491797303, guid: f0236e3a4cda1d749aa0a7908f55bf35, type: 3}
+      propertyPath: m_LocalRotation.w
+      value: 1
+      objectReference: {fileID: 0}
+    - target: {fileID: 7432409070491797303, guid: f0236e3a4cda1d749aa0a7908f55bf35, type: 3}
+      propertyPath: m_LocalRotation.x
+      value: 0
+      objectReference: {fileID: 0}
+    - target: {fileID: 7432409070491797303, guid: f0236e3a4cda1d749aa0a7908f55bf35, type: 3}
+      propertyPath: m_LocalRotation.y
+      value: 0
+      objectReference: {fileID: 0}
+    - target: {fileID: 7432409070491797303, guid: f0236e3a4cda1d749aa0a7908f55bf35, type: 3}
+      propertyPath: m_LocalRotation.z
+      value: 0
+      objectReference: {fileID: 0}
+    - target: {fileID: 7432409070491797303, guid: f0236e3a4cda1d749aa0a7908f55bf35, type: 3}
+      propertyPath: m_LocalEulerAnglesHint.x
+      value: 0
+      objectReference: {fileID: 0}
+    - target: {fileID: 7432409070491797303, guid: f0236e3a4cda1d749aa0a7908f55bf35, type: 3}
+      propertyPath: m_LocalEulerAnglesHint.y
+      value: 0
+      objectReference: {fileID: 0}
+    - target: {fileID: 7432409070491797303, guid: f0236e3a4cda1d749aa0a7908f55bf35, type: 3}
+      propertyPath: m_LocalEulerAnglesHint.z
+      value: 0
+      objectReference: {fileID: 0}
+    m_RemovedComponents: []
+    m_RemovedGameObjects: []
+    m_AddedGameObjects: []
+    m_AddedComponents: []
+  m_SourcePrefab: {fileID: 100100000, guid: f0236e3a4cda1d749aa0a7908f55bf35, type: 3}
+--- !u!1 &1833795815 stripped
+GameObject:
+  m_CorrespondingSourceObject: {fileID: 358431968468859712, guid: f0236e3a4cda1d749aa0a7908f55bf35, type: 3}
+  m_PrefabInstance: {fileID: 1833795814}
+  m_PrefabAsset: {fileID: 0}
+--- !u!4 &1833795816 stripped
+Transform:
+  m_CorrespondingSourceObject: {fileID: 7432409070491797303, guid: f0236e3a4cda1d749aa0a7908f55bf35, type: 3}
+  m_PrefabInstance: {fileID: 1833795814}
+  m_PrefabAsset: {fileID: 0}
+--- !u!4 &1833795817 stripped
+Transform:
+  m_CorrespondingSourceObject: {fileID: 2788957638976389090, guid: f0236e3a4cda1d749aa0a7908f55bf35, type: 3}
+  m_PrefabInstance: {fileID: 1833795814}
+  m_PrefabAsset: {fileID: 0}
+--- !u!4 &1833795818 stripped
+Transform:
+  m_CorrespondingSourceObject: {fileID: 9093452401349150601, guid: f0236e3a4cda1d749aa0a7908f55bf35, type: 3}
+  m_PrefabInstance: {fileID: 1833795814}
+  m_PrefabAsset: {fileID: 0}
 --- !u!1 &1834369075
 GameObject:
   m_ObjectHideFlags: 0
@@ -209933,11 +210022,13 @@ MonoBehaviour:
   - {fileID: 286086334}
   - {fileID: 904686456}
   - {fileID: 418772746}
+  - {fileID: 1833795818}
   endPoses:
   - {fileID: 1001062929}
   - {fileID: 1921919417}
   - {fileID: 720073700}
   - {fileID: 1812619673}
+  - {fileID: 1833795817}
   mapTitle: {fileID: 923707075}
   modeTitle: {fileID: 851350937}
   duration: 3.4

@@ -58,6 +58,7 @@ public partial class SpectatorManager : MonoBehaviour
 
         BuildTargets();
         if (ClientMatchContext.IsObserver && DirectorInput()) return;
+        if (ClientMatchContext.IsObserver) FollowEngagement();
 
         if (targets.Count == 0)
         {
@@ -117,6 +118,7 @@ public partial class SpectatorManager : MonoBehaviour
         {
             var target = targets[i];
             if (target.Team * 3 + target.SlotIndex != slot) continue;
+            AutoFollow = false;
             FreeView = false;
             DirectorStatus = null;
             currentIndex = i;
@@ -192,6 +194,7 @@ public partial class SpectatorManager : MonoBehaviour
 
     public void StopSpectating()
     {
+        AutoFollow=false; focus=0;
         // LateUpdate에서 카메라를 다시 옮기지 못하도록 먼저 종료
         FreeView = false;
         isSpectating = false;
@@ -720,6 +723,7 @@ public partial class SpectatorManager : MonoBehaviour
 
     private void NextTarget()
     {
+        AutoFollow=false;
         BuildTargets();
 
         if (targets.Count == 0)
@@ -748,6 +752,7 @@ public partial class SpectatorManager : MonoBehaviour
 
     private void PrevTarget()
     {
+        AutoFollow=false;
         BuildTargets();
 
         if (targets.Count == 0)

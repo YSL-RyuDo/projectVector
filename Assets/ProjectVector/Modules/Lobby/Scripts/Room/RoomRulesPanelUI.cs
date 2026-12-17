@@ -8,7 +8,8 @@ public enum GameMapId : byte
     TestMap = 0,
     Desert = 1,
     Construction = 2,
-    City = 3
+    City = 3,
+    Train = 4
 }
 
 public class RoomRulesPanelUI : MonoBehaviour
@@ -18,7 +19,7 @@ public class RoomRulesPanelUI : MonoBehaviour
     [SerializeField] private Button testMapButton;
     [SerializeField] private Button desertButton;
     [SerializeField] private Button constructionButton;
-    [SerializeField] private Button cityButton;
+    [SerializeField] private Button cityButton, trainButton;
     [SerializeField] private TMP_Text selectedMapText;
 
     [Header("Selection Colors")]
@@ -51,6 +52,7 @@ public class RoomRulesPanelUI : MonoBehaviour
             constructionButton.onClick.RemoveAllListeners();
             constructionButton.onClick.AddListener(() => OnMapSelected?.Invoke(GameMapId.Construction));
         }
+        if (trainButton) trainButton.onClick.AddListener(() => OnMapSelected?.Invoke(GameMapId.Train));
         if (cityButton != null)
         {
             cityButton.onClick.RemoveAllListeners();
@@ -75,13 +77,15 @@ public class RoomRulesPanelUI : MonoBehaviour
         bool isDesert = string.Equals(mapName, "Desert", StringComparison.OrdinalIgnoreCase);
         bool isConstruction = string.Equals(mapName, "Construction", StringComparison.OrdinalIgnoreCase);
         bool isCity = string.Equals(mapName, "City", StringComparison.OrdinalIgnoreCase);
-        SetButtonSelected(testMapButton, !isDesert && !isConstruction && !isCity);
+        bool train = string.Equals(mapName, "Train", StringComparison.OrdinalIgnoreCase);
+        if(trainButton) SetButtonSelected(trainButton,train);
+        SetButtonSelected(testMapButton, !train && !isDesert && !isConstruction && !isCity);
         SetButtonSelected(desertButton, isDesert);
         SetButtonSelected(constructionButton, isConstruction);
         SetButtonSelected(cityButton, isCity);
 
         if (selectedMapText != null)
-            selectedMapText.text = isCity ? "현재 선택: 도시" : isConstruction ? "현재 선택: 공사장" : isDesert ? "현재 선택: Desert" : "현재 선택: TestMap";
+            selectedMapText.text = train ? "현재 선택: 열차 호송" : isCity ? "현재 선택: 도시" : isConstruction ? "현재 선택: 공사장" : isDesert ? "현재 선택: Desert" : "현재 선택: TestMap";
     }
 
     private void SetButtonSelected(Button button, bool selected)

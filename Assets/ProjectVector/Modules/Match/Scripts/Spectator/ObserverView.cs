@@ -39,8 +39,8 @@ public sealed class ObserverView : MonoBehaviour
         if (!pick.activeSelf)
         {
             pick.SetActive(true);
-            map.text = state.mapName.ToUpperInvariant();
-            int region = state.mapName switch { "City"=>1, "Construction"=>2, "Desert"=>3, _=>0 };
+            map.text = state.mapName=="Train"?"열차 호송":state.mapName.ToUpperInvariant();
+            int region = state.mapName switch { "City"=>1, "Construction"=>2, "Desert"=>3, "Train"=>4, _=>0 };
             panorama.texture = maps[region];
         }
         if (!timerReceived) clock.text = state.remainingSeconds.ToString("00");
@@ -85,6 +85,12 @@ public sealed class ObserverView : MonoBehaviour
 
     public void SetRoles(bool aAttacks)
     {
+        if(MatchManager.Instance && MatchManager.Instance.TrainHud)
+        {
+            roles[0].text="A팀";
+            roles[1].text="B팀";
+            return;
+        }
         roles[0].text = aAttacks ? "공격" : "수비";
         roles[1].text = aAttacks ? "수비" : "공격";
     }
@@ -95,6 +101,7 @@ public sealed class ObserverView : MonoBehaviour
         InGameUIManager.Instance?.EnterObserverMode();
         for (int i=0; i<boardLabels.Length; i++)
             boardLabels[i].text = i%2==0 ? "A팀" : "B팀";
+        if(MatchManager.Instance && MatchManager.Instance.TrainHud)SetRoles(false);
         live.SetActive(true);
         previous = 0;
         next = 0;
@@ -147,6 +154,7 @@ public sealed class ObserverView : MonoBehaviour
         if(!string.IsNullOrEmpty(director.DirectorStatus)) detail.text=director.DirectorStatus;
         if(shortcuts)shortcuts.text=director.FreeView ?
             "WASD 이동   Q/E 높이   휠 줌   Ctrl+7–9 저장   7–9 불러오기   F 복귀   V 패널" :
-            "1–6 선수     Space 팀 전환     좌우 클릭 순환     F 자유 시점     V 패널";
+            director.AutoFollow ? "자동 중계 중    G 해제    1–6 선수    Space 팀 전환    F 자유 시점    V 패널" :
+            "1–6 선수    Space 팀 전환    좌우 클릭    G 자동 중계    F 자유 시점    V 패널";
     }
 }

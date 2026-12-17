@@ -6,9 +6,9 @@ using UnityEngine.UI;
 public sealed class NormalModeMenu : MonoBehaviour
 {
     public GameObject panel;
-    public Button demolitionButton, deathmatchButton;
-    public GameObject demolitionCheck, deathmatchCheck;
-    public Image demolitionBackground, deathmatchBackground;
+    public Button demolitionButton, deathmatchButton, trainButton;
+    public GameObject demolitionCheck, deathmatchCheck, trainCheck;
+    public Image demolitionBackground, deathmatchBackground, trainBackground;
     public TMP_Text selectionText, modeDescription;
     public GamePanelController controller;
     public bool IsOpen => panel && panel.activeSelf;
@@ -18,17 +18,20 @@ public sealed class NormalModeMenu : MonoBehaviour
     {
         demolitionButton.onClick.AddListener(() => controller.SelectNormalVariant(false));
         deathmatchButton.onClick.AddListener(() => controller.SelectNormalVariant(true));
+        trainButton.onClick.AddListener(() => controller.SelectNormalVariant(false,true));
         Close();
     }
     public void Toggle() { if(panel) panel.SetActive(!panel.activeSelf); }
     public void Close() { if(panel) panel.SetActive(false); }
-    public void Select(bool deathmatch)
+    public void Select(bool deathmatch, bool train=false)
     {
-        demolitionCheck.SetActive(!deathmatch); deathmatchCheck.SetActive(deathmatch);
-        demolitionBackground.color=deathmatch?Normal:Selected;
+        trainCheck.SetActive(train);
+        trainBackground.color=train?Selected:Normal;
+        demolitionCheck.SetActive(!deathmatch && !train); deathmatchCheck.SetActive(deathmatch);
+        demolitionBackground.color=deathmatch||train?Normal:Selected;
         deathmatchBackground.color=deathmatch?Selected:Normal;
-        if(modeDescription)modeDescription.text=deathmatch?"6인 개인전 · 30킬 또는 5분":"3대3 팀 전투";
-        if(selectionText) selectionText.text=deathmatch?"데스매치 · 6인 개인전":"일반 폭파 · 3대3";
+        if(modeDescription)modeDescription.text=train?"3대3 호송 · 15분":deathmatch?"6인 개인전 · 30킬 또는 5분":"3대3 팀 전투";
+        if(selectionText) selectionText.text=train?"열차 호송 · 3대3":deathmatch?"데스매치 · 6인 개인전":"일반 폭파 · 3대3";
     }
     void Update()
     {

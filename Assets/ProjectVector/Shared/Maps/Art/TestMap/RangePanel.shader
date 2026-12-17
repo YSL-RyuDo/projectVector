@@ -66,6 +66,13 @@ Shader "Vector/Environment/Range Panel"
                     paint = lerp(paint, _Accent.rgb, 1-smoothstep(.13,.15,abs(band-.77)));
                     float slot = step(4.68,band)*step(band,4.79)*step(.07,local.x)*step(local.x,.29);
                     paint = lerp(paint, _Accent.rgb, slot);
+                    // Recessed service hatch and latch in alternating wall modules.
+                    float2 hatch=abs(float2(frac((along+2.5)/9)*9-4.5,band-1.36));
+                    float frame=max(hatch.x-.32,hatch.y-.38);
+                    float width=max(.001,max(aa.x,aa.y));
+                    float outline=saturate((.012-abs(frame))/width+.5)*saturate(.034/width);
+                    paint=lerp(paint,_Trim.rgb,.18*saturate(-frame/width)+.62*outline);
+                    if(hatch.x<.10 && hatch.y<.028)paint=lerp(paint,_Trim.rgb,.65*saturate(.08/width));
                     // Flush ventilation grilles in alternate upper service bays.
                     float2 d = abs(float2(frac((along-1.5)/12+.5)*12-6,band-4.235));
                     float2 border = saturate((float2(.98,.25)-d)/aa+.5);
@@ -83,6 +90,9 @@ Shader "Vector/Environment/Range Panel"
                     float ramp = smoothstep(.003,.015,1-abs(n.y));
                     float tread = smoothstep(.79,.86,frac(p.y*6));
                     paint *= 1 - ramp*(.12+.22*tread);
+                    // Anti-slip diamond embossing on the ramps only; fade before aliasing.
+                    float2 rib=abs(frac(float2(uv.x+uv.y,uv.x-uv.y)*8)-.5);
+                    paint*=1+.105*ramp*saturate(1-24*max(aa.x,aa.y))*(1-smoothstep(.02,.12,min(rib.x,rib.y)));
                     // Recessed corner screws and brushed, raised deck lips.
                     float stud=length(edge-.13);
                     paint*=1-.42*(1-smoothstep(.018,.032,stud))*saturate(.035/max(.001,max(aa.x,aa.y)));

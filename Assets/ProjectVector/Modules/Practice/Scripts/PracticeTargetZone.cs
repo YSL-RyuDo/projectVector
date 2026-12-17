@@ -21,7 +21,7 @@ public sealed class PracticeTargetZone : MonoBehaviour
     public void Hit(int damage,int shotId,int generation,Vector3? point=null)
     {
         if(generation!=spawner.Generation || !spawner.Running || spawner.Paused) return;
-        if (damage > 0 && (!spawner.headOnly || isHead)) ShotFeedback.Spark(point ?? transform.position, transform);
+        if (damage > 0 && (!spawner.headOnly || isHead)) ShotFeedback.Spark(point ?? transform.position, transform, isHead);
         if(spawner.RegisterDamage(damage,isHead?1:isLegs?2:0,shotId)) spawner.enemyObject.SetActive(false);
     }
 }

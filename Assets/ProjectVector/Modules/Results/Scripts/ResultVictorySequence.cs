@@ -152,8 +152,16 @@ public sealed class ResultVictorySequence : MonoBehaviour
                 if(Input.GetKeyDown(KeyCode.Escape)){ HideRoute();return; }
                 float seconds=MomentTrail.Best[MomentTrail.Count-1].time-MomentTrail.Best[0].time;
                 if(Input.GetKeyDown(KeyCode.Space)){paused=!paused;PlaybackLabels();}
-                if(Input.GetKeyDown(KeyCode.LeftArrow))ReplayClip(-1);
-                if(Input.GetKeyDown(KeyCode.RightArrow))ReplayClip(1);
+                int direction=(Input.GetKeyDown(KeyCode.RightArrow)?1:0)-(Input.GetKeyDown(KeyCode.LeftArrow)?1:0);
+                if(direction!=0)
+                {
+                    if(Input.GetKey(KeyCode.LeftShift) || Input.GetKey(KeyCode.RightShift))
+                    {
+                        route.elapsed=Mathf.Clamp(route.elapsed+.5f*direction,0,seconds);
+                        route.SetVerticesDirty();
+                    }
+                    else ReplayClip(direction);
+                }
                 if(!paused)
                 {
                     route.elapsed=(route.elapsed+Time.unscaledDeltaTime*(slow?.5f:1f))%(seconds+1.25f);

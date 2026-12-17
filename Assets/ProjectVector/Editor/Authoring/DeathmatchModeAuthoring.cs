@@ -35,7 +35,7 @@ public static class DeathmatchModeAuthoring
         if(menu.panel) Object.DestroyImmediate(menu.panel);
         var normalRect=(RectTransform)normal.transform; Canvas.ForceUpdateCanvases();
         float width=Mathf.Max(220,normalRect.rect.width);
-        var panel=Rect("NormalModeDropdown",normal.transform,Vector2.zero,Vector2.up,new Vector2(0,-3),new Vector2(width,150));
+        var panel=Rect("NormalModeDropdown",normal.transform,Vector2.zero,Vector2.up,new Vector2(0,-3),new Vector2(width,226));
         Image(panel,new Color(.08f,.085f,.095f));
         var font=normal.GetComponentInChildren<TMP_Text>(true).font;
         Button Row(string name,string title,string count,string type,int index,out GameObject check,out Image background)
@@ -49,12 +49,13 @@ public static class DeathmatchModeAuthoring
             Label("Title",row,font,title,new Vector2(27,-6),new Vector2(width-35,31),23,new Color(.9f,.9f,.91f));
             var badge=Rect("PlayerCount",row,Vector2.up,Vector2.up,new Vector2(27,-41),new Vector2(42,23));Image(badge,new Color(.58f,.59f,.58f));
             Label("Text",badge,font,count,new Vector2(3,0),new Vector2(39,23),16,new Color(.1f,.11f,.12f));
-            var kind=Rect("ModeType",row,Vector2.up,Vector2.up,new Vector2(75,-41),new Vector2(54,23));Image(kind,index==0?new Color(.26f,.35f,.56f):new Color(.6f,.24f,.28f));
+            var kind=Rect("ModeType",row,Vector2.up,Vector2.up,new Vector2(75,-41),new Vector2(54,23));Image(kind,index==2?new Color(.12f,.46f,.44f):index==0?new Color(.26f,.35f,.56f):new Color(.6f,.24f,.28f));
             Label("Text",kind,font,type,new Vector2(4,0),new Vector2(50,23),16,Color.white);
             check=marker.gameObject;return button;
         }
         menu.deathmatchButton=Row("Deathmatch","데스매치","6인","개인전",0,out menu.deathmatchCheck,out menu.deathmatchBackground);
         menu.demolitionButton=Row("Demolition","일반 폭파","3v3","전술",1,out menu.demolitionCheck,out menu.demolitionBackground);
+        menu.trainButton=Row("Train","열차 호송","3v3","호송",2,out menu.trainCheck,out menu.trainBackground);
         menu.panel=panel.gameObject;menu.controller=game;
         menu.modeDescription=Object.FindObjectsByType<TMP_Text>(FindObjectsInactive.Include,FindObjectsSortMode.None).FirstOrDefault(t=>t.text=="3대3 팀 전투" || t.text=="6인 개인전 · 30킬 또는 5분");
         var old=start.transform.Find("SelectedNormalMode");if(old)Object.DestroyImmediate(old.gameObject);

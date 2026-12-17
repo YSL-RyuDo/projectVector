@@ -102,6 +102,16 @@ public class PlayerMovement : MonoBehaviour
     private Coroutine _serverStunCoroutine;
     public bool IsServerStunned => _isServerStunned;
     private float _externalSpeedMultiplier = 1f;
+    private PlayerIdentity trainIdentity;
+    private float TrainSpeed()
+    {
+        var match=MatchManager.Instance;
+        if(!match || !match.TrainHud)return 1f;
+        if(!trainIdentity)trainIdentity=GetComponent<PlayerIdentity>();
+        if(!trainIdentity || trainIdentity.Team>1 || trainIdentity.SlotIndex>=3)return 1f;
+        int slot=trainIdentity.Team*3+trainIdentity.SlotIndex;
+        return (match.TrainHud.BoostedSlots & (1<<slot))!=0?2f:1f;
+    }
 
     private int _swampSlowCount = 0;
     private float _swampSlowMultiplier = 1f;
@@ -1119,7 +1129,7 @@ public class PlayerMovement : MonoBehaviour
             1f - (1f / weaponWeight);
 
         currentMoveSpeed =
-            (_speed * _externalSpeedMultiplier * _swampSlowMultiplier) -
+            (_speed * _externalSpeedMultiplier * _swampSlowMultiplier * TrainSpeed()) -
             weaponPenalty;
 
         currentMoveSpeed =

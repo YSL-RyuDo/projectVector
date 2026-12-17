@@ -262,6 +262,20 @@ public class PayloadTrainController : MonoBehaviour
         progress = Mathf.Clamp(progress, minStop, maxStop);
     }
 
+    public bool Online { get; set; }
+    public Transform LocalPassenger { get; set; }
+    readonly List<PassengerInfo> riders=new List<PassengerInfo>(6);
+    private float onlinePosition;
+    private bool received;
+    public void ReceivePosition(float fraction, PushState motion)
+    {
+        if(!Online)return;
+        onlinePosition=Mathf.Clamp01(fraction);
+        currentState=motion;
+        isMoving=motion==PushState.MovingToA || motion==PushState.MovingToB;
+        received=true;
+    }
+
     private void Update()
     {
         Transform head = LocomotiveA;
@@ -272,10 +286,17 @@ public class PayloadTrainController : MonoBehaviour
         List<PassengerInfo> passengers = CollectRidingPassengers();
 
         // 밀기 모드 로직 갱신
-        UpdatePushMovement();
+        if(!Online)UpdatePushMovement();
+        else if(received)
+        {
+            float target=Mathf.Lerp(stopDistA,stopDistB,onlinePosition);
+            progress=Mathf.Abs(progress-target)>1 ? target :
+                Mathf.MoveTowards(progress,target,moveSpeed*Time.deltaTime*1.1f);
+        }
 
         // 기차 머리들 및 화물칸 위치/회전 갱신
-        UpdateTrainFormation(false);
+        // Online car rotations follow the same path tangent as server collision.
+        UpdateTrainFormation(Online);
 
         // 탑승자 위치 동기화
         if (isMoving && passengers.Count > 0)
@@ -550,7 +571,20 @@ public class PayloadTrainController : MonoBehaviour
     // 탑승자 수집
     private List<PassengerInfo> CollectRidingPassengers()
     {
-        List<PassengerInfo> list = new List<PassengerInfo>();
+        var list=riders;
+        list.Clear();
+        if(Online)
+        {
+            // Remote actors already include the platform delta in their snapshots.
+            if(!isMoving || !LocalPassenger)return list;
+            var car=GetRiddenCar(LocalPassenger);
+            if(car)list.Add(new PassengerInfo
+            {
+                player=LocalPassenger, car=car, prevCarPos=car.position, prevCarRot=car.rotation,
+                cc=LocalPassenger.GetComponent<CharacterController>(), rb=LocalPassenger.GetComponent<Rigidbody>()
+            });
+            return list;
+        }
 
         CollectPassengersForTag(playerATag, list);
         CollectPassengersForTag(playerBTag, list);
@@ -596,7 +630,7 @@ public class PayloadTrainController : MonoBehaviour
         Vector3 rayOrigin = target.position + Vector3.up * 0.2f;
         float rayLength = groundCheckDistance + 0.2f;
 
-        if (Physics.Raycast(rayOrigin, Vector3.down, out RaycastHit hit, rayLength, trainLayer))
+        if (Physics.Raycast(rayOrigin, Vector3.down, out RaycastHit hit, rayLength, trainLayer.value==0 ? Physics.DefaultRaycastLayers : trainLayer.value, QueryTriggerInteraction.Ignore))
         {
             if (locomotiveA != null && (hit.transform == locomotiveA || hit.transform.IsChildOf(locomotiveA)))
                 return locomotiveA;

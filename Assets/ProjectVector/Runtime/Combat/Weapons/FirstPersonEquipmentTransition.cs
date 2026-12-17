@@ -1,5 +1,6 @@
 using System;
 using UnityEngine;
+using UnityEngine.InputSystem;
 
 // Move the complete authored viewmodel, including both hands and held props.
 // Restore before other pose writers so switching never accumulates an offset.
@@ -18,7 +19,63 @@ public sealed class FirstPersonEquipmentTransition : MonoBehaviour
     public bool Busy { get; private set; }
     bool Local => PracticePlayerContext.For(this)!=null ||
         (NetworkManager.Instance && GetComponent<PlayerIdentity>()?.PlayerId==NetworkManager.Instance.MyPlayerId);
-    void Awake()=>inventory=GetComponent<PlayerItem>();
+    PlayerMovement movement;
+    PlayerCameraController cameras;
+    float stepPhase, stepWeight, airTime, landing, inspectStart=-10;
+    void Awake()
+    {
+        inventory=GetComponent<PlayerItem>();
+        cameras=GetComponent<PlayerCameraController>();
+        movement=GetComponent<PlayerMovement>();
+    }
+
+    // The root pose is restored before input and raycasts. Never move the camera
+    // or either hand independently, even when the player interrupts inspection.
+    void ApplyHandling(Weapon weapon)
+    {
+        var lens=cameras ? cameras.PlayerCamera : null;
+        if(!lens || !movement || !weapon || !weapon.Data || weapon.IsAiming ||
+           inventory.IsReloading || weapon.Data.weaponType==WeaponData.WeaponType.Knife ||
+           ReportUI.OverlayBlocked || (SpectatorManager.Instance && SpectatorManager.Instance.IsSpectating))
+        {
+            ResetHandling();
+            return;
+        }
+        bool grounded=movement.GetIsGrounded();
+        float dt=Time.deltaTime;
+        if(!grounded) airTime+=dt;
+        else
+        {
+            if(airTime>.12f) landing=Mathf.Min(1,airTime*1.6f);
+            airTime=0;
+        }
+        float speed=grounded ? Mathf.Min(movement.PlanarSpeed,6f) : 0;
+        stepWeight=Mathf.MoveTowards(stepWeight,Mathf.Clamp01(speed/5f),dt*8);
+        stepPhase=Mathf.Repeat(stepPhase+speed*dt*3.6f,Mathf.PI*2);
+        landing=Mathf.MoveTowards(landing,0,dt*5);
+        if(Keyboard.current!=null && Keyboard.current.yKey.wasPressedThisFrame &&
+            GameplayActionPolicy.CanAct(this,GameplayAction.WeaponChange))
+            inspectStart=Time.time;
+        if(Time.time-inspectStart<1.64f && (VectorInput.Held("Fire") || VectorInput.Held("Aim") ||
+            !GameplayActionPolicy.CanAct(this,GameplayAction.WeaponChange))) inspectStart=-10;
+        float elapsed=Time.time-inspectStart;
+        float reveal=Mathf.SmoothStep(0,1,elapsed/.32f)*Mathf.SmoothStep(1,0,(elapsed-1.28f)/.36f);
+        if(stepWeight+landing+reveal<=0)return;
+        float sway=stepWeight*Mathf.Sin(stepPhase);
+        float roll=Mathf.Lerp(-17,-5,Mathf.SmoothStep(0,1,(elapsed-.45f)/.7f));
+        basePosition=model.localPosition;
+        baseRotation=model.localRotation;
+        applied=true;
+        var axis=lens.transform;
+        var offset=new Vector3(.008f*sway-.052f*reveal,
+            -.007f*stepWeight*Mathf.Abs(Mathf.Sin(stepPhase))-.032f*landing+.032f*reveal,-.018f*reveal);
+        // Pivot around the grip region so long barrels stay in the frame.
+        if(reveal>0)
+            model.RotateAround(axis.position+axis.forward*.37f,axis.up,-32*reveal);
+        model.RotateAround(axis.position,axis.forward,roll*reveal-.58f*sway);
+        model.position+=axis.rotation*offset;
+    }
+    void ResetHandling(){stepWeight=landing=airTime=0;inspectStart=-10;}
     public void Request(int slot,Action change)
     {
         if(!model || !Local){change();return;}
@@ -60,7 +117,12 @@ public sealed class FirstPersonEquipmentTransition : MonoBehaviour
             {drawing=true;started=Time.time;Busy=true;target=observed;}
         }
         wasVisible=visible;
-        if(!Busy)return;
+        if(!Busy)
+        {
+            ApplyHandling(visible && !(device && device.IsCarryingDevice) ? inventory.GetCurrentWeapon() : null);
+            return;
+        }
+        ResetHandling();
         float fraction=drawing?1-Mathf.SmoothStep(0,1,(Time.time-started)/DrawTime):Mathf.SmoothStep(0,1,(Time.time-started)/StowTime);
         basePosition=model.localPosition;baseRotation=model.localRotation;applied=true;
         var camera=GetComponent<PlayerCameraController>()?.PlayerCamera;
@@ -68,5 +130,5 @@ public sealed class FirstPersonEquipmentTransition : MonoBehaviour
         model.localRotation=baseRotation*Quaternion.Euler(10*fraction,0,0);
     }
     public void Cancel(){Restore();Busy=false;drawing=false;commit=null;target=-1;}
-    void OnDisable()=>Cancel();
+    void OnDisable(){Cancel();ResetHandling();}
 }

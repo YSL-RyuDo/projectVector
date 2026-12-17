@@ -170,6 +170,18 @@ public sealed class ViewCheckPlayer : MonoBehaviour
         }
     }
 
+    internal static void CaptureLiveView(string file,Camera camera)
+    {
+        var frame=new Texture2D(Screen.width,Screen.height,TextureFormat.RGB24,false);
+        try
+        {
+            RenderView(camera,frame,true);
+            Require(HasImage(frame),"blank live frame "+file);
+            File.WriteAllBytes(file,frame.EncodeToPNG());
+        }
+        finally { Destroy(frame); }
+    }
+
     static void Shot(string key,Camera observer=null)
     {
         var screenshot=ScreenCapture.CaptureScreenshotAsTexture();
@@ -686,6 +698,20 @@ public sealed class ViewCheckPlayer : MonoBehaviour
         {
             yield return SpatialMixCapture.Check(output);
             Debug.Log("VIEWS audio only errors="+errors);
+            Application.Quit(errors==0?0:2);
+            yield break;
+        }
+        if(Environment.GetCommandLineArgs().Contains("-practice-test"))
+        {
+            yield return CheckPractice();
+            Debug.Log("VIEWS Practice errors="+errors);
+            Application.Quit(errors==0?0:2);
+            yield break;
+        }
+        if(Environment.GetCommandLineArgs().Contains("-train-test"))
+        {
+            yield return CheckTrain();
+            Debug.Log("VIEWS Train errors="+errors);
             Application.Quit(errors==0?0:2);
             yield break;
         }
@@ -1513,6 +1539,160 @@ public sealed class ViewCheckPlayer : MonoBehaviour
         Require(false,"Dye missing "+model.name+" "+palette);
     }
 
+    IEnumerator CheckPractice()
+    {
+        yield return SceneManager.LoadSceneAsync("WeaponTest");
+        yield return null;
+        var range=FindFirstObjectByType<PracticeRangeController>();
+        range.persistRecords=false;
+        range.loadout.SelectCharacter(1);
+        while(range.loadout.Switching)yield return null;
+        range.loadout.EquipWeapon(Array.FindIndex(range.loadout.weapons,gun=>gun && gun.weaponId==range.rifle.weaponId));
+        range.loadout.Confirm();
+        yield return new WaitForSecondsRealtime(1);
+        var s=range.spawner;
+        s.headOnly=true;
+        s.realisticHealth=true;
+        range.SetMode(0);
+        range.FreePractice();
+        s.Advance(2);
+        s.Advance(.2f);
+        s.RecordShot();s.RegisterDamage(5,0,1);
+        Require(s.FirstHits==0,"Head-only ignores body");
+        s.RecordShot();s.RegisterDamage(5,1,2);
+        s.Advance(.1f);
+        s.RecordShot();s.RegisterDamage(5,1,3);
+        Require(s.FirstHits==1 && Mathf.Abs(s.MeanFirstHit-.2f)<.001f,"First hit once per target");
+        s.RecordShot();s.RegisterDamage(1000,1,4);
+        s.Advance(3);s.Advance(3);s.Advance(.1f);
+        s.RecordShot();s.RegisterDamage(5,1,5);
+        Require(s.FirstHits==2 && Mathf.Abs(s.MeanFirstHit-.15f)<.001f && Mathf.Abs(s.BestFirstHit-.1f)<.001f,"First hit mean and fastest");
+        view=range.player.GetComponent<PlayerCameraController>().PlayerCamera;
+        yield return new WaitForEndOfFrame();
+        Shot("Practice");
+        var grip=range.player.GetComponent<FirstPersonEquipmentTransition>();
+        Require(grip && grip.model,"Practice weapon rig");
+        typeof(FirstPersonEquipmentTransition).GetField("inspectStart",Private).SetValue(grip,Time.time-.5f);
+        yield return null;
+        yield return new WaitForEndOfFrame();
+        Shot("Inspect");
+        Require(Get<bool>(grip,"applied"),"Inspect pose");
+        range.Retry();
+        Require(s.FirstHits==0 && s.BestFirstHit==0,"Practice reset");
+    }
+
+    IEnumerator CheckTrain()
+    {
+        yield return SceneManager.LoadSceneAsync("Lobby");
+        yield return null;
+        var lobby=LobbyManager.Instance;
+        lobby.Profile.OnRecvLobbyEnter("Preview",1,0,100,0,0,0);
+        lobby.Navigation.SelectLobbyMainMenu(LobbyMainMenu.Game);
+        var menu=FindFirstObjectByType<NormalModeMenu>(FindObjectsInactive.Include);
+        var game=menu.controller;
+        view=Get<Camera>(lobby.Lobby,"lobbyCamera");
+        game.OnClickNormalGameButton();
+        Require(menu.IsOpen && menu.trainButton.isActiveAndEnabled,"Freight row");
+        menu.trainButton.onClick.Invoke();
+        Require(game.SelectedQueueId==4 && !menu.IsOpen && menu.trainCheck.activeSelf,"Freight selection");
+        yield return new WaitForSecondsRealtime(.6f);
+        game.OnClickNormalGameButton();
+        yield return new WaitForEndOfFrame();
+        Shot("TrainQueue");
+        menu.deathmatchButton.onClick.Invoke();
+        Require(game.SelectedQueueId==3 && menu.deathmatchCheck.activeSelf,"Deathmatch selection");
+        game.OnClickNormalGameButton();
+        menu.demolitionButton.onClick.Invoke();
+        Require(game.SelectedQueueId==0 && menu.demolitionCheck.activeSelf,"Demolition selection");
+        var rules=FindFirstObjectByType<RoomRulesPanelUI>(FindObjectsInactive.Include);
+        Require(rules && Get<Button>(rules,"trainButton"),"Train rules link");
+        var parents=rules.GetComponentsInParent<Transform>(true);
+        for(int i=parents.Length-1;i>=1;--i) parents[i].gameObject.SetActive(true);
+        rules.Show("Train");
+        yield return new WaitForEndOfFrame();
+        view=Get<Camera>(LobbyManager.Instance.Lobby,"lobbyCamera");
+        Shot("TrainRules");
+        GameMapId selected=GameMapId.TestMap;
+        rules.OnMapSelected=map=>selected=map;
+        Get<Button>(rules,"trainButton").onClick.Invoke();
+        Require(selected==GameMapId.Train,"Train map id");
+        yield return SceneManager.LoadSceneAsync("Game_TestVersion");
+        yield return null;
+        var match=MatchManager.Instance;
+        yield return match.PrepareMap("Train");
+        Require(match.MapPrepared,"Train loaded");
+        var roster=new GameAllReadyData {mapName="Train",roomId=11,prepareSeconds=10};
+        for(int i=0;i<6;i++)roster.members.Add(new GameReadyMemberData{
+            playerId=(uint)(i+1),userId="check"+i,nickname="check"+i,team=(byte)(i/3),slotIndex=(byte)(i%3),characterId=i%3});
+        match.OnRecvGameAllReady(roster);
+        yield return new WaitForSecondsRealtime(3);
+        view=Get<PlayerCameraController>(match,"localPlayerCameraController").PlayerCamera;
+        var train=FindFirstObjectByType<PayloadTrainController>();
+        Require(train && train.Online && match.TrainHud,"Online train");
+        var net=typeof(NetworkManager).GetMethod("HandlePacket",Private);
+        void Frame(uint seq,float progress,byte stage,byte motion,byte winner=255)
+        {
+            var bytes=new byte[32];bytes[0]=11;
+            BitConverter.GetBytes(seq).CopyTo(bytes,4);
+            BitConverter.GetBytes(progress).CopyTo(bytes,8);
+            BitConverter.GetBytes(stage==0?10f:stage==1?900f:stage==2?3f:0f).CopyTo(bytes,12);
+            BitConverter.GetBytes(stage==3?1f:stage==0?0f:.43f).CopyTo(bytes,16);
+            if(stage==1){bytes[27]=1;bytes[31]=1;}
+            bytes[24]=stage;bytes[25]=motion;bytes[26]=winner;
+            net.Invoke(NetworkManager.Instance,new object[]{(ushort)450,bytes});
+        }
+        Require(RoundManager.Instance && RoundManager.Instance.IsBuyPhase,"Train buy phase");
+        Frame(1,.5f,0,0);
+        if(StorePanelUI.Instance && StorePanelUI.Instance.IsOpen())StorePanelUI.Instance.Close();
+        yield return new WaitForEndOfFrame();
+        var gates=train.GetComponentInParent<MapInfo>().barriers;
+        Require(gates && gates.activeInHierarchy && match.TrainHud.pickups.Length==26,"Train gates and supplies");
+        var countdown=Get<TMPro.TMP_Text>(match.TrainHud,"prepCountdownText");
+        Require(countdown.text=="10" && countdown.textInfo.characterCount==2 && countdown.textInfo.characterInfo[0].isVisible,"Train visible countdown");
+        Shot("TrainPrep");
+        RoundManager.Instance.OnServerPrepareFinished();
+        Frame(2,.55f,1,2);
+        Frame(1,.5f,0,0);
+        yield return new WaitForSecondsRealtime(.35f);
+        Require(train.State==PayloadTrainController.PushState.MovingToB &&
+            Mathf.Abs(Mathf.InverseLerp(train.StopDistanceA,train.StopDistanceB,train.Progress)-.55f)<.001f,"Train sync");
+        yield return new WaitForEndOfFrame();
+        Require(!gates.activeInHierarchy && !match.TrainHud.pickups[0].activeSelf && match.TrainHud.BoostedSlots==1,"Train departure and supplies");
+        Shot("TrainLive");
+        Require(MiniMapCamera.Instance.TacticalPlan.name=="Train","Train plan");
+        MiniMapManager.Instance.ToggleMiniMap();
+        yield return null;
+        yield return new WaitForEndOfFrame();
+        Shot("TrainMap");
+        MiniMapManager.Instance.ToggleMiniMap();
+        var eye=train.LocomotiveA.position;
+        var lens=new GameObject("Track survey").AddComponent<Camera>();
+        lens.transform.position=eye+new Vector3(12,9,12);
+        lens.transform.LookAt(eye);
+        Shot("TrainTrack",lens);
+        Destroy(lens.gameObject);
+        Frame(3,.31f,1,1);
+        yield return null;
+        yield return new WaitForEndOfFrame();
+        Shot("TrainB");
+        Frame(4,.31f,2,3);
+        yield return null;
+        yield return new WaitForEndOfFrame();
+        Shot("TrainOvertime");
+        var revive=new byte[28];revive[0]=11;revive[4]=1;
+        BitConverter.GetBytes(180f).CopyTo(revive,16);
+        BitConverter.GetBytes(174.0715f).CopyTo(revive,8);
+        BitConverter.GetBytes(189.8305f).CopyTo(revive,12);
+        net.Invoke(NetworkManager.Instance,new object[]{(ushort)451,revive});
+        yield return new WaitForSecondsRealtime(.45f);
+        var inventory=Get<Transform>(match,"localPlayerTransform").GetComponent<PlayerItem>();
+        Require(inventory.GetCurrentWeapon() && inventory.GetCurrentWeapon().Data.weaponId==0,"Train respawn pistol");
+        Frame(5,1,3,5,0);
+        yield return new WaitForEndOfFrame();
+        Require(!RoundManager.Instance.CanAttack && train.State==PayloadTrainController.PushState.ReachedB,"Train settled");
+        Shot("TrainEnd");
+    }
+
     IEnumerator CheckArms()
     {
         yield return SceneManager.LoadSceneAsync("Lobby");
@@ -1592,6 +1772,26 @@ public sealed class ViewCheckPlayer : MonoBehaviour
             Shot("SerinArm"+style,view);
         }
         Debug.Log("VIEWS Controller arm styles verified");
+        var gun=local.GetComponent<PlayerItem>().GetCurrentWeapon();
+        Require(gun && gun.Data,"Active weapon");
+        var data=gun.Data;
+        float rest=Weapon.MovementSpread(data,false,0,5,true);
+        float walk=Weapon.MovementSpread(data,false,2,5,true);
+        float run=Weapon.MovementSpread(data,false,5,5,true);
+        Require(rest==data.hipFireSpread && walk>rest && run>walk &&
+            Weapon.MovementSpread(data,false,0,5,false)>=run,"Movement spread");
+        Debug.Log($"VIEWS spread {data.name} {rest} {walk} {run}");
+        var report=ReportUI.Instance;
+        Require(report,"Combat report");
+        report.Open();
+        report.ApplyData(new List<CombatReportRawEntry> {
+            new CombatReportRawEntry{opponentId=4,nickname="QA3",hpDamage=63,barrierDamage=25,bodyHits=2,sourceId=8},
+            new CombatReportRawEntry{opponentId=4,nickname="QA3",hpDamage=100,barrierDamage=50,headHits=1,sourceId=9,direction=1}
+        },4,false);
+        Require(Get<TMPro.TextMeshProUGUI>(report,"damageSummaryText").text.Contains("63"),"HP breakdown");
+        yield return new WaitForEndOfFrame();
+        Shot("Report");
+        report.CloseAndReset();
         var fx=CombatMoments.Instance;
         var hp=local.GetComponentInChildren<PlayerHP>(true);
         Reply("HandleRoundTimer",new byte[]{39,0});
@@ -1657,8 +1857,10 @@ public sealed class ViewCheckPlayer : MonoBehaviour
         fx.Death(4,2,1,0);
         fx.Death(4,3,1,0);
         yield return new WaitForSecondsRealtime(.4f);
+        MomentTrail.MarkCombat(true);
         fx.Death(1,4,0,1);
         yield return new WaitForSecondsRealtime(.55f);
+        MomentTrail.MarkCombat(false);
         fx.Death(1,5,0,1);
         yield return new WaitForSecondsRealtime(.42f);
         Require(hp.CurrentHP==18 && fx.lowHealth.enabled && fx.callout.text.Contains("1 대 1"),"Low health and duel");
@@ -1670,6 +1872,8 @@ public sealed class ViewCheckPlayer : MonoBehaviour
         fx.ResetRound();
         yield return new WaitForSecondsRealtime(.5f);
         fx.Death(1,4,0,1);
+        Require(MomentTrail.Best.Take(MomentTrail.Count).Any(p=>p.fired) &&
+            MomentTrail.Best.Take(MomentTrail.Count).Any(p=>p.damaged),"Replay combat cues");
         Require(MomentTrail.Available>=2 && MomentTrail.Chain==2,"Best chain and second clip");
         Reply("HandleMatchResultDetail",result);
         float waitEnd=Time.realtimeSinceStartup+15;
@@ -1747,6 +1951,15 @@ public sealed class ViewCheckPlayer : MonoBehaviour
         yield return new WaitForEndOfFrame();
         Require(Get<UnityEngine.UI.Image>(InGameUIManager.Instance,"charImage").gameObject.activeInHierarchy,"Player HUD restored");
         Shot("ObserverB3");
+        Require(spec.ToggleAutoFollow(),"Enable director");
+        Health(2,40);
+        yield return new WaitForEndOfFrame();
+        Require(spec.CurrentTargetPlayerId==2,"Director switches on HP loss");
+        Health(4,36);
+        yield return new WaitForEndOfFrame();
+        Require(spec.CurrentTargetPlayerId==2,"Director holds camera");
+        Shot("Director");
+        Require(spec.ObserveSlot(5) && !spec.AutoFollow,"Manual override");
         Debug.Log("VIEWS PASS duel, vitals, playback, observer flight and recall");
         Debug.Log("VIEWS Lobby, pick, match and MVP verified");
     }

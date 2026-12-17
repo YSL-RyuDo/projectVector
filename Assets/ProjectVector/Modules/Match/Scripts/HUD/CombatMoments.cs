@@ -115,6 +115,7 @@ public sealed class CombatMoments : MonoBehaviour
     {
         if(!local || !view || victim!=local.PlayerId || finished)return;
         float now=Time.unscaledTime;
+        MomentTrail.MarkCombat(false);
         bool unique=candidate!=0 && now-fired<=DirectionWindow && now>=ambiguousUntil;
         candidate=0;
         if(now<confirmedUntil)return;

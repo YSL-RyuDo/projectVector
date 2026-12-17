@@ -165,7 +165,15 @@ public class ReportUI : MonoBehaviour
         var s=cachedSummaries[opponentIndex];
         if(opponentInfoText) { opponentInfoText.richText=false; opponentInfoText.text=s.nickname; }
         if(killerLabel) killerLabel.text=s.isKiller?"나를 처치한 상대":"교전 상대";
-        if(damageSummaryText) damageSummaryText.text="체력 + 방어막 피해";
+        if(damageSummaryText)
+        {
+            ulong outgoingShield=0, incomingShield=0;
+            foreach(var entry in s.details)
+                if(entry.direction==0) outgoingShield+=entry.barrierDamage;
+                else incomingShield+=entry.barrierDamage;
+            damageSummaryText.richText=true;
+            damageSummaryText.text=$"<pos=8>체력 {s.damageDealt-outgoingShield} · 방어막 {outgoingShield}<pos=202>체력 {s.damageTaken-incomingShield} · 방어막 {incomingShield}";
+        }
         if(dealtValue) dealtValue.text=s.damageDealt.ToString();
         if(takenValue) takenValue.text=s.damageTaken.ToString();
         if(hitsDealtText) hitsDealtText.text=$"{s.hitsDealtHead} / {s.hitsDealtBody} / {s.hitsDealtLeg}";

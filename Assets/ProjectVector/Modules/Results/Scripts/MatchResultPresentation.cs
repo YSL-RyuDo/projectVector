@@ -55,7 +55,7 @@ public sealed class MatchResultPresentation : MonoBehaviour
         outcome.color = draw || me == null || won ? winColor : lossColor;
         accent.color = lossColor;
         score.text = MatchResultCache.IsDeathmatch ? $"{me?.kills ?? 0} / 30 KILLS" : $"{MatchResultCache.scoreA:00}  :  {MatchResultCache.scoreB:00}";
-        mode.text = MatchResultCache.IsDeathmatch ? "데스매치 · 경기 결과" : MatchResultCache.matchType == 1 ? "랭크전 · 경기 결과" : "경기 결과";
+        mode.text = MatchResultCache.matchType==4 ? "열차 호송 · 경기 결과" : MatchResultCache.IsDeathmatch ? "데스매치 · 경기 결과" : MatchResultCache.matchType == 1 ? "랭크전 · 경기 결과" : "경기 결과";
         var star = MatchResultCache.members.FirstOrDefault(m => m.isMvp);
         // Never invent an MVP when the server has not awarded one.
         bool isMvp = star != null;

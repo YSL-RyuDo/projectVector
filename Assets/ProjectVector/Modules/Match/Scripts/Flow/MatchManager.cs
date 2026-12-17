@@ -85,7 +85,8 @@ public class MatchManager : MonoBehaviour
 
     private byte myTeam = 0;
     private bool matchStarted = false;
-    public bool IsGameplayVisible => matchStarted && inGameUIPanel && inGameUIPanel.activeInHierarchy && gameUIs && gameUIs.activeInHierarchy;
+    public bool IsGameplayVisible => matchStarted && gameUIs && gameUIs.activeInHierarchy &&
+        (TrainHud ? TrainHud.isActiveAndEnabled : inGameUIPanel && inGameUIPanel.activeInHierarchy);
 
     private void Awake()
     {
@@ -129,6 +130,8 @@ public class MatchManager : MonoBehaviour
         SetTeamListVisible(false);
     }
 
+    public uint TrainRoom { get; private set; }
+    public PayloadHudController TrainHud { get; private set; }
     public void OnRecvGameAllReady(GameAllReadyData data)
     {
         if (data == null)
@@ -191,6 +194,13 @@ public class MatchManager : MonoBehaviour
         }
 
         SpawnMapIfNeeded(data.mapName);
+        if(data.mapName=="Train" && spawnedMap)
+        {
+            TrainRoom=data.roomId;
+            if(topInfoUI)topInfoUI.gameObject.SetActive(false);
+            TrainHud=spawnedMap.GetComponentInChildren<PayloadHudController>(true);
+            spawnedMap.GetComponentInChildren<PayloadTrainController>(true).Online=true;
+        }
 
         if (currentMapInfo == null)
         {
@@ -206,12 +216,18 @@ public class MatchManager : MonoBehaviour
         }
 
         ApplyTeamCharacterImages(data);
+        if(TrainHud)
+        {
+            if(ourTeamListRoot)ourTeamListRoot.SetActive(false);
+            if(enemyTeamListRoot)enemyTeamListRoot.SetActive(false);
+        }
 
         localPlayerCameraController = null;
         localPlayerTransform = null;
 
         // 먼저 모든 캐릭터를 생성한다.
         SpawnCharacters(data);
+        if(TrainHud)spawnedMap.GetComponentInChildren<PayloadTrainController>(true).LocalPassenger=localPlayerTransform;
 
         // 로컬 플레이어 카메라가 정상적으로 설정됐는지 확인한다.
         if (ClientMatchContext.IsObserver)

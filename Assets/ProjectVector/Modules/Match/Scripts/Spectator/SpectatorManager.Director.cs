@@ -10,6 +10,44 @@ public partial class SpectatorManager
     public bool CleanFeed { get; private set; }
     public string DirectorStatus { get; private set; }
     float messageEnd;
+    public bool AutoFollow { get; private set; }
+    float nextCut;
+    uint focus;
+    float focusUntil;
+
+    public bool ToggleAutoFollow()
+    {
+        if(!isSpectating || !ClientMatchContext.IsObserver || FreeView)return false;
+        AutoFollow=!AutoFollow;
+        nextCut=0;focus=0;
+        Message(AutoFollow?"자동 중계":"수동 중계");
+        return true;
+    }
+
+    // A health loss is an authoritative engagement cue. Do not guess the
+    // shooter from proximity, or turn ordinary dead players into directors.
+    public void OnEngagement(uint player)
+    {
+        if(!AutoFollow || FreeView || !isSpectating || !ClientMatchContext.IsObserver ||
+            Time.unscaledTime<nextCut || ReportUI.OverlayBlocked)return;
+        focus=player;
+        focusUntil=Time.unscaledTime+.45f;
+    }
+
+    void FollowEngagement()
+    {
+        if(!AutoFollow || FreeView || focus==0 || ReportUI.OverlayBlocked)return;
+        uint subject=focus;
+        focus=0;
+        if(Time.unscaledTime>focusUntil)return;
+        for(int i=0;i<targets.Count;i++)
+        {
+            if(targets[i].PlayerId!=subject)continue;
+            currentIndex=i;
+            nextCut=Time.unscaledTime+2.6f;
+            break;
+        }
+    }
 
     void Message(string message)
     {
@@ -27,6 +65,7 @@ public partial class SpectatorManager
             FollowTarget();
             return true;
         }
+        AutoFollow=false; focus=0;
         RestoreSpectatorTarget();
         DroneModeUIController.Instance?.SetSpectatorDroneViewUI(false);
         FreeView=true;
@@ -65,6 +104,7 @@ public partial class SpectatorManager
         if(keys==null || !myCamera || ReportUI.OverlayBlocked || InGameChatUI.IsChatOpen ||
             (MiniMapCamera.Instance && MiniMapCamera.Instance.IsOverlayMode) ||
             (InGameScoreboardUI.Instance && InGameScoreboardUI.Instance.IsOpen()))return FreeView;
+        if(keys.gKey.wasPressedThisFrame)ToggleAutoFollow();
         if(keys.vKey.wasPressedThisFrame)CleanFeed=!CleanFeed;
         if(keys.fKey.wasPressedThisFrame)ToggleFlight();
         for(int i=0;i<3;i++)

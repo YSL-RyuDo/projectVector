@@ -30,6 +30,10 @@ public class EnemySpawner : MonoBehaviour
     public int LastDamage { get; private set; }
     public int TotalDamage { get; private set; }
     public string LastRegion { get; private set; } = "—";
+    public int FirstHits { get; private set; }
+    public float MeanFirstHit => FirstHits==0 ? 0 : firstHitTotal/FirstHits;
+    public float BestFirstHit { get; private set; }
+    float firstHitTotal;
     public float LastKillTime { get; private set; }
     public int Generation { get; private set; }
     private readonly HashSet<int> hitShots = new HashSet<int>();
@@ -70,6 +74,7 @@ public class EnemySpawner : MonoBehaviour
                 enemyObject = characterTargets[targetCharacterIndex].gameObject;
             }
             activeTime = Mathf.Max(.1f, setting.activeTime); spawnDelay = Mathf.Max(.05f, setting.spawnDelay);
+            FirstHits=0; firstHitTotal=BestFirstHit=0;
             Score = Shots = Spawned = HeadHits = Hits = 0; Elapsed = reactionTotal = phaseTime = TrackingTime = TrackingDuration = 0;
             TotalDamage=LastDamage=0; LastRegion="—"; LastKillTime=0; hitShots.Clear();
             Running = true; Paused = false; Began?.Invoke(); UpdateUI(); return;
@@ -160,7 +165,13 @@ public class EnemySpawner : MonoBehaviour
         if (headOnly && region!=1) return false;
         // Tracking is sustained aim, not a one-hit moving target. The timer owns its lifetime.
         if (mode == 3) return false;
-        if(firstHitTime<0) firstHitTime=Elapsed;
+        if(damage<=0)return false;
+        if(firstHitTime<0)
+        {
+            firstHitTime=Elapsed;
+            firstHitTotal+=phaseTime;
+            if(FirstHits++==0 || phaseTime<BestFirstHit) BestFirstHit=phaseTime;
+        }
         if(realisticHealth)
         {
             int applied=Mathf.Clamp(damage,0,TargetHP+TargetBarrier);

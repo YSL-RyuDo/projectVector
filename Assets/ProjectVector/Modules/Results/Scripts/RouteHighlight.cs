@@ -5,7 +5,7 @@ using UnityEngine.UI;
 // three strongest highlights. Never record camera frames, chat or hidden enemy positions.
 public static class MomentTrail
 {
-    public struct SamplePoint { public Vector2 uv; public float yaw, time; public bool elimination; }
+    public struct SamplePoint { public Vector2 uv; public float yaw, time; public bool elimination, fired, damaged; }
     const int Max=61;
     static readonly SamplePoint[] recent=new SamplePoint[Max];
     public static readonly SamplePoint[] Best=new SamplePoint[Max];
@@ -47,6 +47,14 @@ public static class MomentTrail
         next=(next+1)%Max;
         size=Mathf.Min(size+1,Max);
         due=now+.1f;
+    }
+    public static void MarkCombat(bool fired)
+    {
+        if(size==0)return;
+        ref var point=ref recent[(next+Max-1)%Max];
+        if(Time.unscaledTime-point.time>.25f)return;
+        if(fired)point.fired=true;
+        else point.damaged=true;
     }
     public static void Save(int chain,uint owner)
     {
@@ -113,8 +121,15 @@ public sealed class RouteHighlight : MaskableGraphic
         }
         for(int i=0;i<MomentTrail.Count && samples[i].time<=t;i++)
         {
-            if(!samples[i].elimination)continue;
             var center=At(samples[i].uv);
+            if(samples[i].fired && t-samples[i].time<.22f)
+            {
+                float angle=samples[i].yaw*Mathf.Deg2Rad;
+                Vector2 aim=new Vector2(Mathf.Sin(angle),Mathf.Cos(angle));
+                Vector2 wing=Vector2.Perpendicular(aim)*2.5f;
+                Tri(center-wing,center+wing,center+aim*55,new Color(1,.95f,.72f,.9f));
+            }
+            if(!samples[i].elimination)continue;
             float radius=12+10*(1-Mathf.Clamp01((t-samples[i].time)*2));
             for(int j=0;j<4;j++)
             {
@@ -146,8 +161,13 @@ public sealed class RouteHighlight : MaskableGraphic
             }
             Rail(0,width,2,new Color(.2f,.27f,.35f));
             Rail(0,width*Mathf.Clamp01(elapsed/duration),2,color);
-            for(int k=0;k<MomentTrail.Count;k++)if(samples[k].elimination)
-                Rail(width*(samples[k].time-samples[0].time)/duration-2,4,7,t>=samples[k].time?new Color(1,.8f,.18f):Color.gray);
+            for(int k=0;k<MomentTrail.Count;k++)
+            {
+                float x=width*(samples[k].time-samples[0].time)/duration;
+                if(samples[k].fired)Rail(x-1,2,4,Color.white);
+                if(samples[k].damaged)Rail(x-2,4,6,new Color(1,.27f,.25f));
+                if(samples[k].elimination)Rail(x-2,4,9,t>=samples[k].time?new Color(1,.8f,.18f):Color.gray);
+            }
         }
         Tri(pos+forward*14,pos-forward*8+right*8,pos-forward*8-right*8,new Color(1,.8f,.18f));
     }

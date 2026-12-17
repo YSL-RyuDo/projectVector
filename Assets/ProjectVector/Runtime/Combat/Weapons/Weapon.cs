@@ -236,10 +236,7 @@ public class Weapon : Item
 
             OnUse();
         }
-        else
-        {
-            currentShotIndex = 0;
-        }
+        // A burst ends after recovery, not on the first frame without mouse input.
     }
 
     void OnEnable()
@@ -252,6 +249,8 @@ public class Weapon : Item
 
     void OnDisable()
     {
+        currentShotIndex = 0;
+        lastAttackVisualTime = -999f;
         // Cancel shared aim state before the next weapon becomes active.
         ForceCancelADS();
 
@@ -628,11 +627,7 @@ public class Weapon : Item
             return;
         }
 
-        float resetDelay =
-            Mathf.Max(
-                weaponData.fireRate * 2f,
-                0.15f
-            );
+        float resetDelay = Mathf.Max(weaponData.fireRate * 1.85f, .19f);
 
         if (Time.time - lastAttackVisualTime > resetDelay)
         {
@@ -650,11 +645,7 @@ public class Weapon : Item
                 ? weaponData.adsRecoilMultiplier
                 : weaponData.recoilMultiplier;
 
-        float recoveryDelay =
-            Mathf.Max(
-                weaponData.fireRate * 1.2f,
-                0.1f
-            );
+        float recoveryDelay = Mathf.Clamp(weaponData.fireRate * 1.2f, .09f, .32f);
 
         recoilSystem.FireRecoil(
             weaponData.recoilPattern[index],
@@ -1009,37 +1000,22 @@ public class Weapon : Item
                weaponData.weaponType == WeaponData.WeaponType.LMG;
     }
 
-    bool IsMoving()
+    // Use the actual displacement after collisions. Opposite keys and running
+    // into a wall restore accuracy, while walking and slow effects scale it.
+    internal static float MovementSpread(WeaponData data, bool ads, float speed, float runSpeed, bool grounded)
     {
-        EntryDashMotor dashMotor =
-            GetComponentInParent<EntryDashMotor>();
-
-        if (dashMotor != null &&
-            dashMotor.IsDashing)
-        {
-            return true;
-        }
-
-        if (playerMovement != null)
-            return playerMovement.PlanarSpeed > 0.1f || !playerMovement.GetIsGrounded();
-
-        // Legacy practice rigs without PlayerMovement still cancel opposite keys.
-        if (Keyboard.current == null) return false;
-        return VectorInput.Held("Forward") != VectorInput.Held("Back") ||
-            VectorInput.Held("Left") != VectorInput.Held("Right");
+        float rest = ads ? data.adsSpread : data.hipFireSpread;
+        float moving = Mathf.Max(rest, .002f) * Mathf.Max(1f, data.moveSpreadMultiplier);
+        if (!grounded) return Mathf.Max(moving, data.hipFireSpread * 2f);
+        float fraction = Mathf.InverseLerp(.1f, Mathf.Max(.5f, runSpeed), speed);
+        return Mathf.Lerp(rest, moving, fraction * fraction);
     }
 
     private float CurrentSpread()
     {
-        float spread =
-            isADS
-                ? weaponData.adsSpread
-                : weaponData.hipFireSpread;
-
-        if (IsMoving())
-        {
-            spread *= weaponData.moveSpreadMultiplier;
-        }
+        float spread = playerMovement
+            ? MovementSpread(weaponData, isADS, playerMovement.PlanarSpeed, playerMovement.Speed, playerMovement.GetIsGrounded())
+            : (isADS ? weaponData.adsSpread : weaponData.hipFireSpread);
 
         // Concussion affects local aiming stability, never action eligibility or camera rotation.
         if (SentinelFeedbackUI.LocalConcussed && _playerIdentity != null && NetworkManager.Instance != null &&

@@ -14,7 +14,8 @@ public sealed class PickMapBackdrop : MonoBehaviour
         SelectedMap = string.Equals(mapName, "TestMap", StringComparison.OrdinalIgnoreCase) ? 0
             : string.Equals(mapName, "Desert", StringComparison.OrdinalIgnoreCase) ? 1
             : string.Equals(mapName, "Construction", StringComparison.OrdinalIgnoreCase) ? 2
-            : string.Equals(mapName, "City", StringComparison.OrdinalIgnoreCase) ? 3 : -1;
+            : string.Equals(mapName, "City", StringComparison.OrdinalIgnoreCase) ? 3
+            : string.Equals(mapName, "Train", StringComparison.OrdinalIgnoreCase) ? 4 : -1;
         ApplyVisibility();
     }
 

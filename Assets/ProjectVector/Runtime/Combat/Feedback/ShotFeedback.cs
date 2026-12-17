@@ -5,8 +5,11 @@ public sealed class ShotFeedback : MonoBehaviour
 {
     const float TraceLife = .125f, SparkLife = .16f;
     [SerializeField] LineRenderer line;
+    [SerializeField] AudioClip headImpact;
+    static float nextImpact;
     static GameObject sparkPrefab;
     Transform anchor;
+    bool critical;
     Vector3 localPoint;
     float lastUpdate;
     Vector3 start;
@@ -37,13 +40,20 @@ public sealed class ShotFeedback : MonoBehaviour
         line.startColor = line.endColor = new Color(1f, 1f, 1f, 1f - age);
     }
 
-    public static void Spark(Vector3 point, Transform part)
+    public static void Spark(Vector3 point, Transform part, bool head = false)
     {
         if (!sparkPrefab) sparkPrefab = Resources.Load<GameObject>("VectorHitSpark");
         if (!sparkPrefab) return;
         var fx = CombatEffectPool.Rent(sparkPrefab, point, Quaternion.identity).GetComponent<ShotFeedback>();
         fx.lastUpdate = Time.time;
         fx.anchor = part;
+        fx.critical = head;
+        // One short plate accent per volley, including multi-pellet hits.
+        if (head && fx.headImpact && Time.unscaledTime >= nextImpact)
+        {
+            nextImpact = Time.unscaledTime + .085f;
+            VectorSpatialSound.Play(fx.headImpact, point, .32f, "EffectsVolume", 10, 80);
+        }
         fx.localPoint = part ? part.InverseTransformPoint(point) : point;
         fx.PresentSpark(0);
     }
@@ -57,6 +67,11 @@ public sealed class ShotFeedback : MonoBehaviour
         transform.rotation = camera.transform.rotation;
         float distance = Vector3.Distance(camera.transform.position, transform.position);
         float size = Mathf.Clamp(distance * .045f, .18f, .75f);
+        if (critical)
+        {
+            transform.rotation *= Quaternion.AngleAxis(45f, Vector3.forward);
+            size *= 1.10f + .38f * (1f - Mathf.SmoothStep(0, 1, age * 3f));
+        }
         transform.localScale = Vector3.one * (size * (1f - age * age));
     }
 

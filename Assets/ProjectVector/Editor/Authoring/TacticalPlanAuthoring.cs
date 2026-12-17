@@ -17,14 +17,17 @@ public static class TacticalPlanAuthoring
     const int Size=1024;
     static readonly string[] Maps={"City","Construction","TestMap","Desert"};
 
-    public static void Bake()
+    public static void Bake() => BakeMaps(Maps);
+    public static void BakeTrain() => BakeMaps(new[]{"Train"});
+
+    static void BakeMaps(string[] keys)
     {
         if (!Application.isBatchMode || EditorApplication.isPlayingOrWillChangePlaymode)
             throw new InvalidOperationException("Offline map bake only");
         EditorSceneManager.NewScene(NewSceneSetup.EmptyScene,NewSceneMode.Single);
         if(!AssetDatabase.IsValidFolder(Root+"Art/Plans"))
             AssetDatabase.CreateFolder(Root+"Art","Plans");
-        foreach(var key in Maps)
+        foreach(var key in keys)
         {
             var map=Object.Instantiate(AssetDatabase.LoadAssetAtPath<GameObject>(Root+"Prefabs/"+key+".prefab"),Vector3.zero,Quaternion.identity);
             try
@@ -35,6 +38,21 @@ public static class TacticalPlanAuthoring
                 var refs=new SerializedObject(map.GetComponentInChildren<MiniMapWorldReferences>(true));
                 var center=((Transform)refs.FindProperty("fullMapCenter").objectReferenceValue).position;
                 float radius=refs.FindProperty("fullMapSize").floatValue;
+                var rail=map.GetComponentInChildren<TrainPath>();
+                if(rail)
+                {
+                    rail.BuildPath();
+                    var bounds=new Bounds(rail.Points[0].position,Vector3.zero);
+                    foreach(var node in rail.Points)bounds.Encapsulate(node.position);
+                    center=bounds.center;
+                    radius=Mathf.Ceil(Mathf.Max(bounds.extents.x,bounds.extents.z)+45);
+                    var train=map.GetComponentInChildren<PayloadTrainController>();
+                    train.LocomotiveA.gameObject.SetActive(false);
+                    train.LocomotiveB.gameObject.SetActive(false);
+                    var cars=new SerializedObject(train).FindProperty("cargoCars");
+                    for(int i=0;i<cars.arraySize;i++)
+                        ((Transform)cars.GetArrayElementAtIndex(i).objectReferenceValue).gameObject.SetActive(false);
+                }
                 var surface=Walkable(map,center,radius);
                 var heights=new float[Size*Size];
                 Array.Fill(heights,float.NegativeInfinity);
@@ -44,17 +62,59 @@ public static class TacticalPlanAuthoring
                 var idx=surface.indices;
                 for(int j=0;j<idx.Length;j+=3)
                     Rasterize(heights,verts[idx[j]],verts[idx[j+1]],verts[idx[j+2]]);
-                var seeds=info.attackSpawnPoints.Concat(info.defendSpawnPoints).Concat(info.deathmatchSpawnPoints)
+                var seeds=info.attackSpawnPoints.Concat(info.defendSpawnPoints).Concat(info.deathmatchSpawnPoints ?? Array.Empty<Transform>())
                     .Where(t=>t).Select(t=>Pixel(t.position)).ToArray();
+                if(rail)
+                {
+                    var extras=map.GetComponentsInChildren<Transform>().Where(t=>t.name.StartsWith("Spawn ")&&t.name.Contains("(")).Select(t=>Pixel(t.position));
+                    seeds=seeds.Concat(extras.Where(p=>Math.Abs(heights[(int)p.z*Size+(int)p.x]-p.y)<1.5f)).ToArray();
+                }
                 var reachable=Reachable(heights,seeds);
                 int area=reachable.Count(v=>v);
-                if(area<Size*Size/10 || area>Size*Size*.65f)
+                if(area<Size*Size/(rail?60:10) || area>Size*Size*(rail ? .96f:.65f))
                     throw new InvalidOperationException(key+" invalid floor area "+area);
                 Debug.Log($"PLAN {key} center={center} tris={idx.Length/3} reachable={area}");
                 var zones=map.GetComponentsInChildren<SpikePlantZone>().OrderBy(z=>z.name).Select(z=>z.GetComponent<Collider>().bounds).ToArray();
-                if(zones.Length!=2) throw new Exception(key+" site count");
+                if(!rail && zones.Length!=2) throw new Exception(key+" site count");
                 var texture=new Texture2D(Size,Size,TextureFormat.RGB24,false);
-                texture.SetPixels32(Paint(heights,reachable,center,scale,zones));
+                if(rail)
+                {
+                    // Limit the projection to the playable corridor, excluding the
+                    // surrounding buildings and the distant ground plane.
+                    var mask=new bool[reachable.Length];
+                    void Include(Vector3 world,float metres)
+                    {
+                        var p=Pixel(world);
+                        int r=Mathf.CeilToInt(metres*scale);
+                        for(int z=Math.Max(0,(int)p.z-r);z<Math.Min(Size,(int)p.z+r);z++)
+                        for(int x=Math.Max(0,(int)p.x-r);x<Math.Min(Size,(int)p.x+r);x++)
+                            if((x-p.x)*(x-p.x)+(z-p.z)*(z-p.z)<r*r)mask[z*Size+x]=true;
+                    }
+                    for(float d=0;d<=rail.TotalLength;d+=2)Include(rail.GetPosition(d),22);
+                    foreach(var t in map.GetComponentsInChildren<Transform>().Where(t=>t.name.StartsWith("Spawn ")&&t.name.Contains("(")))
+                    {
+                        Include(t.position,16);
+                        var near=rail.Points.OrderBy(n=>(n.position-t.position).sqrMagnitude).First();
+                        for(float f=0;f<=1;f+=.1f)Include(Vector3.Lerp(t.position,near.position,f),12);
+                    }
+                    for(int i=0;i<mask.Length;i++)reachable[i]&=mask[i];
+                }
+                var pixels=Paint(heights,reachable,center,scale,zones);
+                if(rail)
+                {
+                    for(float d=0;d<rail.TotalLength;d+=.12f)
+                    {
+                        var p=Pixel(rail.GetPosition(d));
+                        for(int x=-3;x<=3;x++)
+                        for(int z=-3;z<=3;z++)
+                        {
+                            int i=((int)p.z+z)*Size+(int)p.x+x;
+                            if(pixels[i].r==252)continue;
+                            pixels[i]=x*x+z*z<8 ? new Color32(252,194,75,255) : new Color32(61,54,37,255);
+                        }
+                    }
+                }
+                texture.SetPixels32(pixels);
                 texture.Apply();
                 string path=Root+"Art/Plans/"+key+".png";
                 File.WriteAllBytes(path,texture.EncodeToPNG());
@@ -67,6 +127,16 @@ public static class TacticalPlanAuthoring
                 importer.filterMode=FilterMode.Bilinear;
                 importer.mipmapEnabled=true;
                 importer.SaveAndReimport();
+                if(rail)
+                {
+                    string prefabPath=Root+"Prefabs/"+key+".prefab";
+                    using var edit=new PrefabUtility.EditPrefabContentsScope(prefabPath);
+                    var author=new SerializedObject(edit.prefabContentsRoot.GetComponent<MiniMapWorldReferences>());
+                    ((Transform)author.FindProperty("fullMapCenter").objectReferenceValue).position=center;
+                    author.FindProperty("fullMapSize").floatValue=radius;
+                    author.FindProperty("tacticalPlan").objectReferenceValue=AssetDatabase.LoadAssetAtPath<Texture2D>(path);
+                    author.ApplyModifiedPropertiesWithoutUndo();
+                }
             }
             finally { Object.DestroyImmediate(map); }
         }

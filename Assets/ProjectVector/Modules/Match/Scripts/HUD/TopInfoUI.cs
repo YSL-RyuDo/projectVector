@@ -17,6 +17,15 @@ public class TopInfoUI : MonoBehaviour
     public void ApplyPickInfo(PickStateData state)
     {
         if(state==null)return;playing=false;SetMapText(state.mapName);SetMyTeam((byte)state.myTeam);
+        if(state.mapName=="Train")
+        {
+            ourTeamRoleText.text=myTeam==0?"A팀":"B팀";
+            enemyTeamRoleText.text=myTeam==0?"B팀":"A팀";
+            if(roundLabel)roundLabel.text="3 vs 3";
+            SetScoreByTeam(0,0);
+            SetGameDescription("캐릭터 선택");
+            return;
+        }
         ourTeamRoleText.text=myTeam==0?"선 공격 / 후 수비":"선 수비 / 후 공격";
         enemyTeamRoleText.text=myTeam==0?"선 수비 / 후 공격":"선 공격 / 후 수비";
         SetScoreByTeam(state.blueScore,state.redScore);SetGameDescription("캐릭터 선택");

@@ -14,7 +14,7 @@ public partial class NetworkManager
     public byte PartyMode { get; private set; }
     public void SendPartyMode(byte mode)
     {
-        if (!IsConnected || !IsAuthenticated || mode > 1) return;
+        if (!IsConnected || !IsAuthenticated || (mode > 1 && mode != 4)) return;
         var buffer = new byte[5];
         BitConverter.GetBytes((ushort)5).CopyTo(buffer, 0);
         BitConverter.GetBytes((ushort)PacketType.PKT_CS_PARTY_MODE).CopyTo(buffer, 2);
@@ -65,7 +65,7 @@ public partial class NetworkManager
             if (body[0] >= 3) FindFirstObjectByType<GamePanelController>(UnityEngine.FindObjectsInactive.Include)?.CancelPendingPartyNavigation();
             ui?.ReceiveResult(body[0]);
         }
-        else if (type == PacketType.PKT_SC_PARTY_MODE && body.Length == 5 && body[4] <= 1 && BitConverter.ToUInt32(body, 0) == PartyLeader)
+        else if (type == PacketType.PKT_SC_PARTY_MODE && body.Length == 5 && (body[4] <= 1 || body[4]==4) && BitConverter.ToUInt32(body, 0) == PartyLeader)
         {
             PartyMode = body[4];
             LastMatchmakingMode = PartyMode;

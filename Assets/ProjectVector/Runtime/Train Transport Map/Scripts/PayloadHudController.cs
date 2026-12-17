@@ -76,16 +76,58 @@ public class PayloadHudController : MonoBehaviour
             trainController = FindFirstObjectByType<PayloadTrainController>();
         }
 
+        if(sequence!=0)return;
         phase = prepDuration > 0f ? MatchPhase.Prep : MatchPhase.Playing;
         phaseTimer = prepDuration > 0f ? prepDuration : matchDuration;
         overtimeGraceTimer = overtimeLossGrace;
 
-        SetActiveSafe(prepCountdownPanel, phase == MatchPhase.Prep);
+        SetActiveSafe(prepCountdownPanel, !trainController.Online && phase == MatchPhase.Prep);
         SetActiveSafe(overtimeBanner, false);
         SetActiveSafe(matchResultPanel, false);
         SetTextSafe(phaseAnnouncementText, string.Empty);
 
         RefreshTrainVisuals();
+        RefreshTimerVisuals();
+    }
+
+    public GameObject[] pickups;
+    public byte BoostedSlots { get; private set; }
+    uint sequence;
+    float onlineFraction=.5f;
+    uint lastHidden;
+
+    public void Receive(uint revision,float fraction,float remaining,float bestA,float bestB,byte stage,byte motion,byte winner,uint hidden,byte boosted)
+    {
+        if(!trainController || !trainController.Online || revision<=sequence || stage>3 || motion>5 ||
+            !(fraction>=0 && fraction<=1 && remaining>=0 && remaining<=900 && bestA>=0 && bestA<=1 && bestB>=0 && bestB<=1))return;
+        sequence=revision;
+        onlineFraction=fraction;
+        BoostedSlots=boosted;
+        if(lastHidden!=hidden && pickups!=null)
+        {
+            for(int i=0;i<pickups.Length;i++)
+                if(pickups[i])pickups[i].SetActive((hidden&(1u<<i))==0);
+            lastHidden=hidden;
+        }
+        var previous=phase;
+        phase=(MatchPhase)stage;
+        phaseTimer=remaining;
+        bestTeamAProgress=bestA; bestTeamBProgress=bestB;
+        trainController.ReceivePosition(fraction,(PayloadTrainController.PushState)motion);
+        SetActiveSafe(prepCountdownPanel,phase==MatchPhase.Prep);
+        SetActiveSafe(overtimeBanner,phase==MatchPhase.Overtime);
+        if(phase==MatchPhase.Prep)SetTextSafe(prepCountdownText,Mathf.CeilToInt(remaining).ToString());
+        if(phase==MatchPhase.Overtime && overtimeTimerBar)
+            overtimeTimerBar.sizeDelta=new Vector2(overtimeBarMaxWidth*Mathf.Clamp01(remaining/overtimeLossGrace),overtimeTimerBar.sizeDelta.y);
+        if(previous!=phase && phase==MatchPhase.Overtime)ShowAnnouncement("연장전");
+        if(phase==MatchPhase.Finished)
+        {
+            SetTextSafe(phaseAnnouncementText,string.Empty);
+            RefreshTrainVisuals();
+            FinishMatch(winner==0?"A팀 승리":winner==1?"B팀 승리":"무승부",
+                motion>=4?"거점 도달 승리":winner==255?"동일 거리 종료":"거리 판정 승리");
+            RoundManager.Instance?.OnServerGameOver(winner==0);
+        }
         RefreshTimerVisuals();
     }
 
@@ -96,6 +138,7 @@ public class PayloadHudController : MonoBehaviour
 
         UpdateAnnouncementTimer();
         RefreshTrainVisuals();
+        if(trainController && trainController.Online)return;
 
         // 열차가 양 팀 거점에 도달했는지 확인하여 즉시 승리 판정
         if (trainController != null)
@@ -194,11 +237,12 @@ public class PayloadHudController : MonoBehaviour
             ? Mathf.Clamp01((trainController.Progress - trainController.StopDistanceA) / denom)
             : 0.5f;
 
+        if(trainController.Online) normalized=onlineFraction;
         float teamAProgress = Mathf.Clamp01((normalized - 0.5f) * 2f);
         float teamBProgress = Mathf.Clamp01((0.5f - normalized) * 2f);
 
-        if (teamAProgress > bestTeamAProgress) bestTeamAProgress = teamAProgress;
-        if (teamBProgress > bestTeamBProgress) bestTeamBProgress = teamBProgress;
+        if (!trainController.Online && teamAProgress > bestTeamAProgress) bestTeamAProgress = teamAProgress;
+        if (!trainController.Online && teamBProgress > bestTeamBProgress) bestTeamBProgress = teamBProgress;
 
         SetTextSafe(teamAProgressText, $"{Mathf.RoundToInt(teamAProgress * 100f)}%");
         SetTextSafe(teamBProgressText, $"{Mathf.RoundToInt(teamBProgress * 100f)}%");
@@ -279,19 +323,20 @@ public class PayloadHudController : MonoBehaviour
         switch (phase)
         {
             case MatchPhase.Prep:
-                SetTextSafe(phaseLabelText, "입장 준비 대기");
-                SetTextSafe(timerText, FormatTime(matchDuration));
+                SetTextSafe(phaseLabelText, trainController.Online ? "구매 단계" : "입장 준비 대기");
+                SetTextSafe(timerText, FormatTime(trainController.Online ? phaseTimer : matchDuration));
                 break;
             case MatchPhase.Playing:
-                SetTextSafe(phaseLabelText, "정규 플레이");
+                SetTextSafe(phaseLabelText, trainController.Online ? "열차 호송" : "정규 플레이");
                 SetTextSafe(timerText, FormatTime(phaseTimer));
                 break;
             case MatchPhase.Overtime:
                 SetTextSafe(phaseLabelText, "OVERTIME");
-                SetTextSafe(timerText, "00 : 00");
+                SetTextSafe(timerText, trainController.Online ? FormatTime(phaseTimer) : "00 : 00");
                 break;
             case MatchPhase.Finished:
                 SetTextSafe(phaseLabelText, "경기 종료");
+                SetTextSafe(timerText, "00 : 00");
                 break;
         }
     }

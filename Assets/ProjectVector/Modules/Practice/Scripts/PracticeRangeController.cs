@@ -114,6 +114,8 @@ public sealed class PracticeRangeController : MonoBehaviour
         int best = Mathf.Max(PlayerPrefs.GetInt(runKey, 0), value);
         if (persistRecords && recordEligible) { PlayerPrefs.SetInt(runKey, best); PlayerPrefs.Save(); }
         result.text = $"훈련 완료   {spawner.Score}개 성공\n명중률 {spawner.Accuracy:0.0}% · 헤드샷 {spawner.HeadHits}회\n평균 처리 {spawner.MeanReaction:0.00}초\n동일 조건 최고 기록  {best}개 (이 기기)";
+        if (spawner.FirstHits>0)
+            result.text = $"성공 {spawner.Score}개 · 명중률 {spawner.Accuracy:0.0}% · 헤드샷 {spawner.HeadHits}회\n첫 명중 평균 {spawner.MeanFirstHit*1000:0}ms · 최단 {spawner.BestFirstHit*1000:0}ms\n평균 처리 {spawner.MeanReaction:0.00}초\n동일 조건 최고 기록  {best}개 (이 기기)";
         if (spawner.mode == 3) result.text = $"추적 완료  ·  조준 유지율 {spawner.TrackingAccuracy:0.0}%\n유지 {spawner.TrackingTime:0.0}초 / 노출 {spawner.TrackingDuration:0.0}초\n동일 조건 최고  {best / 100f:0.0}%";
         if (!recordEligible) result.text = $"훈련 완료 · 성공 {spawner.Score} · 추적 {spawner.TrackingAccuracy:0.0}%\n무기 변경 또는 탄약 보충으로 최고 기록에는 반영하지 않습니다.";
         OpenMenu();
@@ -130,6 +132,8 @@ public sealed class PracticeRangeController : MonoBehaviour
         title.text = $"{location} · {mode}";
         string session = spawner.sessionKind == EnemySpawner.SessionKind.Free ? "자유 사격" : spawner.sessionKind == EnemySpawner.SessionKind.Timed ? $"남은 시간 {spawner.Remaining:0.0}초" : $"{spawner.Spawned} / {spawner.maxSpawnCount} 표적";
         stats.text = $"{session}\n성공 {spawner.Score:00}    명중률 {spawner.Accuracy:0}%\n헤드샷 {spawner.HeadHits}    평균 처리 {spawner.MeanReaction:0.00}초\nF3 / ESC  훈련 설정";
+        if(spawner.FirstHits>0)
+            stats.text = $"{session}\n성공 {spawner.Score:00}    명중률 {spawner.Accuracy:0}%\n첫 명중 평균 {spawner.MeanFirstHit*1000:0}ms\nF3 / ESC  훈련 설정";
         if(spawner.mode == 3) stats.text = $"{session}\n조준 유지율 {spawner.TrackingAccuracy:0.0}%\n유지 시간 {spawner.TrackingTime:0.0}초\nF3 / ESC  훈련 설정";
         if (options != null) options.text = $"탄약  {(infiniteAmmo ? "무제한" : "탄창 / 재장전")}\n판정  {(spawner.headOnly ? "헤드샷만 성공" : "전신 명중")}\n이동  {(spawner.irregularMovement ? "불규칙 좌우 이동" : "일정한 좌우 이동")}";
         if (consoleStatus != null) consoleStatus.text = $"VECTOR RANGE\n{session}\n성공 {spawner.Score:00} · 명중률 {spawner.Accuracy:0}%\n[F] 훈련 설정";

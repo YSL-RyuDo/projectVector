@@ -32,14 +32,32 @@ public sealed class TeamMatchPlaytest : MonoBehaviour
     void Stage(string value){Debug.Log("[TEAM UNITY QA] "+account+" "+value);Write(".status",value);File.AppendAllText(PathFor(".events"),DateTimeOffset.UtcNow.ToUnixTimeMilliseconds()+" "+value+"\n");}
     void Check(bool value,string label){if(!value)throw new InvalidOperationException("TEAM UNITY QA: "+label);}
     bool All(string suffix)=>Accounts.All(a=>File.Exists(Path.Combine(root,a+suffix)));
-    void Shot(string name)=>ScreenCapture.CaptureScreenshot(PathFor("-"+name+".png"));
+    void Shot(string name)
+    {
+        string path=PathFor("-"+name+".png");
+#if VECTOR_VIEW_CHECK && !UNITY_EDITOR
+        if(mode==4)
+        {
+            // Hidden players do not always refresh the stage RenderTexture
+            // that the rewards and details canvases sample.
+            var stage=FindFirstObjectByType<ResultCharacterStage>();
+            if(stage && stage.stageCamera && stage.stageCamera.isActiveAndEnabled)stage.stageCamera.Render();
+            var camera=Me ? Me.GetComponent<PlayerCameraController>().PlayerCamera : Camera.main ? Camera.main :
+                Camera.allCameras.FirstOrDefault(c=>!c.targetTexture);
+            if(!camera)camera=FindObjectsByType<Camera>(FindObjectsInactive.Include,FindObjectsSortMode.None)
+                .FirstOrDefault(c=>!c.targetTexture && c.gameObject.activeInHierarchy);
+            if(camera){ViewCheckPlayer.CaptureLiveView(path,camera);return;}
+        }
+#endif
+        ScreenCapture.CaptureScreenshot(path);
+    }
     void Finish(string value){if(finished)return;finished=true;Stage(value);Write(".done",value);Application.Quit(value.StartsWith("PASS")?0:2);}
     void Error(string value,string stack,LogType kind){if(kind==LogType.Exception || kind==LogType.Assert){File.AppendAllText(PathFor(".exceptions"),value+"\n"+stack);Finish("FAIL: "+value);}}
     [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.AfterSceneLoad)] static void Boot()
     {
         if(Environment.GetEnvironmentVariable("VECTOR_TEAM_QA")!="six-unity-full-match" || FindFirstObjectByType<TeamMatchPlaytest>())return;
         var user=Environment.GetEnvironmentVariable("VECTOR_TEAM_ACCOUNT");var output=Environment.GetEnvironmentVariable("VECTOR_TEAM_ROOT");
-        if(!Accounts.Contains(user)||!Directory.Exists(output)||!int.TryParse(Environment.GetEnvironmentVariable("VECTOR_TEAM_MODE"),out int mode)||mode<0||mode>1)return;
+        if(!Accounts.Contains(user)||!Directory.Exists(output)||!int.TryParse(Environment.GetEnvironmentVariable("VECTOR_TEAM_MODE"),out int mode)||mode<0||(mode>1&&mode!=4))return;
         var obj=new GameObject("OptInTeamMatchPlaytest");DontDestroyOnLoad(obj);var qa=obj.AddComponent<TeamMatchPlaytest>();
         qa.account=user;qa.root=output;qa.mode=mode;qa.index=Array.IndexOf(Accounts,user);
         Application.logMessageReceived+=qa.Error;qa.StartCoroutine(qa.Run());qa.StartCoroutine(qa.Watchdog());
@@ -186,7 +204,7 @@ public sealed class TeamMatchPlaytest : MonoBehaviour
         yield return Wait(()=>SceneManager.GetActiveScene().name=="Lobby"&&Net.MyPlayerId!=0&&LobbySocialController.Instance,"lobby");yield return new WaitForSecondsRealtime(2);
         var game=FindFirstObjectByType<GamePanelController>(FindObjectsInactive.Include);game.OpenPartyLobby();yield return new WaitForSecondsRealtime(.5f);
         if(ObserverCheck){ yield return PrivateRoom(game); yield break; }
-        if(mode==1)game.OnClickRankGameButton();else{game.OnClickNormalGameButton();var menu=FindFirstObjectByType<NormalModeMenu>(FindObjectsInactive.Include);Check(menu.IsOpen,"normal dropdown");menu.demolitionButton.onClick.Invoke();}
+        if(mode==1)game.OnClickRankGameButton();else{game.OnClickNormalGameButton();var menu=FindFirstObjectByType<NormalModeMenu>(FindObjectsInactive.Include);Check(menu.IsOpen,"normal dropdown");(mode==4?menu.trainButton:menu.demolitionButton).onClick.Invoke();Check(game.SelectedQueueId==mode,"normal queue mode");}
         Write(".ready",Net.MyPlayerId.ToString());yield return Wait(()=>All(".ready"),"six clients queued mode="+mode);game.OnClickTempGameStart();
         yield return Wait(()=>LobbySocialController.Instance.readyPanel.activeSelf,"match acceptance");LobbySocialController.Instance.acceptReady.onClick.Invoke();
         yield return Wait(()=>PickManager.Instance&&Field<PickStateData>(PickManager.Instance,"currentState")!=null,"character selection");
@@ -195,6 +213,12 @@ public sealed class TeamMatchPlaytest : MonoBehaviour
         var members=Field<PickStateData>(pick,"currentState").members.OrderBy(p=>p.playerId).ToArray();int slot=Array.FindIndex(members,p=>p.isMe);
         Check(members.Length==3 && Net.ReadyCardAppearances.Count==6,"three allies / six accepted identities");selected=slot;
         Call(pick,"OnClickCharacter",selected);yield return Wait(()=>Field<PickStateData>(pick,"currentState").members.Any(p=>p.isMe&&p.hoverCharacterId==selected),"server confirms hover",5);
+        if(mode==4)
+        {
+            yield return new WaitForSecondsRealtime(.45f);
+            var draft=FindFirstObjectByType<PickSelectionPresentation>();
+            Check(draft.objective.text.Contains("15분") && draft.mapLabel.text=="열차 호송","freight pick labels");
+        }
         Shot("pick");Call(pick,"OnClickSelect");yield return Wait(()=>Field<PickStateData>(pick,"currentState").members.All(p=>p.isLocked),"all allies locked",12);
 #if VECTOR_VIEW_CHECK && !UNITY_EDITOR
         if(Environment.GetEnvironmentVariable("VECTOR_TEAM_SURRENDER")=="five"){
@@ -203,6 +227,27 @@ public sealed class TeamMatchPlaytest : MonoBehaviour
             yield break;
         }
 #endif
+        if(mode==4)
+        {
+            Check(Net.CurrentMatchMap=="Train","freight roster");
+            StartCoroutine(CaptureLoading());
+            yield return Wait(()=>Me && Round && Round.IsBuyPhase && MatchManager.Instance.IsGameplayVisible,"freight preparation",120);
+            var match=MatchManager.Instance;
+            var train=FindFirstObjectByType<PayloadTrainController>();
+            var gates=train.GetComponentInParent<MapInfo>().barriers;
+            Check(Me.CharacterId==selected && gates.activeInHierarchy && train.Online && match.TrainHud,"freight spawn");
+            if(StorePanelUI.Instance && StorePanelUI.Instance.IsOpen())StorePanelUI.Instance.Close();
+            yield return new WaitForSecondsRealtime(.4f);
+            Shot("departure");
+            yield return Wait(()=>Round.currentState==RoundManager.RoundState.MainRound,"freight live",18);
+            Check(!gates.activeInHierarchy && !Round.IsBuyPhase && MiniMapCamera.Instance.TacticalPlan.name=="Train","freight gates");
+            yield return new WaitForEndOfFrame();
+            Shot("freight");
+            Write(".live",Me.Team.ToString());
+            yield return Wait(()=>All(".live"),"six live clients",15);
+            yield return FreightFinish(train);
+            yield break;
+        }
         var slots=Field<TeamPickSlotUI[]>(pick,"teamPickSlots");var view=Field<PickInteractionView>(pick,"interactionView");
         if(slot==0)Field<Button>(slots[members[1].slotIndex],"changeButton").onClick.Invoke();
         yield return Wait(()=>Field<PickActionsState>(pick,"actionState").members.Any(p=>p.exchangeId!=0),"exchange request",5);
@@ -390,10 +435,97 @@ public sealed class TeamMatchPlaytest : MonoBehaviour
     }
 #endif
 
+    IEnumerator FreightFinish(PayloadTrainController train)
+    {
+        // As in Position(), only travel is scripted. No client sets the
+        // train pose, progress, clock, result, HP, or rewards.
+        var actor=Me;
+        bool driver=actor.SlotIndex==0;
+        bool blue=actor.Team==0;
+        if(driver)
+        {
+            actor.GetComponent<PlayerMovement>().enabled=false;
+            actor.GetComponent<CharacterController>().enabled=false;
+        }
+        var eye=actor.GetComponent<PlayerCameraController>().PlayerCamera;
+        foreach(var car in new[]{train.LocomotiveA,train.LocomotiveB})
+            Check(car.GetComponentsInChildren<MeshRenderer>().Any(r=>r.enabled && (eye.cullingMask&(1<<r.gameObject.layer))!=0),"locomotive visible to gameplay camera");
+        Stage("approaching freight");
+        float timeout=Time.realtimeSinceStartup+260;
+        float release=-1;
+        Vector3 parking=Vector3.zero;
+        bool pushed=false;
+        while(train && Round && Round.currentState!=RoundManager.RoundState.GameOver)
+        {
+            Check(Time.realtimeSinceStartup<timeout,"freight did not reach terminal");
+            if(train.State==PayloadTrainController.PushState.Contested && release<0)
+            {
+                release=Time.realtimeSinceStartup+3;
+                parking=train.LocomotiveA.position-train.LocomotiveA.right*14;
+                Stage("contested");
+                Shot("contest");
+            }
+            if(!pushed && release>=0 && train.State==PayloadTrainController.PushState.MovingToB &&
+                Mathf.InverseLerp(train.StopDistanceA,train.StopDistanceB,train.Progress)>.72f)
+            {
+                pushed=true;
+                Stage("freight advancing");
+                Shot("push");
+            }
+            if(driver)
+            {
+                var loco=train.LocomotiveA;
+                var target=!blue && release>=0 && Time.realtimeSinceStartup>release ?
+                    parking : loco.position+loco.right*(blue?2.35f:-2.35f);
+                var p=Vector3.MoveTowards(actor.transform.position,target,5*Mathf.Min(.12f,Time.unscaledDeltaTime));
+                actor.transform.position=p;
+                if((p-loco.position).sqrMagnitude>1)Aim(loco.position+loco.forward*4+Vector3.up*1.4f);
+                Net.SendMoveState(p.x,p.y,p.z,actor.transform.eulerAngles.y,0,1,false);
+            }
+            yield return null;
+        }
+        Check(release>=0 && pushed && train && train.State==PayloadTrainController.PushState.ReachedB,"train objective outcome");
+        yield return new WaitForSecondsRealtime(.4f);
+        Shot("terminal");
+        yield return Wait(()=>SceneManager.GetActiveScene().name=="Result" && MatchResultCache.members.Count==6,"freight settlement",40);
+        var mine=MatchResultCache.members.Single(p=>p.playerId==Net.MyPlayerId);
+        Check(MatchResultCache.matchType==4 && MatchResultCache.winnerTeam==0 && MatchResultCache.scoreA==1 &&
+              MatchResultCache.scoreB==0 && mine.rankPointDelta==0 && mine.team==(blue?0:1),"freight score and rank");
+        Check(MatchResultCache.hasExperience && MatchResultCache.experienceReward==(blue?150:100),"freight settlement XP");
+        yield return Wait(()=>FindFirstObjectByType<ResultVictorySequence>(),"MVP presentation",15);
+        var sequence=FindFirstObjectByType<ResultVictorySequence>();
+        yield return new WaitForSecondsRealtime(3);
+        Check(sequence.CurrentPage==ResultVictorySequence.Page.Mvp && sequence.next.interactable,"freight MVP");
+        Shot("mvp");
+        sequence.next.onClick.Invoke();
+        yield return Wait(()=>sequence.CurrentPage==ResultVictorySequence.Page.Rewards &&
+            sequence.FeaturedPlayerId==Net.MyPlayerId,"freight personal rewards",5);
+        yield return new WaitForSecondsRealtime(1);
+        Shot("rewards");
+        sequence.next.onClick.Invoke();
+        yield return Wait(()=>sequence.CurrentPage==ResultVictorySequence.Page.Details,"freight details",5);
+        yield return new WaitForSecondsRealtime(.5f);
+        Shot("details");
+        Write(".result",MatchResultCache.experienceReward.ToString());
+        yield return Wait(()=>All(".result"),"all six freight rewards",35);
+        FindFirstObjectByType<ResultUI>().OnClickLeave();
+        yield return Wait(()=>SceneManager.GetActiveScene().name=="Lobby","freight return",40);
+        yield return new WaitForSecondsRealtime(2);
+        Shot("returned");
+        yield return new WaitForSecondsRealtime(1);
+        Finish("PASS Train 3v3 queue, contest, terminal, 1-0, rewards and lobby");
+    }
+
     IEnumerator CaptureLoading()
     {
-        yield return Wait(()=>FindFirstObjectByType<MatchLoadingPresentation>()&&FindFirstObjectByType<MatchLoadingPresentation>().cards.All(c=>c.nickname.text!="" && c.identity.alpha>.99f && c.gameObject.activeInHierarchy),"six loading cards",30);
-        var view=FindFirstObjectByType<MatchLoadingPresentation>();Check(view.cards.Length==6&&!view.mapTitle.text.Contains("데스매치"),"team loading layout");Shot("loading");
+        yield return Wait(()=>FindFirstObjectByType<MatchLoadingPresentation>()&&FindFirstObjectByType<MatchLoadingPresentation>().cards.All(c=>c.nickname.text!="" && c.identity.alpha>.99f && c.gameObject.activeInHierarchy),"six loading cards",mode==4?75:30);
+        var view=FindFirstObjectByType<MatchLoadingPresentation>();Check(view.cards.Length==6&&!view.mapTitle.text.Contains("데스매치"),"team loading layout");
+        if(mode==4)
+        {
+            Check(view.teamALabel.text=="A팀" && view.teamBLabel.text=="B팀","freight teams");
+            yield return new WaitForSecondsRealtime(.3f);
+        }
+        Shot("loading");
     }
     IEnumerator Buy(int round)
     {

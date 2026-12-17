@@ -5,6 +5,7 @@ using UnityEngine.UI;
 // Data/visibility only. All panels, highlights and scroll content are saved in the scene.
 public sealed class PickSelectionPresentation : MonoBehaviour
 {
+    public TMP_Text objective;
     public TMP_Text mapLabel, selectionStatus, roleCaption, skillKey;
     public TMP_Text[] teammateStates;
     public GameObject[] skillHighlights, characterHighlights;
@@ -28,7 +29,9 @@ public sealed class PickSelectionPresentation : MonoBehaviour
     public void SetState(PickStateData state)
     {
         if (state == null) return;
-        if (mapLabel != null) mapLabel.text = state.mapName;
+        bool train=state.mapName=="Train";
+        if (mapLabel != null) mapLabel.text = train?"열차 호송":state.mapName;
+        if (objective) objective.text=train?"3대3  ·  15분":"목표 9라운드";
         for (int i = 0; i < teammateStates.Length; i++) teammateStates[i].text = "참가 대기";
         foreach (var member in state.members)
         {

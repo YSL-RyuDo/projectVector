@@ -81,6 +81,17 @@ Shader "Vector/Environment/Regional surface"
                     if(edge.x<.46&&edge.y<.414 && abs(f.x-.5)>.009)
                         col=lerp(half3(.055,.13,.17),half3(.36,.55,.65),edge.y+.16*hash(floor(bay))+n.z*.06)
                             +.085*smoothstep(.68,.72,frac(uv.x*.22+uv.y*.33));
+                    // Two panes per bay: mullion shadow, sky reflection and occasional lit offices.
+                    if(edge.x<.46 && edge.y<.414 && abs(f.x-.5)>.009){
+                        float room=hash(float2(floor(bay.x*2), floor((p.y-2.69)/3.48)));
+                        float3 ray=reflect(-GetWorldSpaceNormalizeViewDir(p),n);
+                        float sky=smoothstep(-.15,.52,ray.y+.045*sin(11*ray.x+7*ray.z));
+                        col=lerp(col,half3(.35,.55,.74),.34*sky);
+                        if(room>.84)col=lerp(col,half3(.73,.49,.25),.56);
+                        col*=.79+.21*smoothstep(.12,.34,window);
+                        float blinds=1-smoothstep(.34,.39,window+room*.23);
+                        col*=1-blinds*.22*saturate(1-7*footprint.y)*step(.45,frac(window*11));
+                    }
                     if(edge.x<.46 && window>.13 && window<.25)col*=.63;
                     if(window>.96)col=half3(.27,.34,.38);
                 }else if(p.y>.52 && p.y<.63){
@@ -91,6 +102,13 @@ Shader "Vector/Environment/Regional surface"
                 float wear=abs(abs(uv.x)-.95);
                 col*=1-.13*(1-smoothstep(.03,.29,wear+patina*.15));
                 col*=1-.19*joint((uv+float2(.2,.75))/5,.003);
+                // Flush cast-iron drain covers down the two shoulders.
+                float2 cover=abs(float2(abs(uv.x)-1.56,frac(uv.y/9+.42)*9-4.5));
+                float aa=max(.001,max(footprint.x,footprint.y));
+                float frame=saturate((min(.16-cover.x,.32-cover.y))/aa+.5);
+                float grille=saturate((min(.13-cover.x,.284-cover.y))/aa+.5);
+                float slit=saturate((.014-abs(frac(uv.y*18)-.5)/18)/aa+.5);
+                col=lerp(col,half3(.093,.109,.121)*(1-.74*slit*grille),frame);
                 float stripe=abs(abs(uv.x)-1.85);
                 if(abs(p.x)<2 && p.z>21 && stripe<.052 && frac(uv.y/2.4)<.66)col=half3(.9,.63,.205);
             }else if(_Style>2.5 && _Style<3.5){
@@ -100,12 +118,21 @@ Shader "Vector/Environment/Regional surface"
                     float hole=length(pin-float2(.54,.22));
                     float aa=max(.002,max(footprint.x,footprint.y));
                     col*=1+.07*(value(uv*float2(6,.43))-.5)-.38*saturate((.023-hole)/aa+.5)*saturate(.05/aa);
+                    float streak=value(float2(uv.x*8,uv.y*.34));
+                    col*=1-.24*smoothstep(.6,.88,streak)*(1-smoothstep(0,1.1,p.y+patina*.27));
                     if(p.y<.43 && p.y>.34)col=lerp(col,half3(.87,.31,.045),.57);
                 }
             }else if(_Style>3.5){
                 if(side){
                     col*=1+.09*(value(uv*float2(1,5))-.5);
                     col=lerp(col,half3(.42,.215,.093),.34*(1-smoothstep(.04,.82,p.y+patina*.2)));
+                }
+                else if(n.y>.65){
+                    float drift=smoothstep(.42,.86,value(uv*.24+patina*.4));
+                    col=lerp(col,col*half3(1.21,1.12,.99),drift);
+                    float grain=hash(floor(uv*8));
+                    float fleckSize=length(frac(uv*8)-.5);
+                    col*=1-.26*step(.95,grain)*(1-smoothstep(.06,.18,fleckSize))*saturate(1-25*max(footprint.x,footprint.y));
                 }
                 float ripples=sin(uv.y*35+uv.x*9+value(uv*.9)*6);
                 col*=half3(1.07,.988,.91)*(1+(side?0:.064)*ripples*saturate(1-30*footprint.y)+.12*patina);

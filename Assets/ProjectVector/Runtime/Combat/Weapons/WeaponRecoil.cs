@@ -65,18 +65,18 @@ public class WeaponRecoil : MonoBehaviour
             targetRotation = Vector3.Lerp(
                 targetRotation,
                 Vector3.zero,
-                returnSpeed * Time.deltaTime);
+                1f - Mathf.Exp(-returnSpeed * Time.deltaTime));
 
             targetCameraRecoil = Vector2.Lerp(
                 targetCameraRecoil,
                 Vector2.zero,
-                returnSpeed * Time.deltaTime);
+                1f - Mathf.Exp(-returnSpeed * Time.deltaTime));
         }
 
         currentRotation = Vector3.Slerp(
             currentRotation,
             targetRotation,
-            snappiness * Time.deltaTime
+            1f - Mathf.Exp(-snappiness * Time.deltaTime)
         );
 
         //transform.localRotation = Quaternion.Euler(currentRotation);
@@ -84,7 +84,7 @@ public class WeaponRecoil : MonoBehaviour
         currentCameraRecoil = Vector2.Lerp(
             currentCameraRecoil,
             targetCameraRecoil,
-            snappiness * Time.deltaTime);
+            1f - Mathf.Exp(-snappiness * Time.deltaTime));
 
         Vector2 delta = currentCameraRecoil - previousAppliedCameraRecoil;
 
@@ -151,7 +151,7 @@ public class WeaponRecoil : MonoBehaviour
         targetRotation = Vector3.Lerp(
             targetRotation,
             Vector3.zero,
-            returnSpeed * Time.deltaTime
+            1f - Mathf.Exp(-returnSpeed * Time.deltaTime)
         );
     }
 }

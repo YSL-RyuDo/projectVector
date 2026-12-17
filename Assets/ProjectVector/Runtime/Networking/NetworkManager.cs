@@ -219,8 +219,42 @@ public partial class NetworkManager : MonoBehaviour
         client.Send(buffer);
     }
 
+    void HandleTrain(ushort type, byte[] body)
+    {
+        var match=MatchManager.Instance;
+        if(!match || !match.TrainHud || match.TrainRoom==0 || body==null ||
+            body.Length!=(type==450?32:28) || BitConverter.ToUInt32(body,0)!=match.TrainRoom)return;
+        if(type==450)
+        {
+            match.TrainHud.Receive(BitConverter.ToUInt32(body,4),BitConverter.ToSingle(body,8),
+                BitConverter.ToSingle(body,12),BitConverter.ToSingle(body,16),BitConverter.ToSingle(body,20),
+                body[24],body[25],body[26],BitConverter.ToUInt32(body,27),body[31]);
+            return;
+        }
+        uint id=BitConverter.ToUInt32(body,4);
+        var actor=FindPlayerIdentityById(id);
+        if(!actor)return;
+        var cc=actor.GetComponent<CharacterController>();
+        if(cc)cc.enabled=false;
+        var at=new Vector3(BitConverter.ToSingle(body,8),0,BitConverter.ToSingle(body,12));
+        var rotation=Quaternion.Euler(0,BitConverter.ToSingle(body,16),0);
+        actor.transform.SetPositionAndRotation(at,rotation);
+        actor.GetComponent<PlayerHP>()?.SetServerHP(100,0,100,0);
+        actor.GetComponent<PlayerDeathController>()?.OnRespawn();
+        actor.GetComponent<PlayerMovement>()?.ResetNetworkInterpolation();
+        actor.GetComponent<PlayerItem>()?.ApplyRoundResetInventoryFromServer(0,-1,0,0,0,0,12,36,BitConverter.ToInt32(body,20),13,0,0,BitConverter.ToInt32(body,24));
+        if(cc)cc.enabled=true;
+        match.SetPlayerDeadVisual(id,false);
+        if(id==MyPlayerId)
+        {
+            actor.GetComponentInChildren<FPSCameraLook>(true)?.ResetLookRotation(rotation.eulerAngles.y);
+            CombatMoments.Instance?.ResetRound();
+        }
+    }
+
     void HandlePacket(ushort type, byte[] body)
     {
+        if(type==450 || type==451){HandleTrain(type,body);return;}
         if (type == 440) { HandleDeathmatchState(body); return; }
         if (type == 433) { HandleAccountSettings(body); return; }
         if (type == 431) { HandleLobbyUtility(body); return; }
@@ -1315,6 +1349,8 @@ public partial class NetworkManager : MonoBehaviour
             );
         }
 
+        if (tookDamage && ClientMatchContext.IsObserver)
+            SpectatorManager.Instance?.OnEngagement(playerId);
         if (tookDamage &&
             hpUpdateBelongsToDisplayedPlayer &&
             InGameUIManager.Instance != null)
@@ -1425,12 +1461,13 @@ public partial class NetworkManager : MonoBehaviour
         var part = pending.part;
         bool following = part && part.gameObject.activeInHierarchy;
         ShotFeedback.Spark(following ? part.TransformPoint(pending.local) : pending.point.Value,
-            following ? part : null);
+            following ? part : null, body[17] == 1);
     }
 
     public uint SendTrackedFire(int weaponId, Vector3? origin = null)
     {
         if (StorePanelUI.IsBlockingGameplayInput) return 0;
+        MomentTrail.MarkCombat(true);
         uint shot = unchecked(++nextTrackedShot);
         if (shot == 0) shot = unchecked(++nextTrackedShot);
         byte[] packet = new byte[origin.HasValue ? 24 : 12];
