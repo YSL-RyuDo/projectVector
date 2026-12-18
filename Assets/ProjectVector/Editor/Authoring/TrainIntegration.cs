@@ -20,6 +20,85 @@ public static class TrainIntegration
         data.ApplyModifiedPropertiesWithoutUndo();
     }
 
+    public static void UpdateFinish()
+    {
+        if(!Application.isBatchMode)throw new InvalidOperationException();
+        var map=PrefabUtility.LoadPrefabContents(Target);
+        try
+        {
+            DressFinish(map);
+            if(!PrefabUtility.SaveAsPrefabAsset(map,Target))throw new IOException(Target);
+        }
+        finally{PrefabUtility.UnloadPrefabContents(map);}
+    }
+
+    static void DressFinish(GameObject map)
+    {
+        var hud=map.GetComponentInChildren<PayloadHudController>(true);
+        var rects=map.GetComponentsInChildren<RectTransform>(true);
+        RectTransform At(string key)=>rects.Single(r=>r.name==key);
+        void Place(RectTransform rect,float x,float y,float width,float height)
+        {
+            rect.sizeDelta=new Vector2(width,height);
+            rect.anchoredPosition=new Vector2(x,y);
+        }
+        TMP_Text Label(RectTransform rect,string value,float x,float y,int size,float width)
+        {
+            Place(rect,x,y,width,size*1.5f);
+            var label=rect.GetComponent<TMP_Text>();
+            label.text=value;
+            label.color=Color.white;
+            label.enableAutoSizing=false;
+            label.fontSize=size;
+            label.fontStyle=FontStyles.Normal;
+            label.alignment=TextAlignmentOptions.Center;
+            label.overflowMode=TextOverflowModes.Overflow;
+            label.textWrappingMode=TextWrappingModes.NoWrap;
+            label.raycastTarget=false;
+            return label;
+        }
+        var card=At("ResultCard");
+        card.anchorMin=card.anchorMax=new Vector2(.5f,.735f);
+        Place(card,0,0,1200,240);
+        At("ResultPlate").gameObject.SetActive(false);
+        At("ResultAccent").gameObject.SetActive(false);
+        At("BackdropVeil").GetComponent<Image>().color=new Color32(9,20,34,46);
+        var group=card.GetComponent<CanvasGroup>();
+        if(!group)group=card.gameObject.AddComponent<CanvasGroup>();
+        group.blocksRaycasts=false;
+        var signal=card.GetComponent<FreightFinishGraphic>();
+        if(!signal)signal=card.gameObject.AddComponent<FreightFinishGraphic>();
+        signal.group=group;
+        signal.raycastTarget=false;
+        Label(At("ResultTitle"),"A팀 승리",0,9,68,350);
+        Label(At("ResultReason"),"열차 호송    /    거리 판정",0,65,23,330);
+        Label(At("ResultDetail"),"최대 호송률",0,-63,20,160);
+        TMP_Text Record(string key,int side)
+        {
+            var rect=(RectTransform)card.Find(key);
+            if(!rect)
+            {
+                rect=Object.Instantiate(At("ResultDetail"),card,false);
+                rect.name=key;
+            }
+            var label=Label(rect,side<0?"A팀   100%":"100%   B팀",side*354,-63,26,166);
+            label.alignment=side<0?TextAlignmentOptions.Right:TextAlignmentOptions.Left;
+            return label;
+        }
+        signal.left=Record("Best A",-1);
+        signal.right=Record("Best B",1);
+        Set(hud,"finishGraphic",signal);
+        Set(hud,"liveHud",At("InGameHUD").gameObject);
+        Set(hud,"overtimeHint",Label(At("OvertimeHint"),"열차 경합 중",61,4,22,218));
+        var gold=new Color32(255,204,95,255);
+        Place(At("OvertimeBanner"),0,-233,384,68);
+        Label(At("OvertimeTitle"),"연장전",-117,4,25,132).color=gold;
+        var bar=At("OvertimeTimerBar");
+        bar.pivot=new Vector2(0,.5f);
+        Place(bar,-150,-22,300,6);
+        bar.GetComponent<Graphic>().color=gold;
+    }
+
     static void Setup(GameObject map)
     {
         if(!map.GetComponent<RoundManager>())map.AddComponent<RoundManager>();
@@ -298,6 +377,7 @@ public static class TrainIntegration
         File.WriteAllText(Path.Combine(output,"TrainRoute.generated.h"),export.ToString().Replace("\r\n","\n"));
         Setup(map);
         SetUpFreight(map,output);
+        DressFinish(map);
         FreightArt.Dress(map);
         var prefab=PrefabUtility.SaveAsPrefabAsset(map,Target);
         if(!prefab)throw new Exception("Could not bake train");

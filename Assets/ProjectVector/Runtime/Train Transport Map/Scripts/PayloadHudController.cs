@@ -56,6 +56,16 @@ public class PayloadHudController : MonoBehaviour
     [SerializeField] private TMP_Text resultReasonText;
     [SerializeField] private TMP_Text resultDetailText;
 
+    [SerializeField] private FreightFinishGraphic finishGraphic;
+    [SerializeField] private GameObject liveHud;
+    [SerializeField] private TMP_Text overtimeHint;
+    public bool InOvertime => phase==MatchPhase.Overtime;
+    public bool Finished => phase==MatchPhase.Finished;
+    public float Remaining => phaseTimer;
+    public float BestA => bestTeamAProgress;
+    public float BestB => bestTeamBProgress;
+    private bool playedExtraTime;
+
     private static readonly Color CyanColor = new Color(0.431f, 0.816f, 0.855f, 1f);
     private static readonly Color RedColor = new Color(0.902f, 0.490f, 0.463f, 1f);
     private static readonly Color AmberColor = new Color(0.965f, 0.820f, 0.435f, 1f);
@@ -119,7 +129,14 @@ public class PayloadHudController : MonoBehaviour
         if(phase==MatchPhase.Prep)SetTextSafe(prepCountdownText,Mathf.CeilToInt(remaining).ToString());
         if(phase==MatchPhase.Overtime && overtimeTimerBar)
             overtimeTimerBar.sizeDelta=new Vector2(overtimeBarMaxWidth*Mathf.Clamp01(remaining/overtimeLossGrace),overtimeTimerBar.sizeDelta.y);
-        if(previous!=phase && phase==MatchPhase.Overtime)ShowAnnouncement("연장전");
+        if(phase==MatchPhase.Overtime)
+        {
+            playedExtraTime=true;
+            if(previous!=phase)SetTextSafe(phaseAnnouncementText,string.Empty);
+            SetTextSafe(overtimeHint,remaining<overtimeLossGrace
+                ? $"재진입까지   {Mathf.Ceil(remaining*10)*.1f:0.0}초"
+                : motion==(byte)PayloadTrainController.PushState.Contested ? "열차 경합 중" : "열차 호송 중");
+        }
         if(phase==MatchPhase.Finished)
         {
             SetTextSafe(phaseAnnouncementText,string.Empty);
@@ -190,7 +207,7 @@ public class PayloadHudController : MonoBehaviour
                         phase = MatchPhase.Overtime;
                         overtimeGraceTimer = overtimeLossGrace;
                         SetActiveSafe(overtimeBanner, true);
-                        ShowAnnouncement("OVERTIME!");
+                        playedExtraTime=true;
                     }
                     else
                     {
@@ -331,7 +348,7 @@ public class PayloadHudController : MonoBehaviour
                 SetTextSafe(timerText, FormatTime(phaseTimer));
                 break;
             case MatchPhase.Overtime:
-                SetTextSafe(phaseLabelText, "OVERTIME");
+                SetTextSafe(phaseLabelText, "연장전");
                 SetTextSafe(timerText, trainController.Online ? FormatTime(phaseTimer) : "00 : 00");
                 break;
             case MatchPhase.Finished:
@@ -355,18 +372,8 @@ public class PayloadHudController : MonoBehaviour
         if (state == PayloadTrainController.PushState.Contested)
             return true;
 
-        float denom = trainController.StopDistanceB - trainController.StopDistanceA;
-        float normalized = Mathf.Abs(denom) > 0.001f
-            ? Mathf.Clamp01((trainController.Progress - trainController.StopDistanceA) / denom)
-            : 0.5f;
-
-        if (normalized > 0.5f && state == PayloadTrainController.PushState.MovingToA)
-            return true;
-
-        if (normalized < 0.5f && state == PayloadTrainController.PushState.MovingToB)
-            return true;
-
-        return false;
+        return bestTeamAProgress > bestTeamBProgress && state == PayloadTrainController.PushState.MovingToA
+            || bestTeamBProgress > bestTeamAProgress && state == PayloadTrainController.PushState.MovingToB;
     }
 
     private void ResolveByDistance()
@@ -391,21 +398,24 @@ public class PayloadHudController : MonoBehaviour
         phase = MatchPhase.Finished;
         SetActiveSafe(overtimeBanner, false);
         SetActiveSafe(prepCountdownPanel, false);
+        SetActiveSafe(liveHud,false);
+        if(InGameUIManager.Instance)InGameUIManager.Instance.SetCrosshairVisible(false);
         SetActiveSafe(matchResultPanel, true);
 
         SetTextSafe(resultTitleText, title);
-        SetTextSafe(resultReasonText, reason);
-        SetTextSafe(
-            resultDetailText,
-            $"최대 호송 거리  |  A팀 {Mathf.RoundToInt(bestTeamAProgress * 100f)}%  :  B팀 {Mathf.RoundToInt(bestTeamBProgress * 100f)}%"
-        );
-
-        if (resultTitleText != null)
+        if(!finishGraphic)
         {
-            if (title.StartsWith("A")) resultTitleText.color = CyanColor;
-            else if (title.StartsWith("B")) resultTitleText.color = RedColor;
-            else resultTitleText.color = NeutralColor;
+            SetTextSafe(resultReasonText,reason);
+            SetTextSafe(resultDetailText,$"A팀 {bestTeamAProgress:P0}   /   B팀 {bestTeamBProgress:P0}");
+            return;
         }
+        string method=reason.StartsWith("거점") ? "거점 도달" : reason.StartsWith("동일") ? "동일 거리" : "거리 판정";
+        SetTextSafe(resultReasonText,(playedExtraTime ? "연장전" : "열차 호송")+"    /    "+method);
+        SetTextSafe(resultDetailText,"최대 호송률");
+        Color tint=title.StartsWith("A") ? new Color32(98,224,255,255) :
+            title.StartsWith("B") ? new Color32(255,128,115,255) : NeutralColor;
+        resultReasonText.color=tint;
+        finishGraphic.Present(bestTeamAProgress,bestTeamBProgress,tint);
     }
 
     private void ShowAnnouncement(string message)

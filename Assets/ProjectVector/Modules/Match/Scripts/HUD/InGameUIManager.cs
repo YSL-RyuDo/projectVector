@@ -142,6 +142,8 @@ public class InGameUIManager : MonoBehaviour
         if (crosshairObject == null)
             return;
 
+        if (visible && MatchManager.Instance && MatchManager.Instance.TrainHud && MatchManager.Instance.TrainHud.Finished)
+            visible = false;
         if (crosshairObject.activeSelf != visible)
             crosshairObject.SetActive(visible);
     }

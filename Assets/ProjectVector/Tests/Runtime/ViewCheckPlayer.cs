@@ -1690,6 +1690,7 @@ public sealed class ViewCheckPlayer : MonoBehaviour
         Frame(5,1,3,5,0);
         yield return new WaitForEndOfFrame();
         Require(!RoundManager.Instance.CanAttack && train.State==PayloadTrainController.PushState.ReachedB,"Train settled");
+        yield return new WaitForSecondsRealtime(.7f);
         Shot("TrainEnd");
     }
 

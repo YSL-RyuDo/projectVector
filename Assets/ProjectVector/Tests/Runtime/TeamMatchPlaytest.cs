@@ -623,6 +623,120 @@ public sealed class TeamMatchPlaytest : MonoBehaviour
         yield return Wait(()=>All(".combat"),"all six exchanged fire",45);
     }
 
+    // Two regulation-length matches. Park out of range, establish a record, then reverse.
+    // All observations are replicated TrainFrames, not locally advanced game state.
+    IEnumerator FreightClock(PayloadTrainController train,bool extra)
+    {
+        var hud=MatchManager.Instance.TrainHud;
+        bool driver=Me.SlotIndex==0,blue=Me.Team==0;
+        bool leader=blue==extra;
+        bool camera=blue && driver;
+        string clip=extra?"overtime":"distance";
+        Me.GetComponent<PlayerMovement>().enabled=false;
+        Me.GetComponent<CharacterController>().enabled=false;
+        float clockStart=Time.realtimeSinceStartup,entered=-1,draining=-1;
+        bool filming=false,firstLoss=false,reset=false,sawContest=false,stopped=false,earlyContest=false;
+        float record=extra?.13f:.095f;
+        int checkpoint=900;
+        Application.targetFrameRate=10;
+        int slot=Me.SlotIndex;
+        Check(hud.Remaining>890,"full regulation clock");
+        while(train && Round && !hud.Finished)
+        {
+            float now=Time.realtimeSinceStartup,remaining=hud.Remaining;
+            Check(now-clockStart<945,"freight clock stalled");
+            if(!hud.InOvertime && remaining<checkpoint)
+            {
+                Stage($"regulation left={remaining:F1} A={hud.BestA:F4} B={hud.BestB:F4}");
+                checkpoint-=120;
+            }
+            if(remaining<95)Application.targetFrameRate=camera?30:12;
+            if(!filming && remaining<17)
+            {
+                filming=true;
+                Stage($"closing {clip} A={hud.BestA:F4} B={hud.BestB:F4}");
+                if(camera)BeginClip(clip);
+            }
+            bool push;
+            if(hud.InOvertime)
+            {
+                if(entered<0)
+                {
+                    entered=now;
+                    Stage($"overtime start {train.State} grace={remaining:F2}");
+                    Shot("overtime");
+                }
+                sawContest|=train.State==PayloadTrainController.PushState.Contested;
+                float seconds=now-entered;
+                push=leader ? seconds<1.4f : seconds<3 || seconds>=5.7f && seconds<8.5f;
+                if(!firstLoss && remaining<3.9f)
+                {
+                    firstLoss=true;
+                    Stage($"overtime detached grace={remaining:F2}");
+                    Shot("grace");
+                }
+                if(firstLoss && !reset && remaining>=4.98f)
+                {
+                    reset=true;
+                    Stage($"overtime recovered grace={remaining:F2}");
+                    Shot("rejoined");
+                }
+                if(reset && draining<0 && remaining<4.95f)
+                {
+                    draining=now-(5-remaining);
+                    Stage($"final grace started remaining={remaining:F2}");
+                }
+            }
+            else
+            {
+                // B records the longer push in regulation. In the second game A leads
+                // while B pushes back and both enter the zone before time runs out.
+                float best=blue ? hud.BestA : hud.BestB;
+                push=leader ? (remaining<87 && best<record) || (extra && remaining<5) :
+                    (extra ? remaining<23 : remaining<46 && best<.044f);
+                // Both rosters contest first. Rotate the lead escort between slots.
+                if(remaining>100)
+                {
+                    push=remaining<820 && remaining>790;
+                    if(remaining<=790 && leader)
+                        push=(slot==2 && remaining<700 && best<.032f)
+                            || (slot==1 && remaining<430 && best<.063f);
+                    if(!earlyContest && remaining<815 && train.State==PayloadTrainController.PushState.Contested)
+                    {
+                        earlyContest=true;
+                        Stage("six-player contest");
+                        Shot("contest");
+                    }
+                }
+                else push &= driver;
+                if(!stopped && remaining<8)
+                {
+                    stopped=true;
+                    Stage($"closing position={train.Progress:F2} {train.State} A={hud.BestA:F4} B={hud.BestB:F4}");
+                    Shot("record");
+                }
+            }
+            {
+                var car=train.LocomotiveA;
+                float gap=push?2.87f:5.85f;
+                var target=car.position+car.right*(blue?gap:-gap)+car.forward*(6-slot*4);
+                target.y=0;
+                var at=Vector3.MoveTowards(Me.transform.position,target,5*Mathf.Min(.18f,Time.unscaledDeltaTime));
+                Me.transform.position=at;
+                Aim(car.position-car.forward*4+Vector3.up*1.5f);
+                Net.SendMoveState(at.x,at.y,at.z,Me.transform.eulerAngles.y,0,1,false);
+            }
+            yield return null;
+        }
+        float elapsed=Time.realtimeSinceStartup-draining;
+        Stage($"judged {clip} A={hud.BestA:F5} B={hud.BestB:F5} graceElapsed={(draining<0?0:elapsed):F2}");
+        Check(hud.Finished && train.State==PayloadTrainController.PushState.Idle,"non-terminal train settlement");
+        Check(extra ? sawContest && reset && draining>0 && elapsed>4.55f && elapsed<5.6f && hud.BestA>hud.BestB :
+            entered<0 && hud.BestB>hud.BestA && hud.BestA>.03f && Mathf.InverseLerp(train.StopDistanceA,train.StopDistanceB,train.Progress)>.51f,
+            "regulation record / overtime reset and grace");
+        Check(Field<TMPro.TMP_Text>(hud,"resultReasonText").text.Contains("거리 판정"),"distance label");
+    }
+
     IEnumerator FreightFinish(PayloadTrainController train)
     {
         // As in Position(), only travel is scripted. No client sets the
@@ -633,7 +747,24 @@ public sealed class TeamMatchPlaytest : MonoBehaviour
         var eye=actor.GetComponent<PlayerCameraController>().PlayerCamera;
         foreach(var car in new[]{train.LocomotiveA,train.LocomotiveB})
             Check(car.GetComponentsInChildren<MeshRenderer>().Any(r=>r.enabled && (eye.cullingMask&(1<<r.gameObject.layer))!=0),"locomotive visible to gameplay camera");
-        yield return FreightCombat(train);
+        string scenario=Environment.GetEnvironmentVariable("VECTOR_FREIGHT_END");
+        bool timed=scenario=="overtime" || scenario=="distance";
+        bool aWon=scenario!="distance";
+        if(timed)yield return FreightClock(train,scenario=="overtime");
+        else
+        {
+            yield return FreightCombat(train);
+            yield return FreightDelivery(train,actor,driver);
+        }
+        yield return new WaitForSecondsRealtime(.85f);
+        var sight=Field<GameObject>(InGameUIManager.Instance,"crosshairObject");
+        Check(!sight || !sight.activeInHierarchy,"clear end screen");
+        Shot("terminal");
+        yield return FreightResults(blue,aWon);
+    }
+
+    IEnumerator FreightDelivery(PayloadTrainController train,PlayerIdentity actor,bool driver)
+    {
         if(driver){
             actor.GetComponent<PlayerMovement>().enabled=false;
             actor.GetComponent<CharacterController>().enabled=false;
@@ -667,13 +798,15 @@ public sealed class TeamMatchPlaytest : MonoBehaviour
             yield return null;
         }
         Check(pushed && train && train.State==PayloadTrainController.PushState.ReachedB,"train objective outcome");
-        yield return new WaitForSecondsRealtime(.4f);
-        Shot("terminal");
+    }
+
+    IEnumerator FreightResults(bool blue,bool aWon)
+    {
         yield return Wait(()=>SceneManager.GetActiveScene().name=="Result" && MatchResultCache.members.Count==6,"freight settlement",40);
         var mine=MatchResultCache.members.Single(p=>p.playerId==Net.MyPlayerId);
-        Check(MatchResultCache.matchType==4 && MatchResultCache.winnerTeam==0 && MatchResultCache.scoreA==1 &&
-              MatchResultCache.scoreB==0 && mine.rankPointDelta==0 && mine.team==(blue?0:1),"freight score and rank");
-        Check(MatchResultCache.hasExperience && MatchResultCache.experienceReward==(blue?150:100),"freight settlement XP");
+        Check(MatchResultCache.matchType==4 && MatchResultCache.winnerTeam==(aWon?0:1) && MatchResultCache.scoreA==(aWon?1:0) &&
+              MatchResultCache.scoreB==(aWon?0:1) && mine.rankPointDelta==0 && mine.team==(blue?0:1),"freight score and rank");
+        Check(MatchResultCache.hasExperience && MatchResultCache.experienceReward==(blue==aWon?150:100),"freight settlement XP");
         yield return Wait(()=>FindFirstObjectByType<ResultVictorySequence>(),"MVP presentation",15);
         var sequence=FindFirstObjectByType<ResultVictorySequence>();
         yield return new WaitForSecondsRealtime(3);
@@ -700,7 +833,7 @@ public sealed class TeamMatchPlaytest : MonoBehaviour
         yield return new WaitForSecondsRealtime(2);
         Shot("returned");
         yield return new WaitForSecondsRealtime(1);
-        Finish("PASS Train 3v3 queue, contest, terminal, 1-0, rewards and lobby");
+        Finish("PASS Train 3v3 queue, contest, "+(aWon?"1-0":"0-1")+", rewards and lobby");
     }
 
     IEnumerator CaptureLoading()
