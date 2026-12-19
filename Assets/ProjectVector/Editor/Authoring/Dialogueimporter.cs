@@ -9,7 +9,6 @@ using UnityEngine;
 [CustomEditor(typeof(DialogueData))]
 public class DialogueDataEditor : Editor
 {
-    private const string Folder = "Assets/ProjectVector/Modules/Lobby/Resources/Dialogue/";
     private string csvPath;
     private string prefix;
 
@@ -18,18 +17,15 @@ public class DialogueDataEditor : Editor
         string name = target.name;
         string character = name.EndsWith("_DialogueData", StringComparison.Ordinal)
             ? name.Substring(0, name.Length - "_DialogueData".Length) : "";
-        // 파일명이 바뀌어도 CSV와 저장 기록의 대화 ID는 기존 접두사를 사용한다.
-        string fileName;
-        (prefix, fileName) = character switch
+        foreach (var source in DialogueCsvImport.Sources)
         {
-            "Hanbyeol_Initiator" or "B" => ("B", "Hanbyeol_Initiator_Dialogue.csv"),
-            "Serin_Controller" or "S" => ("S", "Serin_Controller_Dialogue.csv"),
-            "Haeun_Sentinel" or "H" => ("H", "Haeun_Sentinel_Dialogue.csv"),
-            "Dohui_Entry" or "D" => ("D", "Dohui_Entry_Dialogue.csv"),
-            "" => ("", "dialogue.csv"),
-            _ => (character, character + "_dialogue.csv")
-        };
-        csvPath = Folder + fileName;
+            if (character != source.character && character != source.prefix) continue;
+            prefix = source.prefix;
+            csvPath = source.csvPath;
+            return;
+        }
+        prefix = character;
+        csvPath = DialogueCsvImport.Folder + (character.Length == 0 ? "dialogue.csv" : character + "_dialogue.csv");
     }
 
     public override void OnInspectorGUI()
@@ -38,14 +34,73 @@ public class DialogueDataEditor : Editor
         EditorGUILayout.Space();
         EditorGUILayout.LabelField("대화 CSV", EditorStyles.boldLabel);
         csvPath = EditorGUILayout.TextField("CSV 경로", csvPath);
-        if (!GUILayout.Button("CSV 검증 및 임포트", GUILayout.Height(30))) return;
+        if (GUILayout.Button("CSV 검증 및 임포트", GUILayout.Height(30)))
+            DialogueCsvImport.Apply((DialogueData)target, csvPath, prefix, automatic: false);
+    }
+}
 
-        var asset = (DialogueData)target;
+internal sealed class DialogueCsvPostprocessor : AssetPostprocessor
+{
+    private static void OnPostprocessAllAssets(string[] importedAssets, string[] deletedAssets,
+        string[] movedAssets, string[] movedFromAssetPaths)
+    {
+        // CSV만 감시한다. 저장된 SO가 다시 임포트되어도 재실행하지 않는다.
+        foreach (var source in DialogueCsvImport.Sources)
+        {
+            if (Array.IndexOf(importedAssets, source.csvPath) < 0 &&
+                Array.IndexOf(movedAssets, source.csvPath) < 0) continue;
+
+            var asset = AssetDatabase.LoadAssetAtPath<DialogueData>(source.assetPath);
+            if (asset == null)
+            {
+                Debug.LogError($"[Dialogue] {source.csvPath}에 연결된 에셋을 찾을 수 없습니다. {source.assetPath}");
+                continue;
+            }
+            DialogueCsvImport.Apply(asset, source.csvPath, source.prefix, automatic: true);
+        }
+    }
+}
+
+internal static class DialogueCsvImport
+{
+    private const string Lobby = "Assets/ProjectVector/Modules/Lobby/";
+    internal const string Folder = Lobby + "Resources/Dialogue/";
+
+    // 수동 임포트와 자동 임포트가 동일한 파일 및 저장 기록의 ID 접두사를 사용한다.
+    internal sealed class Source
+    {
+        internal readonly string character, prefix, csvPath, assetPath;
+
+        internal Source(string character, string prefix)
+        {
+            this.character = character;
+            this.prefix = prefix;
+            csvPath = Folder + character + "_Dialogue.csv";
+            assetPath = Lobby + "Data/Dialogue/" + character + "_DialogueData.asset";
+        }
+    }
+
+    internal static readonly Source[] Sources =
+    {
+        new Source("Hanbyeol_Initiator", "B"),
+        new Source("Serin_Controller", "S"),
+        new Source("Haeun_Sentinel", "H"),
+        new Source("Dohui_Entry", "D")
+    };
+
+    internal static void Apply(DialogueData asset, string csvPath, string prefix, bool automatic)
+    {
         try
         {
             var text = File.ReadAllText(csvPath, new UTF8Encoding(false, true));
             var entries = DialogueCsv.Parse(text, prefix);
-            Undo.RecordObject(asset, "Import dialogue CSV");
+            if (automatic && SameEntries(asset.entries, entries)) return;
+            if (automatic && EditorUtility.IsDirty(asset))
+            {
+                Debug.LogWarning($"[Dialogue] {asset.name}에 저장하지 않은 수정 사항이 있어 자동 반영을 건너뜁니다. 변경 사항을 확인한 뒤 Inspector에서 CSV를 임포트하세요.", asset);
+                return;
+            }
+            if (!automatic) Undo.RecordObject(asset, "Import dialogue CSV");
             asset.ReplaceEntries(entries);
             EditorUtility.SetDirty(asset);
             AssetDatabase.SaveAssetIfDirty(asset);
@@ -56,6 +111,25 @@ public class DialogueDataEditor : Editor
         {
             Debug.LogError($"[Dialogue] {csvPath} - {ex.Message}", asset);
         }
+    }
+
+    // Unity는 비어 있는 선택지를 역직렬화할 때 null 대신 빈 객체를 만들 수 있다.
+    private static bool SameEntries(List<DialogueEntry> current, List<DialogueEntry> imported)
+    {
+        static bool SameChoice(DialogueChoice a, DialogueChoice b) =>
+            (a?.text ?? "") == (b?.text ?? "") && (a?.nextDialogueId ?? "") == (b?.nextDialogueId ?? "");
+
+        if (current == null || current.Count != imported.Count) return false;
+        for (int i = 0; i < current.Count; i++)
+        {
+            var a = current[i];
+            var b = imported[i];
+            if (a == null || a.favorLevel != b.favorLevel || a.dialogueId != b.dialogueId ||
+                a.sequence != b.sequence || a.speaker != b.speaker || a.text != b.text ||
+                (a.nextId ?? "") != (b.nextId ?? "") || !SameChoice(a.choice1, b.choice1) ||
+                !SameChoice(a.choice2, b.choice2) || !SameChoice(a.choice3, b.choice3)) return false;
+        }
+        return true;
     }
 }
 
