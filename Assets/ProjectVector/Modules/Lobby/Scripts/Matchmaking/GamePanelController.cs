@@ -1148,7 +1148,8 @@ public class GamePanelController : MonoBehaviour
     {
         normalModeMenu?.Close();
         currentGameMode = mode;
-        if(normalModeMenu!=null) {normalModeMenu.Select(mode==GameMode.Deathmatch,mode==GameMode.Train);if(normalModeMenu.selectionText)normalModeMenu.selectionText.gameObject.SetActive(mode==GameMode.Normal || mode==GameMode.Deathmatch || mode==GameMode.Train); }
+        normalModeMenu?.Select(mode == GameMode.Deathmatch, mode == GameMode.Train, mode == GameMode.Rank);
+        LobbySocialController.Instance?.RefreshParty();
         ApplyGameModeButtonState();
 
         Debug.Log($"[GAME MODE SELECT] mode={currentGameMode}");

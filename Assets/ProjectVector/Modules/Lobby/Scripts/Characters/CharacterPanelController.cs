@@ -162,7 +162,16 @@ public class CharacterPanelController : MonoBehaviour
 
     [SerializeField] private GameObject captureNotice;
     private float noticeUntil;
+    [SerializeField] private TMP_Text[] spinLabels;
     private bool spinning, zoomed;
+
+    private void SetSpinning(bool value)
+    {
+        if (spinning == value) return;
+        spinning = value;
+        foreach (var caption in spinLabels)
+            if (caption) caption.text = value ? "\uD68C\uC804 \uC815\uC9C0" : "\uC790\uB3D9 \uD68C\uC804";
+    }
 
     private void Update()
     {
@@ -536,7 +545,7 @@ public class CharacterPanelController : MonoBehaviour
     {
         if (currentSpawnedModel == null) return;
 
-        spinning = false;
+        SetSpinning(false);
         float deltaX = eventData.position.x - lastMouseX;
         currentSpawnedModel.transform.Rotate(
             Vector3.up,
@@ -570,13 +579,14 @@ public class CharacterPanelController : MonoBehaviour
     {
         if (!isView3D) ToggleDimensionView();
         isResettingRotation = false;
-        spinning = !spinning;
+        SetSpinning(!spinning);
     }
 
     public void OnRotateButton()
     {
         if (!isView3D) ToggleDimensionView();
-        spinning = isResettingRotation = false;
+        SetSpinning(false);
+        isResettingRotation = false;
         if (currentSpawnedModel) currentSpawnedModel.transform.Rotate(Vector3.up, 45f, Space.World);
     }
 
@@ -592,7 +602,7 @@ public class CharacterPanelController : MonoBehaviour
 
     private void ResetViewControls()
     {
-        spinning = false;
+        SetSpinning(false);
         if (zoomed) OnZoomButton();
     }
 
@@ -861,8 +871,7 @@ public class CharacterPanelController : MonoBehaviour
         {
             var b=presetTabs[i];
             if (!b || !b.image) continue;
-            if (i < 3) b.image.overrideSprite = b == selectedButton ? activeTabs[i] : null;
-            else b.image.color = b == selectedButton ? new Color32(21,126,158,255) : new Color32(24,36,49,255);
+            b.image.overrideSprite = b == selectedButton ? activeTabs[i] : null;
         }
     }
 

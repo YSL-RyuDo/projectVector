@@ -46,6 +46,7 @@ public class LobbyManager : MonoBehaviour
     // Dispatch once, before the shared settings shortcut can open a second layer.
     public bool HandleBack()
     {
+        if (NicknameController.Instance && NicknameController.Instance.HandleBack()) return true;
         var social = LobbySocialController.Instance;
         if (social && social.HandleBack()) return true;
         var profile = MyPagePanelController.Instance;

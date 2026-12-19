@@ -43,7 +43,7 @@ public class MyPagePanelController : MonoBehaviour
         ["mvpRate"] = "MVP 확률", ["headshotRate"] = "헤드샷 처치율",
         ["avgKills"] = "라운드 평균 처치 수", ["totalAssists"] = "총 도움",
         ["totalDamage"] = "총 피해량", ["headshotKills"] = "헤드샷 처치 횟수",
-        ["skinCount"] = "스킨 수", ["weaponSkinCount"] = "무기 스킨 수",
+        ["skinCount"] = "전체 스킨 수", ["weaponSkinCount"] = "무기 스킨 수",
         ["spikePlants"] = "폭탄 설치 횟수", ["spikeDefuses"] = "폭탄 해체 횟수",
         ["mvpCount"] = "MVP 횟수"
     };
@@ -69,9 +69,9 @@ public class MyPagePanelController : MonoBehaviour
         BindButton("VisitorsCloseButton", () => ShowLayer(visitorCanvasGroup, false));
         BindButton("BattleCustomButton", () => ShowLayer(battleCustomCanvasGroup, true));
         BindButton("BattleCustomCloseButton", () => ShowLayer(battleCustomCanvasGroup, false));
-        BindButton("SkinCustomButton", () => ShowLayer(skinCustomCanvasGroup, true));
+        BindButton("SkinCustomButton", () => { RefreshSkinDropdown(); ShowLayer(skinCustomCanvasGroup, true); });
         BindButton("SkinCustomCloseButton", () => ShowLayer(skinCustomCanvasGroup, false));
-        BindButton("NicknameEditButton", () => SetText("StatusMessage", "닉네임 수정 기능은 준비 중입니다."));
+        BindButton("NicknameEditButton", () => { if (current?.isSelf == true) NicknameController.Instance?.Open(false); });
 
         TMP_Dropdown dropdown = Find("SkinCharacterDropdown")?.GetComponent<TMP_Dropdown>();
         if (dropdown != null)
@@ -101,6 +101,14 @@ public class MyPagePanelController : MonoBehaviour
             if (layer != null && layer.gameObject.activeSelf && layer.blocksRaycasts)
             { ShowLayer(layer, false); return; }
         if (tabs == null || !tabs.HandleBack()) Close();
+    }
+
+    public void ApplyNickname(string name)
+    {
+        if (current?.isSelf != true) return;
+        current.nickname = name;
+        SetText("ProfileNicknameText", name);
+        SetText("CardNicknameText", name);
     }
 
     public void OpenSelf() => OpenForUser(string.Empty);
@@ -214,18 +222,17 @@ public class MyPagePanelController : MonoBehaviour
             SetText($"Character{i}NameText", CharacterName(i));
             SetText($"Character{i}RoleText", CharacterRole(i));
             SetText($"Character{i}StatsText", played
-                ? $"승률 {(character.wins * 100f / character.matches):0.0}%   출전 {character.matches}   최고 처치 {character.maxKills}"
+                ? $"승률 {(character.wins * 100f / character.matches):0.#}%  ·  {character.matches}전  ·  최고 {character.maxKills}킬"
                 : "플레이 기록 없음");
             Image image = Find($"Character{i}Image")?.GetComponent<Image>();
             if (image) { image.sprite = ProfileArt.Card(i); image.preserveAspect = true; }
-            if (image != null) image.color = played ? Color.white : new Color(0.35f, 0.38f, 0.43f, 0.45f);
+            if (image != null) image.color = played ? Color.white : new Color(0.78f, 0.81f, 0.86f, 0.45f);
         }
 
         RefreshBattleSlots();
-        SetText("WeaponSkinCountText", $"{data.weaponSkinOwnedCount} / {data.weaponSkinTotalCount}\n무기 스킨 수");
-        SetText("CharacterSkinCountText", $"{data.characterSkinOwnedCount} / {data.characterSkinTotalCount}\n캐릭터 스킨 수");
+        SetText("WeaponSkinCountText", $"무기 스킨    {data.weaponSkinOwnedCount} / {data.weaponSkinTotalCount}");
+        SetText("CharacterSkinCountText", $"캐릭터 스킨    {data.characterSkinOwnedCount} / {data.characterSkinTotalCount}");
         RefreshSkinDropdown();
-        RefreshSkinCardLabels();
         RefreshVisitors();
         RefreshStatCustomItems();
     }
@@ -390,17 +397,29 @@ public class MyPagePanelController : MonoBehaviour
 
     private void FilterSkinCards(int option)
     {
-        for (int i = 0; i < 12; ++i)
+        var network = NetworkManager.Instance;
+        int selected = option > 0 && option <= skinDropdownCharacterIds.Count
+            ? skinDropdownCharacterIds[option - 1] : -1;
+        int row = 0;
+        for (int hero = 0; hero < OutfitPalette.Heroes.Length; ++hero)
         {
-            Transform card = Find($"SkinCard{i}");
-            if (card == null) continue;
-            int characterId = i / 3;
-            bool owned = current != null && current.characters.Any(value => value.characterId == characterId && value.owned);
-            int selectedCharacterId = option > 0 && option - 1 < skinDropdownCharacterIds.Count
-                ? skinDropdownCharacterIds[option - 1]
-                : -1;
-            card.gameObject.SetActive(owned && (option == 0 || characterId == selectedCharacterId));
+            if (selected >= 0 && selected != hero) continue;
+            for (int style = 1; style <= 4; ++style)
+            {
+                int index = OutfitPalette.Index(hero, style);
+                bool owned = network && network.OwnsOutfit(hero, style);
+                string state = !network || !network.WardrobeReady ? "조회 중"
+                    : !owned ? "미보유" : network.WearingOutfit(hero) == style ? "장착 중" : "보유";
+                var card = Find($"SkinCard{row}");
+                if (card == null) continue;
+                card.gameObject.SetActive(true);
+                card.GetComponent<Image>().color = owned ? new Color32(17, 107, 135, 255) : new Color32(43, 58, 74, 255);
+                SetText($"SkinCard{row}Text", $"{CharacterName(hero)}   ·   {OutfitPalette.Names[index]}     {state}");
+                ++row;
+            }
         }
+        for (; row < OutfitPalette.Names.Length; ++row)
+            Find($"SkinCard{row}")?.gameObject.SetActive(false);
     }
 
     private void RefreshSkinDropdown()
@@ -419,17 +438,6 @@ public class MyPagePanelController : MonoBehaviour
         dropdown.SetValueWithoutNotify(0);
         dropdown.RefreshShownValue();
         FilterSkinCards(0);
-    }
-
-    private void RefreshSkinCardLabels()
-    {
-        for (int i = 0; i < 12; ++i)
-        {
-            int characterId = i / 3;
-            int skinIndex = i % 3;
-            SetText($"SkinCard{i}Text",
-                $"{CharacterName(characterId)}  ·  {(skinIndex == 0 ? "기본 스킨" : $"스킨 {skinIndex}")}");
-        }
     }
 
     private void TogglePrivacy()

@@ -92,7 +92,7 @@ public sealed class LobbySocialController : MonoBehaviour
         leaveParty.interactable = !GamePanelController.IsMatchmakingActive && !readyPanel.activeSelf;
         for (int i = 0; i < inviteSlots.Length; ++i)
         {
-            inviteSlots[i].gameObject.SetActive(!game.IsDeathmatchSelected && i + 1 >= count);
+            inviteSlots[i].gameObject.SetActive(!game.IsDeathmatchSelected);
             inviteSlots[i].interactable = leader && !GamePanelController.IsMatchmakingActive;
         }
     }

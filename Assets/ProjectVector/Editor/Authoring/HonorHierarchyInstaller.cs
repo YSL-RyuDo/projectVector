@@ -154,7 +154,7 @@ public static class HonorHierarchyInstaller
         Box("HonorProgressBackground", upper.transform, Slate, 28, 384, 474, 7);
         Image fill = Box("HonorProgressFill", upper.transform, Gold, 28, 384, 474, 7).GetComponent<Image>();
         fill.type = Image.Type.Filled; fill.fillMethod = Image.FillMethod.Horizontal;
-        fill.sprite = AssetDatabase.GetBuiltinExtraResource<Sprite>("UI/Skin/UISprite.psd");
+        fill.sprite = AssetDatabase.LoadAssetAtPath<Sprite>("Assets/ProjectVector/Modules/Match/UI/Sprites/HUD/SolidFill.png");
         fill.fillAmount = 601f / 1800f;
         Text("HonorCurrentRules", upper.transform,
             "• 긍정적인 참여로 명예가 올라갑니다.\n• 위반 시 명예가 크게 하락합니다.\n• 등급 5·6에서 재화 보상을 받습니다.\n• 현재 모습을 유지해 주세요!",

@@ -64,6 +64,14 @@ public class ProfilePanelController : MonoBehaviour
         lobbyPanelController.ApplyBackgroundPreset(currentlobbyBackgroundId);
     }
 
+    public void ApplyNickname(string nickname)
+    {
+        currentNickname = nickname;
+        if (nicknameText) nicknameText.text = nickname;
+        FindFirstObjectByType<FriendPanelController>(FindObjectsInactive.Include)?.RefreshMyProfile();
+        VectorVoiceChat.Instance?.ObserveProfile(nickname, currentplayerIconId);
+    }
+
     public void ApplyPlayerIcon(int iconId)
     {
         currentplayerIconId = Mathf.Clamp(iconId, 0, 3);
