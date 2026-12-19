@@ -82,9 +82,9 @@ public sealed class MatchResultPresentation : MonoBehaviour
         if (appearance == null) return;
         // The same ID selects both images, matching the existing profile/save rule.
         int selectedId = appearance.playerIconId;
-        profileIcon.sprite = Resources.Load<Sprite>($"PlayerIcon/{selectedId}");
-        playerCard.sprite = Resources.Load<Sprite>($"IconCard/icon{selectedId}_card");
-        playerCardBorder.sprite = Resources.Load<Sprite>("IconBorder/border");
+        profileIcon.sprite = ProfileArt.Icon(selectedId);
+        playerCard.preserveAspect = true; playerCard.sprite = ProfileArt.Card(selectedId);
+        playerCardBorder.sprite = ProfileArt.Chip(appearance.preset?.caseId ?? 0);
         string[] ranks = { "Bronze", "Silver", "Gold", "Platinum", "Diamond", "Master" };
         equippedRank.sprite = appearance.rankImageId >= 0 && appearance.rankImageId < ranks.Length
             ? Resources.Load<Sprite>("Rank/" + ranks[appearance.rankImageId]) : null;

@@ -14,11 +14,20 @@ public sealed class VectorShopNavigation : MonoBehaviour
     public TMP_Text wallet, catalogCount, sortLabel;
     public ScrollRect catalogScroll, recommendationScroll;
     public VectorShopSlot[] products, featured;
+    [Serializable] public sealed class ExchangeSlot
+    {
+        public int itemId;
+        public Button button;
+        public Image art;
+        public TMP_Text title, cost;
+    }
+    public ExchangeSlot[] exchange;
+
     public int CurrentPage { get; private set; }
     private int filter = -1;
     private int sort;
     private VectorShopState state;
-    private static readonly Color Selected = new Color32(194,39,57,255);
+    private static readonly Color Selected = new Color32(21,126,158,255);
     private static readonly Color Normal = new Color32(65,71,81,255);
     private void OnEnable() => SelectPage(0);
     public void SelectPage(int page)
@@ -33,7 +42,7 @@ public sealed class VectorShopNavigation : MonoBehaviour
         }
         for (int i=0;i<pages.Length;++i) pages[i].SetActive(i==page);
         for (int i=0;i<tabs.Length;++i) tabs[i].color=i==page?Selected:Normal;
-        if (legacyMoney != null) legacyMoney.SetActive(page==2 || page==3);
+        if (legacyMoney != null) legacyMoney.SetActive(false);
     }
     public void Filter(int kind)
     {
@@ -46,6 +55,15 @@ public sealed class VectorShopNavigation : MonoBehaviour
     public void Refresh(VectorShopState value, Func<VectorShopItem,Sprite> icon)
     {
         state=value; wallet.text="";
+        foreach (var slot in exchange)
+        {
+            var item = value.items.FirstOrDefault(i => i.id == slot.itemId);
+            slot.button.interactable = item != null;
+            slot.art.sprite = item == null ? null : icon(item);
+            slot.art.enabled = slot.art.sprite != null;
+            slot.title.text = item?.DisplayName ?? "판매 종료";
+            slot.cost.text = item == null ? "" : value.owned.Contains(item.id) ? "보유 중" : $"코인  {item.price:N0}";
+        }
         foreach(var slot in products.Concat(featured ?? Array.Empty<VectorShopSlot>()))
         {
             var item=state.items.FirstOrDefault(i=>i.id==slot.itemId);

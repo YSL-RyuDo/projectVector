@@ -336,6 +336,13 @@ public class ChatPanelController : MonoBehaviour
             SelectChannel(ChatChannel.Friends);
     }
 
+    public bool CloseIfOpen()
+    {
+        if (!_chatPanel || !_chatPanel.activeInHierarchy) return false;
+        OnChatPanel();
+        return true;
+    }
+
     public void OnChatPanel()
     {
         if (_chatPanel == null || _chatButton == null)

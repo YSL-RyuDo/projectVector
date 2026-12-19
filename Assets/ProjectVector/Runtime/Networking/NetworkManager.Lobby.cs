@@ -181,6 +181,37 @@ public partial class NetworkManager
         client.Send(buffer);
     }
 
+    public bool RequestName(byte op, int revision, string name)
+    {
+        if (!IsConnected || !IsAuthenticated) return false;
+        byte[] bytes = System.Text.Encoding.UTF8.GetBytes(name);
+        if (bytes.Length > 16) return false;
+        var packet = new byte[26];
+        packet[0] = 26;
+        BitConverter.GetBytes((ushort)PacketType.PKT_CS_NICKNAME).CopyTo(packet, 2);
+        packet[4] = op;
+        BitConverter.GetBytes(revision).CopyTo(packet, 5);
+        packet[9] = (byte)bytes.Length;
+        bytes.CopyTo(packet, 10);
+        client.Send(packet);
+        return true;
+    }
+
+    private void HandleNickname(byte[] body)
+    {
+        if (body == null || body.Length != 39) return;
+        if (body[1] == 0 && body[0] == 1)
+            MoneyManager.Instance?.SetServerBalances(BitConverter.ToInt32(body, 11), BitConverter.ToInt32(body, 15));
+        if (body[1] == 0 && body[0] == 2)
+        {
+            string nickname = Packet.ReadFixedString(body, 19, 20);
+            profilePanelController?.ApplyNickname(nickname);
+            MyPagePanelController.Instance?.ApplyNickname(nickname);
+        }
+        NicknameController.Instance?.Receive(body[0], body[1], body[2] != 0,
+            BitConverter.ToInt32(body, 3), BitConverter.ToInt32(body, 7));
+    }
+
     public void SendProfileRequest(string targetUserId = "")
     {
         byte[] buffer = new byte[24];
@@ -739,6 +770,7 @@ public partial class NetworkManager
         data.seasonId = BitConverter.ToInt32(body, offset);
         offset += 4;
         data.seasonName = Packet.ReadFixedString(body, offset, 32);
+        if (string.IsNullOrWhiteSpace(data.seasonName) || data.seasonName.Contains("\uFFFD")) data.seasonName = $"\uC2DC\uC98C {data.seasonId}";
         offset += 32;
         data.seasonEndUnix = BitConverter.ToInt64(body, offset);
         offset += 8;
@@ -816,7 +848,9 @@ public partial class NetworkManager
         {
             CareerDetailSeasonData season = new();
             season.seasonId = BitConverter.ToInt32(body, offset); offset += 4;
-            season.seasonName = Packet.ReadFixedString(body, offset, 32); offset += 32;
+            season.seasonName = Packet.ReadFixedString(body, offset, 32);
+            if (string.IsNullOrWhiteSpace(season.seasonName) || season.seasonName.Contains("\uFFFD")) season.seasonName = $"\uC2DC\uC98C {season.seasonId}";
+            offset += 32;
             season.isActive = body[offset++] != 0;
             if (i < seasonCount) data.seasons.Add(season);
         }
@@ -867,6 +901,7 @@ public partial class NetworkManager
         data.ownedMedalMask = body[offset++];
         data.preset = ReadChipCraftPreset(body, ref offset);
         MyPagePanelController.Instance?.ApplyChipCraft(data);
+        if (data.isSelf) FindFirstObjectByType<CareerPanelController>(FindObjectsInactive.Include)?.ApplyCollection(data);
     }
 
     private void HandleChipCraftSaveResult(byte[] body)

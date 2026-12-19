@@ -321,10 +321,10 @@ public sealed class VectorVoiceChat : MonoBehaviour, IVivoxTokenProvider
     }
     public void ObserveProfile(string nickname, int icon)
     {
-        if (!string.IsNullOrEmpty(nickname) && icon >= 0 && icon <= 2) profileIcons[nickname] = icon;
+        if (!string.IsNullOrEmpty(nickname) && icon >= 0 && icon <= 3) profileIcons[nickname] = icon;
     }
     public Sprite ParticipantIcon(string nickname) => profileIcons.TryGetValue(nickname ?? "", out int icon)
-        ? Resources.Load<Sprite>("PlayerIcon/" + icon) : null;
+        ? ProfileArt.Icon(icon) : null;
     public async void CycleDevice(bool input)
     {
         if (changingDevice || !NetworkManager.CanEditAccountSettings) return;

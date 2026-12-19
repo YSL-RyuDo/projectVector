@@ -21,8 +21,10 @@ public sealed class MatchIdentityCard : MonoBehaviour
         nickname.text = visible ? name : "";
         nickname.color = isMe ? new Color32(255,218,112,255) : Color.white;
         caption.text = visible ? (isMe ? "나 · 수락 완료" : "수락 완료") : "수락 대기";
-        card.sprite = appearance == null ? null : Resources.Load<Sprite>($"IconCard/icon{appearance.playerIconId}_card");
-        icon.sprite = appearance == null ? null : Resources.Load<Sprite>($"PlayerIcon/{appearance.playerIconId}");
+        card.sprite = appearance == null ? null : ProfileArt.Card(appearance.playerIconId);
+        icon.sprite = appearance == null ? null : ProfileArt.Icon(appearance.playerIconId);
+        card.preserveAspect = true;
+        if (border) { border.sprite = ProfileArt.Chip(appearance?.preset?.caseId ?? 0); border.color = Color.white; }
         card.enabled = card.sprite != null; icon.enabled = icon.sprite != null;
         string[] ranks = {"Bronze","Silver","Gold","Platinum","Diamond","Master"};
         for(int i=0;i<medals.Length;i++)

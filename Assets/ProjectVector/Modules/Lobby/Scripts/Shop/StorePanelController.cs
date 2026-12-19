@@ -223,7 +223,6 @@ public class StorePanelController : MonoBehaviour
     [Header("---------Debug / Test Option---------")]
     [SerializeField] private bool _forceDuplicateTest = false;
 
-    private HashSet<string> _ownedItemIds = new HashSet<string>();
 
     private void ProfileGachaPanelStart()
     {
@@ -247,6 +246,12 @@ public class StorePanelController : MonoBehaviour
 
     
 
+    public void PreviewProfileItem(int index)
+    {
+        if (_profileItemPool != null && (uint)index < _profileItemPool.Count)
+            ShowProfileGachaResultPopUp(_profileItemPool[index]);
+    }
+
     private void OnProfileGachaButton()
     {
         if (_profileItemPool == null || _profileItemPool.Count == 0) return;
@@ -255,6 +260,13 @@ public class StorePanelController : MonoBehaviour
         ProfileGachaItem resultItem = _profileItemPool[randomIndex];
 
         ShowProfileGachaResultPopUp(resultItem);
+    }
+
+    public bool CloseProfilePreview()
+    {
+        if (!_profileGachaPopUpUI || !_profileGachaPopUpUI.activeInHierarchy) return false;
+        OnProfileGachaCloseButton();
+        return true;
     }
 
     private void OnProfileGachaCloseButton()
@@ -273,11 +285,6 @@ public class StorePanelController : MonoBehaviour
     {
         if (_profileGachaPopUpUI == null || item == null) return;
 
-        bool isDuplicate = _ownedItemIds.Contains(item.itemId) || _forceDuplicateTest;
-        if (!isDuplicate)
-        {
-            _ownedItemIds.Add(item.itemId);
-        }
 
         switch (item.itemType)
         {
@@ -307,22 +314,8 @@ public class StorePanelController : MonoBehaviour
                 break;
         }
 
-        if (isDuplicate)
-        {
-            if (_statusStateText != null) _statusStateText.text = "DUPLICATE";
-            if (_itemCategoryTitleText != null)
-            {
-                _itemCategoryTitleText.text = $"ÀçÈ­ 2 +{item.refundCurrency}";
-            }
-        }
-        else
-        {
-            if (_statusStateText != null) _statusStateText.text = "NEW";
-            if (_itemCategoryTitleText != null)
-            {
-                _itemCategoryTitleText.text = item.itemName;
-            }
-        }
+        if (_statusStateText) _statusStateText.text = "\uBBF8\uB9AC\uBCF4\uAE30";
+        if (_itemCategoryTitleText) _itemCategoryTitleText.text = item.itemName;
 
         if (_profileGachaPopUpUI.TryGetComponent<UIAnimator>(out var animator))
         {
