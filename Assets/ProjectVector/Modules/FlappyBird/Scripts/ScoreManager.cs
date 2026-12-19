@@ -1,5 +1,7 @@
-using System;
+using System.Collections;
+using TMPro;
 using UnityEngine;
+using UnityEngine.InputSystem;
 
 public class ScoreManager : MonoBehaviour
 {
@@ -16,78 +18,116 @@ public class ScoreManager : MonoBehaviour
     [SerializeField] private int obstacleDestroyScore = 5;
     [SerializeField] private int bossKillScore = 100;
 
-    public float Distance { get; private set; }
-    public int BonusScore { get; private set; }
-    public int Score => Mathf.FloorToInt(Distance * pointsPerUnit) + BonusScore;
+    [Header("UI")]
+    [SerializeField] private TMP_Text scoreText;
+    [SerializeField] private TMP_Text bestText;
+    [SerializeField] private GameObject startPanel;
+
+    [Header("시작 연출")]
+    [SerializeField] private float cameraStartHeight = 10f;   // 게임 위치보다 얼마나 위에서 시작할지
+    [SerializeField] private float cameraMoveTime = 1.2f;
+
+    public int Score => Mathf.FloorToInt(distance * pointsPerUnit) + bonusScore;
     public int BestScore { get; private set; }
-    public bool IsPlaying { get; private set; }
 
-    public event Action<int> OnScoreChanged;
-    public event Action<int> OnBestScoreChanged;
-
-    private int lastNotifiedScore = -1;
+    private float distance;
+    private int bonusScore;
+    private bool isPlaying;
+    private bool isStarting;
+    private Transform cam;
+    private Vector3 camGamePos;
+    private int lastScore = -1;
 
     private void Awake()
     {
-        if (Instance != null && Instance != this) { Destroy(gameObject); return; }
         Instance = this;
         BestScore = PlayerPrefs.GetInt(BestScoreKey, 0);
+        RefreshUI();
     }
 
-    private void Start() => StartGame();
+    private void Start()
+    {
+        // 시작 전 대기
+        Time.timeScale = 0f;
+        if (startPanel) startPanel.SetActive(true);
+
+        cam = Camera.main.transform;
+        camGamePos = cam.position;
+        cam.position = camGamePos + Vector3.up * cameraStartHeight;
+    }
 
     private void Update()
     {
-        if (!IsPlaying) return;
+        if (!isPlaying)
+        {
+            if (Keyboard.current != null && Keyboard.current.spaceKey.wasPressedThisFrame)
+                StartGame();
+            return;
+        }
 
-        Distance += scrollSpeed * Time.deltaTime;
-        NotifyIfChanged();
+        distance += scrollSpeed * PipeMove.SpeedMultiplier * Time.deltaTime;
+        RefreshUI();
     }
 
+    // Start 버튼 OnClick에 연결
     public void StartGame()
     {
-        Distance = 0f;
-        BonusScore = 0;
-        IsPlaying = true;
-        lastNotifiedScore = -1;
-        NotifyIfChanged();
+        if (isPlaying || isStarting) return;
+        StartCoroutine(StartRoutine());
+    }
+
+    // 패널 끄고 카메라 내려온 다음 시작
+    private IEnumerator StartRoutine()
+    {
+        isStarting = true;
+        if (startPanel) startPanel.SetActive(false);
+
+        Vector3 from = cam.position;
+        float t = 0f;
+
+        while (t < 1f)
+        {
+            t += Time.unscaledDeltaTime / cameraMoveTime;
+            float ease = 1f - Mathf.Pow(1f - Mathf.Clamp01(t), 3f);
+            cam.position = Vector3.Lerp(from, camGamePos, ease);
+            yield return null;
+        }
+
+        cam.position = camGamePos;
+        isStarting = false;
+        isPlaying = true;
+        Time.timeScale = 1f;
     }
 
     public void AddEnemyKill() => AddBonus(enemyKillScore);
     public void AddObstacleDestroy() => AddBonus(obstacleDestroyScore);
     public void AddBossKill() => AddBonus(bossKillScore);
 
-    // 난이도 올라가서 속도 바뀔 때 호출
-    public void SetScrollSpeed(float speed) => scrollSpeed = speed;
-
-    public void AddBonus(int amount)
+    private void AddBonus(int amount)
     {
-        if (!IsPlaying) return;
-        BonusScore += amount;
-        NotifyIfChanged();
+        if (!isPlaying) return;
+        bonusScore += amount;
+        RefreshUI();
     }
 
     // 게임오버 생기면 거기서 호출
     public void EndGame()
     {
-        if (!IsPlaying) return;
-        IsPlaying = false;
+        isPlaying = false;
         SaveBestScore();
     }
 
     // 점수 바뀔 때만 UI 갱신
-    private void NotifyIfChanged()
+    private void RefreshUI()
     {
         int s = Score;
-        if (s == lastNotifiedScore) return;
-        lastNotifiedScore = s;
-        OnScoreChanged?.Invoke(s);
+        if (s == lastScore) return;
+        lastScore = s;
 
-        if (s > BestScore)
-        {
-            BestScore = s;
-            OnBestScoreChanged?.Invoke(BestScore);
-        }
+        if (s > BestScore) BestScore = s;
+
+        if (scoreText) scoreText.text = s.ToString();
+        if (bestText) bestText.text = $"BEST {BestScore}";
     }
 
     private void SaveBestScore()
@@ -105,5 +145,7 @@ public class ScoreManager : MonoBehaviour
     {
         PlayerPrefs.DeleteKey(BestScoreKey);
         BestScore = 0;
+        lastScore = -1;
+        RefreshUI();
     }
 }

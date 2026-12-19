@@ -19,6 +19,10 @@ public class BirdController : MonoBehaviour
     [SerializeField] private float blinkInterval = 0.1f;
     [SerializeField] private Image[] hearts;
 
+    [Header("Camera Shake")]
+    [SerializeField] private float shakeDuration = 0.2f;
+    [SerializeField] private float shakeStrength = 0.2f;
+
     private Rigidbody rb;
     private Vector3 originalScale;
     private Coroutine jumpEffect;
@@ -27,6 +31,7 @@ public class BirdController : MonoBehaviour
     private bool isInvincible;
     private bool isDead;
     private Renderer[] renderers;
+    private Coroutine shakeRoutine;
 
     private void Awake()
     {
@@ -42,6 +47,8 @@ public class BirdController : MonoBehaviour
 
     private void Update()
     {
+        if (Time.timeScale == 0f) return;
+
         if (Keyboard.current != null &&
             Keyboard.current.spaceKey.wasPressedThisFrame)
         {
@@ -151,6 +158,9 @@ public class BirdController : MonoBehaviour
         currentHP = Mathf.Max(0, currentHP - damage);
         UpdateHearts();
 
+        if (shakeRoutine == null)
+            shakeRoutine = StartCoroutine(CameraShake());
+
         if (currentHP <= 0)
         {
             isDead = true;
@@ -159,6 +169,24 @@ public class BirdController : MonoBehaviour
         }
 
         StartCoroutine(InvincibleRoutine());
+    }
+
+    private IEnumerator CameraShake()
+    {
+        Transform cam = Camera.main.transform;
+        Vector3 originPos = cam.localPosition;
+        float t = 0f;
+
+        while (t < shakeDuration)
+        {
+            t += Time.deltaTime;
+            float power = shakeStrength * (1f - t / shakeDuration);
+            cam.localPosition = originPos + (Vector3)Random.insideUnitCircle * power;
+            yield return null;
+        }
+
+        cam.localPosition = originPos;
+        shakeRoutine = null;
     }
 
     // ¹«Àû µ¿¾È ±ôºýÀÓ
