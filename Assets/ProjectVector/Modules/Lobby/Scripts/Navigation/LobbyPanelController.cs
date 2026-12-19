@@ -324,6 +324,14 @@ public class LobbyPanelController : MonoBehaviour
         NetworkManager.Instance.SendLobbyCharacterSelect(characterId);
     }
 
+    public bool CloseSelection()
+    {
+        if (characterSelectPopup && characterSelectPopup.activeInHierarchy) characterSelectPopup.SetActive(false);
+        else if (backgroundSelectPopup && backgroundSelectPopup.activeInHierarchy) backgroundSelectPopup.SetActive(false);
+        else return false;
+        return true;
+    }
+
     public void OnClickOpenCharacterSelect()
     {
         if (characterSelectPopup == null)

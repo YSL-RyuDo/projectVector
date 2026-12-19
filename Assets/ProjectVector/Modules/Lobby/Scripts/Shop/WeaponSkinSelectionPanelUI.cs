@@ -1,5 +1,4 @@
 using System;
-using System.Collections.Generic;
 using TMPro;
 using UnityEngine;
 using UnityEngine.Events;
@@ -16,9 +15,7 @@ public sealed class WeaponSkinSelectionPanelUI : MonoBehaviour
     [SerializeField] private Button[] skinButtons;
     [SerializeField] private RectTransform skinSelectionCheckMark;
 
-    [Header("Generated Weapon List")]
-    [SerializeField] private float weaponSlotSpacing = 12f;
-    [SerializeField] private Vector2 weaponIconPadding = new Vector2(8f, 8f);
+    [SerializeField] private TMP_Text listHeading, detailHeading, selectedSkinName;
 
     [Header("Skin Selection Colors")]
     [SerializeField] private Color normalSkinColor = new Color(1f, 1f, 1f, 0f);
@@ -61,8 +58,6 @@ public sealed class WeaponSkinSelectionPanelUI : MonoBehaviour
 
     private void Awake()
     {
-        BuildWeaponListFromCatalog();
-        BuildSkinListFromCatalog();
         EnsureLocalSelectionState();
         CacheCheckMarkLayout();
         CacheSkinIndicatorStyles();
@@ -157,232 +152,6 @@ public sealed class WeaponSkinSelectionPanelUI : MonoBehaviour
             WeaponSelectionChanged?.Invoke(SelectedServerWeaponId);
     }
 
-    private void BuildWeaponListFromCatalog()
-    {
-        int weaponCount = characterPanelController != null
-            ? characterPanelController.GetWeaponCount(weaponCategory)
-            : 0;
-
-        Button template = FindFirstUsableWeaponButton();
-        if (weaponCount <= 0 || template == null)
-        {
-            weaponButtons = Array.Empty<Button>();
-            return;
-        }
-
-        RectTransform viewport = template.transform.parent as RectTransform;
-        RectTransform content = PrepareScrollableWeaponList(viewport);
-        List<Button> generatedButtons = new List<Button>(weaponCount);
-
-        for (int i = 0; i < weaponCount; i++)
-        {
-            Button button;
-            if (i < weaponButtons.Length && weaponButtons[i] != null)
-            {
-                button = weaponButtons[i];
-            }
-            else
-            {
-                button = Instantiate(template, content);
-            }
-
-            button.transform.SetParent(content, false);
-            button.gameObject.SetActive(true);
-            ConfigureWeaponButton(button, GetWeaponEntry(i), i);
-            generatedButtons.Add(button);
-        }
-
-        for (int i = weaponCount; i < weaponButtons.Length; i++)
-        {
-            if (weaponButtons[i] != null)
-                weaponButtons[i].gameObject.SetActive(false);
-        }
-
-        weaponButtons = generatedButtons.ToArray();
-        LayoutRebuilder.ForceRebuildLayoutImmediate(content);
-    }
-
-    private Button FindFirstUsableWeaponButton()
-    {
-        for (int i = 0; i < (weaponButtons?.Length ?? 0); i++)
-        {
-            if (weaponButtons[i] != null)
-                return weaponButtons[i];
-        }
-
-        return null;
-    }
-
-    private void BuildSkinListFromCatalog()
-    {
-        int weaponCount = characterPanelController != null
-            ? characterPanelController.GetWeaponCount(weaponCategory)
-            : 0;
-        int requiredSkinCount = 0;
-
-        for (int weaponIndex = 0; weaponIndex < weaponCount; weaponIndex++)
-            requiredSkinCount = Mathf.Max(requiredSkinCount, GetSkinCount(weaponIndex));
-
-        Button template = FindFirstUsableSkinButton();
-        if (requiredSkinCount <= 0 || template == null)
-        {
-            skinButtons = Array.Empty<Button>();
-            return;
-        }
-
-        Transform content = template.transform.parent;
-        List<Button> generatedButtons = new List<Button>(requiredSkinCount);
-
-        for (int i = 0; i < requiredSkinCount; i++)
-        {
-            Button button = i < (skinButtons?.Length ?? 0) && skinButtons[i] != null
-                ? skinButtons[i]
-                : Instantiate(template, content);
-
-            button.transform.SetParent(content, false);
-            button.transform.SetSiblingIndex(i);
-            button.gameObject.name = $"Skin Item {i + 1}";
-            button.gameObject.SetActive(true);
-            generatedButtons.Add(button);
-        }
-
-        for (int i = requiredSkinCount; i < (skinButtons?.Length ?? 0); i++)
-        {
-            if (skinButtons[i] != null)
-                skinButtons[i].gameObject.SetActive(false);
-        }
-
-        skinButtons = generatedButtons.ToArray();
-
-        if (content is RectTransform contentRect)
-            LayoutRebuilder.ForceRebuildLayoutImmediate(contentRect);
-    }
-
-    private Button FindFirstUsableSkinButton()
-    {
-        for (int i = 0; i < (skinButtons?.Length ?? 0); i++)
-        {
-            if (skinButtons[i] != null)
-                return skinButtons[i];
-        }
-
-        return null;
-    }
-    private RectTransform PrepareScrollableWeaponList(RectTransform viewport)
-    {
-        if (viewport == null)
-            return null;
-
-        VerticalLayoutGroup existingLayout = viewport.GetComponent<VerticalLayoutGroup>();
-        if (existingLayout != null)
-            existingLayout.enabled = false;
-
-        RectMask2D mask = viewport.GetComponent<RectMask2D>();
-        if (mask == null)
-            mask = viewport.gameObject.AddComponent<RectMask2D>();
-
-        ScrollRect scrollRect = viewport.GetComponent<ScrollRect>();
-        if (scrollRect == null)
-            scrollRect = viewport.gameObject.AddComponent<ScrollRect>();
-
-        GameObject contentObject = new GameObject(
-            "Generated Weapon Content",
-            typeof(RectTransform),
-            typeof(VerticalLayoutGroup),
-            typeof(ContentSizeFitter));
-
-        RectTransform content = contentObject.GetComponent<RectTransform>();
-        content.SetParent(viewport, false);
-        content.anchorMin = new Vector2(0f, 1f);
-        content.anchorMax = new Vector2(1f, 1f);
-        content.pivot = new Vector2(0.5f, 1f);
-        content.anchoredPosition = Vector2.zero;
-        content.sizeDelta = Vector2.zero;
-
-        VerticalLayoutGroup layout = contentObject.GetComponent<VerticalLayoutGroup>();
-        layout.childAlignment = TextAnchor.UpperCenter;
-        layout.spacing = weaponSlotSpacing;
-        layout.childControlWidth = false;
-        layout.childControlHeight = false;
-        layout.childForceExpandWidth = false;
-        layout.childForceExpandHeight = false;
-
-        ContentSizeFitter fitter = contentObject.GetComponent<ContentSizeFitter>();
-        fitter.horizontalFit = ContentSizeFitter.FitMode.Unconstrained;
-        fitter.verticalFit = ContentSizeFitter.FitMode.PreferredSize;
-
-        scrollRect.content = content;
-        scrollRect.viewport = viewport;
-        scrollRect.horizontal = false;
-        scrollRect.vertical = true;
-        scrollRect.movementType = ScrollRect.MovementType.Clamped;
-        scrollRect.scrollSensitivity = 25f;
-
-        return content;
-    }
-
-    private void ConfigureWeaponButton(Button button, WeaponPreviewEntry entry, int index)
-    {
-        string displayName = entry != null ? entry.DisplayName : $"Weapon {index + 1}";
-        int weaponId = entry?.WeaponId ?? -1;
-        button.gameObject.name = $"Weapon Slot {index + 1} - ID {weaponId} {displayName}";
-
-        Image icon = GetOrCreateChildImage(button.transform, "Weapon Icon");
-        icon.sprite = entry?.Icon;
-        icon.enabled = icon.sprite != null;
-
-        TextMeshProUGUI label = GetOrCreateWeaponLabel(button.transform);
-        label.text = weaponId >= 0
-            ? $"ID {weaponId:00}\n{displayName}"
-            : displayName;
-    }
-
-    private Image GetOrCreateChildImage(Transform parent, string childName)
-    {
-        Transform existing = parent.Find(childName);
-        Image image = existing != null ? existing.GetComponent<Image>() : null;
-
-        if (image == null)
-        {
-            GameObject imageObject = new GameObject(childName, typeof(RectTransform), typeof(CanvasRenderer), typeof(Image));
-            RectTransform rect = imageObject.GetComponent<RectTransform>();
-            rect.SetParent(parent, false);
-            rect.anchorMin = Vector2.zero;
-            rect.anchorMax = Vector2.one;
-            rect.offsetMin = weaponIconPadding;
-            rect.offsetMax = -weaponIconPadding;
-            image = imageObject.GetComponent<Image>();
-        }
-
-        image.preserveAspect = true;
-        image.raycastTarget = false;
-        return image;
-    }
-
-    private TextMeshProUGUI GetOrCreateWeaponLabel(Transform parent)
-    {
-        Transform existing = parent.Find("Weapon ID Label");
-        TextMeshProUGUI label = existing != null ? existing.GetComponent<TextMeshProUGUI>() : null;
-
-        if (label == null)
-        {
-            GameObject labelObject = new GameObject("Weapon ID Label", typeof(RectTransform), typeof(CanvasRenderer), typeof(TextMeshProUGUI));
-            RectTransform rect = labelObject.GetComponent<RectTransform>();
-            rect.SetParent(parent, false);
-            rect.anchorMin = Vector2.zero;
-            rect.anchorMax = Vector2.one;
-            rect.offsetMin = new Vector2(3f, 3f);
-            rect.offsetMax = new Vector2(-3f, -3f);
-            label = labelObject.GetComponent<TextMeshProUGUI>();
-        }
-
-        label.alignment = TextAlignmentOptions.Center;
-        label.fontSize = 15f;
-        label.color = Color.white;
-        label.textWrappingMode = TextWrappingModes.NoWrap;
-        label.raycastTarget = false;
-        return label;
-    }
 
     private WeaponPreviewEntry GetWeaponEntry(int categoryIndex)
     {
@@ -481,6 +250,14 @@ public sealed class WeaponSkinSelectionPanelUI : MonoBehaviour
         }
 
         int selectedSkinIndex = selectedSkinByWeapon[selectedWeaponIndex];
+        var entry = GetWeaponEntry(selectedWeaponIndex);
+        if (entry != null)
+        {
+            string title = entry.DisplayName + " 스킨 목록";
+            listHeading.text = detailHeading.text = title;
+            selectedSkinName.text = characterPanelController.GetWeaponSkinDisplayName(
+                weaponCategory, selectedWeaponIndex, selectedSkinIndex);
+        }
 
         for (int i = 0; i < skinButtons.Length; i++)
         {

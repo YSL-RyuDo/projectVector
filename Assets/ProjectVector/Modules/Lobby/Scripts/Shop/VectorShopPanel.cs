@@ -56,19 +56,28 @@ public sealed class VectorShopPanel : MonoBehaviour
     private void OnEnable() { RequestState(); if (state != null) Refresh(); }
     private void OnDisable() { if (sequence != null) sequence.Dismiss(); CloseDialogs(); }
     private void OnDestroy() { if (instance == this) instance = null; }
+    public bool HandleBack()
+    {
+        if (sequence && sequence.IsPlaying && sequence.CurrentPhase != GachaManager.Phase.Summary)
+        {
+            if (sequence.Multiple) sequence.ShowAll();
+            else sequence.Skip();
+        }
+        else if (resultPanel && resultPanel.activeSelf) ConfirmResult();
+        else if (purchasePanel && purchasePanel.activeSelf) purchasePanel.SetActive(false);
+        else if (rewardDetails.activeSelf || historyPanel.activeSelf || probabilityPanel.activeSelf) CloseDialogs();
+        else
+        {
+            var navigation = GetComponent<VectorShopNavigation>();
+            if (!navigation || navigation.CurrentPage == 0) return false;
+            navigation.SelectPage(0);
+        }
+        return true;
+    }
+
     private void Update()
     {
-        if (Input.GetKeyDown(KeyCode.Escape))
-        {
-            if (sequence != null && sequence.IsPlaying && sequence.CurrentPhase != GachaManager.Phase.Summary)
-            {
-                if (sequence.Multiple) sequence.ShowAll();
-                else sequence.Skip();
-            }
-            else if (resultPanel && resultPanel.activeSelf) ConfirmResult();
-            else CloseDialogs();
-        }
-        else if (sequence && sequence.AwaitingAdvance && Input.GetKeyDown(KeyCode.Space)) sequence.Skip();
+        if (sequence && sequence.AwaitingAdvance && Input.GetKeyDown(KeyCode.Space)) sequence.Skip();
         if (pending != 0 && Time.unscaledTime - pendingSince > 10)
         { status.text = "연결이 지연되고 있습니다. 다시 확인해 주세요."; if(retryButton != null) retryButton.gameObject.SetActive(true); }
     }

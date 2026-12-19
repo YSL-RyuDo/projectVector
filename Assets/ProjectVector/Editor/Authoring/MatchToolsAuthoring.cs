@@ -277,8 +277,8 @@ public static class MatchToolsAuthoring
         var scene=EditorSceneManager.OpenScene(Root+"Modules/Lobby/Scenes/Lobby.unity");
         var controller=Object.FindFirstObjectByType<CharacterPanelController>(FindObjectsInactive.Include);
         var so=new SerializedObject(controller);
-        string[] fields={"n_SkinButton","n_CustomizationButton","n_BackgroundStoryButton","_skinButton","_primaryWeponButton","_secondaryWeponButton","_meleeWeponButton","_tacticalButton"};
-        string[] art={"preset_skin_btn","preset_customization_btn","preset_lore_btn","skin_skin_tab","skin_PrimaryWeapon_tab","skin_SecondaryWeapon_tab","skin_melee_weapon_tab","skin_tactical_item_tab"};
+        string[] fields={"n_SkinButton","n_CustomizationButton","n_BackgroundStoryButton","_skinButton","_primaryWeponButton","_secondaryWeponButton","_meleeWeponButton"};
+        string[] art={"preset_skin_btn","preset_customization_btn","preset_lore_btn","skin_skin_tab","skin_PrimaryWeapon_tab","skin_SecondaryWeapon_tab","skin_melee_weapon_tab"};
         var preset=((GameObject)so.FindProperty("_presetPanel").objectReferenceValue).transform;
         var preview=((RawImage)so.FindProperty("previewRawImage").objectReferenceValue);
         // Keep the rotation surface below the two rows of tab controls.
@@ -288,8 +288,8 @@ public static class MatchToolsAuthoring
         headings.arraySize=titles.Length;
         for(int i=0;i<titles.Length;i++)headings.GetArrayElementAtIndex(i).objectReferenceValue=titles[i];
         var tabs=so.FindProperty("presetTabs");var active=so.FindProperty("activeTabs");
-        tabs.arraySize=active.arraySize=8;
-        for(int i=0;i<8;i++){
+        tabs.arraySize=active.arraySize=fields.Length;
+        for(int i=0;i<fields.Length;i++){
             var b=(Button)so.FindProperty(fields[i]).objectReferenceValue;
             var img=b.GetComponent<Image>();
             b.targetGraphic=img;b.transition=Selectable.Transition.None;

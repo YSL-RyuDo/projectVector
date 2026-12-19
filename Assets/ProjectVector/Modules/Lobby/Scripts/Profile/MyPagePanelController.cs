@@ -87,9 +87,11 @@ public class MyPagePanelController : MonoBehaviour
         ShowLayer(visitorCanvasGroup, false);
     }
 
-    private void Update()
+    public bool HandleBack()
     {
-        if (isOpen && Input.GetKeyDown(KeyCode.Escape) && !(LobbySocialController.Instance != null && LobbySocialController.Instance.BlocksProfileBack)) Back();
+        if (!isOpen) return false;
+        Back();
+        return true;
     }
 
     private void Back()
@@ -183,7 +185,7 @@ public class MyPagePanelController : MonoBehaviour
         if (nicknameEdit != null) nicknameEdit.SetActive(data.isSelf);
 
         ApplySprite("ProfileIconImage", Resources.Load<Sprite>($"PlayerIcon/{Mathf.Max(0, data.playerIconId)}"));
-        ApplySprite("CardIconImage", Resources.Load<Sprite>($"IconCard/icon{Mathf.Clamp(data.playerIconId, 0, 2)}_card"));
+        ApplySprite("CardIconImage", chipCraft.CardArt(data.playerIconId));
         ApplyCardBorder(data.logoBorderId);
         SetText("CardNicknameText", data.nickname);
         SetText("CardLevelText", data.level.ToString());

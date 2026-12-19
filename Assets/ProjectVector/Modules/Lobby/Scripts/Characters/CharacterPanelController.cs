@@ -9,7 +9,6 @@ public enum PreviewObjectType
     PrimaryWeapon,
     SecondaryWeapon,
     MeleeWeapon,
-    TacticalItem
 }
 
 [System.Serializable]
@@ -50,7 +49,6 @@ public class CharacterPanelController : MonoBehaviour
     [SerializeField] private PreviewObjectData[] primaryWeapons;
     [SerializeField] private PreviewObjectData[] secondaryWeapons;
     [SerializeField] private PreviewObjectData[] meleeWeapons;
-    [SerializeField] private PreviewObjectData[] tacticalItems;
     [SerializeField] private WeaponPreviewCatalog weaponPreviewCatalog;
 
     [Header("Currently Selected Equipment Indexes")]
@@ -60,7 +58,6 @@ public class CharacterPanelController : MonoBehaviour
     [SerializeField] private int selectedPrimarySkinIndex = 0;
     [SerializeField] private int selectedSecondarySkinIndex = 0;
     [SerializeField] private int selectedMeleeSkinIndex = 0;
-    [SerializeField] private int selectedTacticalIndex = 0;
 
     [Header("UI References")]
     [SerializeField] private GameObject characterPanel;
@@ -94,7 +91,6 @@ public class CharacterPanelController : MonoBehaviour
     [SerializeField] private GameObject c_primaryWeaponPanel;
     [SerializeField] private GameObject c_secondaryWeaponPanel;
     [SerializeField] private GameObject c_meleeWeaponPanel;
-    [SerializeField] private GameObject c_tacticalItemPanel;
 
     [Header("Preset Navigation Button")]
     [SerializeField] private Button n_SkinButton;
@@ -106,7 +102,6 @@ public class CharacterPanelController : MonoBehaviour
     [SerializeField] private Button _primaryWeponButton;
     [SerializeField] private Button _secondaryWeponButton;
     [SerializeField] private Button _meleeWeponButton;
-    [SerializeField] private Button _tacticalButton;
 
     [Header("Spawn Settings")]
     [SerializeField] private Transform _objectSpawnPoint;
@@ -149,7 +144,6 @@ public class CharacterPanelController : MonoBehaviour
         primaryWepon,
         secondaryWepon,
         meleeWepon,
-        tacticalItem
     }
 
     private PresetState _presetState = PresetState.skin;
@@ -161,7 +155,6 @@ public class CharacterPanelController : MonoBehaviour
         _previewState = PreviewState.skin;
 
         OnNSkinButton();
-        OnSkinButton();
 
         DisableAllOutlines();
         SetSelectButtonsInteractable();
@@ -383,14 +376,6 @@ public class CharacterPanelController : MonoBehaviour
         }
     }
 
-    public void SelectTacticalItem(int index)
-    {
-        if (index >= 0 && index < tacticalItems.Length)
-        {
-            selectedTacticalIndex = index;
-            if (_previewState == PreviewState.tacticalItem) ChangePreviewState();
-        }
-    }
 
     public void ToggleDimensionView()
     {
@@ -400,7 +385,6 @@ public class CharacterPanelController : MonoBehaviour
 
     private void UpdateVisibilityByMode()
     {
-        if (wardrobe) wardrobe.choices.SetActive(isView3D);
         if (previewRawImage != null) previewRawImage.gameObject.SetActive(isView3D);
         if (preview2DImage != null) preview2DImage.gameObject.SetActive(!isView3D);
         if (dimensionCaption) dimensionCaption.text = isView3D ? "2D \uC6D0\uD654 \uBCF4\uAE30" : "3D \uBAA8\uB378 \uBCF4\uAE30";
@@ -540,6 +524,15 @@ public class CharacterPanelController : MonoBehaviour
     }
 
     #region Character Panel Button
+    public bool HandleBack()
+    {
+        if (_weaponSkinPreviewPanel && _weaponSkinPreviewPanel.activeInHierarchy) OnWeaponSkinPreviewButton();
+        else if (_weaponPresetPanel && _weaponPresetPanel.activeInHierarchy) OnWeaponPresetButton();
+        else if (_presetPanel && _presetPanel.activeInHierarchy) OnPresetBackButton();
+        else return false;
+        return true;
+    }
+
     public void OnPresetBackButton()
     {
         _presetPanel.SetActive(false);
@@ -583,14 +576,6 @@ public class CharacterPanelController : MonoBehaviour
             case PreviewState.meleeWepon:
                 targetWeaponPrefab = GetWeaponPreviewPrefab(WeaponPreviewCategory.Melee, selectedMeleeIndex, selectedMeleeSkinIndex);
                 weaponAnimIndex = 3;
-                break;
-
-            case PreviewState.tacticalItem:
-                if (tacticalItems != null && tacticalItems.Length > selectedTacticalIndex && tacticalItems[selectedTacticalIndex] != null)
-                {
-                    targetWeaponPrefab = tacticalItems[selectedTacticalIndex].objectPrefab;
-                }
-                weaponAnimIndex = 4;
                 break;
         }
 
@@ -643,8 +628,6 @@ public class CharacterPanelController : MonoBehaviour
         if (c_meleeWeaponPanel != null)
             c_meleeWeaponPanel.SetActive(_previewState == PreviewState.meleeWepon);
 
-        if (c_tacticalItemPanel != null)
-            c_tacticalItemPanel.SetActive(_previewState == PreviewState.tacticalItem);
     }
 
     private void SpawnCharacterModel(GameObject charPrefab)
@@ -816,14 +799,13 @@ public class CharacterPanelController : MonoBehaviour
 
     private void UpdatePresetButtonOutlines(Button selectedButton)
     {
-        if (presetTabs?.Length == 8) { HighlightTab(selectedButton,3,8); return; }
+        if (presetTabs?.Length == 7) { HighlightTab(selectedButton,3,7); return; }
         Button[] presetButtons = new Button[]
         {
             _skinButton,
             _primaryWeponButton,
             _secondaryWeponButton,
             _meleeWeponButton,
-            _tacticalButton
         };
 
         foreach (Button btn in presetButtons)
@@ -867,17 +849,22 @@ public class CharacterPanelController : MonoBehaviour
         ChangePreviewState();
     }
 
-    public void OnTacticalItemButton()
-    {
-        _previewState = PreviewState.tacticalItem;
-        UpdatePresetButtonOutlines(_tacticalButton);
-        ChangePreviewState();
-    }
+
     #endregion
 
     #region Preset Navigation Buttons
     private void ChangePresetState()
     {
+        bool skins = _presetState == PresetState.skin;
+        if (_skinButton) _skinButton.transform.parent.gameObject.SetActive(skins);
+        if (_weaponPresetPanel) _weaponPresetPanel.SetActive(false);
+        if (_weaponSkinPreviewPanel) _weaponSkinPreviewPanel.SetActive(false);
+        if (!skins)
+        {
+            c_primaryWeaponPanel.SetActive(false);
+            c_secondaryWeaponPanel.SetActive(false);
+            c_meleeWeaponPanel.SetActive(false);
+        }
         switch (_presetState)
         {
             case PresetState.skin:
@@ -905,7 +892,7 @@ public class CharacterPanelController : MonoBehaviour
 
     private void UpdateNavButtonOutlines(Button selectedButton)
     {
-        if (presetTabs?.Length == 8) { HighlightTab(selectedButton,0,3); return; }
+        if (presetTabs?.Length == 7) { HighlightTab(selectedButton,0,3); return; }
         Button[] navButtons = new Button[]
         {
             n_SkinButton,
@@ -928,7 +915,7 @@ public class CharacterPanelController : MonoBehaviour
     public void OnNSkinButton()
     {
         _presetState = PresetState.skin;
-        UpdateNavButtonOutlines(n_SkinButton);
+        OnSkinButton();
         ChangePresetState();
     }
 
@@ -1027,6 +1014,7 @@ public class CharacterPanelController : MonoBehaviour
 
     public void OnWeaponPresetButton()
     {
+        if (_weaponSkinPreviewPanel) _weaponSkinPreviewPanel.SetActive(false);
         _weaponPresetPanel.SetActive(!_weaponPresetPanel.activeSelf);
     }
 

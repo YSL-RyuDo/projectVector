@@ -1031,6 +1031,16 @@ public class GamePanelController : MonoBehaviour
         }
     }
 
+    public void HandleBack()
+    {
+        if (normalModeMenu && normalModeMenu.IsOpen) normalModeMenu.Close();
+        else if (slotChangeConfirmPanel && slotChangeConfirmPanel.activeInHierarchy) OnClickCancelSlotChange();
+        else if (slotSwapRequestPanel && slotSwapRequestPanel.activeInHierarchy) OnClickRejectSlotSwap();
+        else if (slotAdminMenuPanel && slotAdminMenuPanel.activeInHierarchy) slotAdminMenuPanel.SetActive(false);
+        else if (roomMessagePanel && roomMessagePanel.activeInHierarchy) roomMessagePanel.SetActive(false);
+        else OnClickCloseGamePanel();
+    }
+
     public void OnClickCloseGamePanel()
     {
         /*

@@ -36,7 +36,6 @@ public sealed class NormalModeMenu : MonoBehaviour
     void Update()
     {
         if(!IsOpen) return;
-        if(Input.GetKeyDown(KeyCode.Escape)) {Close();return;}
         if(Input.GetMouseButtonDown(0) &&
             !RectTransformUtility.RectangleContainsScreenPoint((RectTransform)transform,Input.mousePosition,GetComponentInParent<Canvas>().worldCamera) &&
             !RectTransformUtility.RectangleContainsScreenPoint((RectTransform)panel.transform,Input.mousePosition,GetComponentInParent<Canvas>().worldCamera)) Close();

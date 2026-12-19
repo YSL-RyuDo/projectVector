@@ -69,12 +69,15 @@ public sealed class LobbySocialController : MonoBehaviour
             acceptReady.interactable = !readyAnswered && left > 0 && online;
             if (Input.GetKeyDown(KeyCode.Space) && acceptReady.interactable) ReplyReady(true);
         }
-        if (Input.GetKeyDown(KeyCode.Escape))
-        {
-            if (confirmationPanel.activeSelf) CloseConfirmation();
-            else if (invitePanel.activeSelf) ReplyInvite(false);
-        }
         RefreshParty();
+    }
+
+    public bool HandleBack()
+    {
+        if (!BlocksProfileBack) return false;
+        if (confirmationPanel.activeSelf) CloseConfirmation();
+        else if (invitePanel.activeSelf) ReplyInvite(false);
+        return true;
     }
 
     public void RefreshParty()

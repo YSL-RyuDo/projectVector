@@ -21,6 +21,17 @@ public class MyPageChipCraftController : MonoBehaviour
     private string targetUserId = "";
     [SerializeField] private Transform profileContent;
     private bool initialized;
+    [SerializeField] private Sprite[] cardArtworks;
+    private float requestDeadline;
+
+    public Sprite CardArt(int id) => cardArtworks[Mathf.Clamp(id, 0, cardArtworks.Length - 1)];
+
+    private void Update()
+    {
+        if (data != null || requestDeadline <= 0 || Time.unscaledTime < requestDeadline) return;
+        requestDeadline = 0;
+        SetText("ChipCraftStatus", "정보를 받지 못했습니다. 칩 크래프트 탭을 눌러 다시 시도하세요.");
+    }
 
     private Transform Find(string name)
     {
@@ -82,6 +93,8 @@ public class MyPageChipCraftController : MonoBehaviour
         Initialize();
         targetUserId = userId ?? "";
         data = null;
+        draft = null;
+        requestDeadline = 0;
         editing = false;
         if (panel != null) panel.SetActive(false);
         if (dialog != null) dialog.SetActive(false);
@@ -92,7 +105,10 @@ public class MyPageChipCraftController : MonoBehaviour
         Initialize();
         if (value == null) return;
         if (targetUserId.Length != 0 && targetUserId != value.userId) return;
+        if (targetUserId.Length == 0 && !value.isSelf) return;
         data = value;
+        requestDeadline = 0;
+        SetText("ChipCraftStatus", "");
         if (!editing) draft = value.preset.Clone();
         RefreshProfileCard();
         Refresh();
@@ -126,7 +142,11 @@ public class MyPageChipCraftController : MonoBehaviour
         tab = 0;
         if (data == null)
         {
-            SetText("ChipCraftStatus", "칩 크래프트 정보를 불러오는 중입니다.");
+            // Browsing is local. Editing stays locked until the server provides ownership.
+            draft = new ChipCraftPresetData();
+            requestDeadline = Time.unscaledTime + 8;
+            Refresh();
+            SetText("ChipCraftStatus", "불러오는 중…");
             NetworkManager.Instance?.SendChipCraftRequest(targetUserId);
             return;
         }
@@ -194,7 +214,9 @@ public class MyPageChipCraftController : MonoBehaviour
 
     private void SelectCard(int index)
     {
-        if (data == null || !Owned(data.ownedCardMask, index) && editing) return;
+        if (draft == null) return;
+        if (data == null) { draft.cardId = index; Refresh(); return; }
+        if (editing && !Owned(data.ownedCardMask, index)) return;
         if (editing) draft.cardId = index;
         else draft = new ChipCraftPresetData { cardId = index, caseId = data.preset.caseId, medals = data.preset.medals.ConvertAll(m => m.Clone()) };
         Refresh();
@@ -213,7 +235,7 @@ public class MyPageChipCraftController : MonoBehaviour
 
     private void SelectMedal(int index)
     {
-        if (data == null || editing && !Owned(data.ownedMedalMask, index)) return;
+        if (draft == null || editing && !Owned(data.ownedMedalMask, index)) return;
         selectedMedal = index;
         selectedPlaced = -1;
         Refresh();
@@ -265,19 +287,42 @@ public class MyPageChipCraftController : MonoBehaviour
 
     private void Refresh()
     {
-        if (data == null || draft == null) return;
         if (panel == null || !panel.activeSelf) return;
+        bool ready = data != null && draft != null;
+        SetActive("ChipCraftMedalCount", ready && tab == 2);
+        SetActive("ChipCraftPreview", draft != null && (tab != 2 || editing || selectedMedal >= 0));
+        SetActive("ChipCraftItemDescription", ready);
+        SetText("ChipCraftItemTitle", tab == 0 ? "플레이어 카드" : tab == 1 ? "케이스" : "훈장");
+        SetActive("ChipCraftCardList", tab == 0);
+        SetActive("ChipCraftCaseList", tab == 1);
+        SetActive("ChipCraftMedalList", tab == 2);
+        for (int i = 0; i < 3; ++i) SetColor("ChipCraftTab" + i, tab == i ? Selected : Unselected);
+        if (!ready)
+        {
+            SetActive("ChipCraftEditButton", false);
+            SetActive("ChipCraftSaveButton", false);
+            SetActive("ChipCraftResetButton", false);
+            SetActive("ChipCraftEditControls", false);
+            for (int i = 0; i < 3; ++i)
+            {
+                SetActive("ChipCraftCardOption" + i, true);
+                SetColor("ChipCraftCardOption" + i, draft?.cardId == i ? Selected : Unselected);
+            }
+            for (int i = 0; i < MedalNames.Length; ++i)
+            {
+                SetActive("ChipCraftMedalOption" + i, true);
+                SetColor("ChipCraftMedalOption" + i, selectedMedal == i ? Selected : Unselected);
+            }
+            RefreshPreview();
+            return;
+        }
         SetText("ChipCraftPageTitle", string.Empty);
         SetActive("ChipCraftEditButton", !editing && data.isSelf);
         SetActive("ChipCraftSaveButton", editing);
         SetActive("ChipCraftResetButton", editing);
         SetActive("ChipCraftEditControls", editing && tab == 2);
-        SetActive("ChipCraftCardList", tab == 0);
-        SetActive("ChipCraftCaseList", tab == 1);
-        SetActive("ChipCraftMedalList", tab == 2);
         for (int i = 0; i < 3; ++i)
         {
-            SetColor("ChipCraftTab" + i, tab == i ? Selected : Unselected);
             SetActive("ChipCraftCardOption" + i, !editing || Owned(data.ownedCardMask, i));
             SetActive("ChipCraftCaseOption" + i, i == 0 && (!editing || Owned(data.ownedCaseMask, i)));
             SetColor("ChipCraftCardOption" + i, draft.cardId == i ? Selected : Unselected);
@@ -289,7 +334,7 @@ public class MyPageChipCraftController : MonoBehaviour
             SetColor("ChipCraftMedalOption" + i, selectedMedal == i ? Selected : Unselected);
         }
         SetText("ChipCraftMedalCount", $"훈장 수  {draft.medals.Count} / {Mathf.Min(3, draft.caseId + 1)}");
-        string item = tab == 0 ? $"플레이어 카드 {draft.cardId + 1}"
+        string item = tab == 0 ? OutfitPalette.Heroes[Mathf.Clamp(draft.cardId, 0, 2)] + " · 플레이어 카드"
             : tab == 1 ? $"케이스 {draft.caseId + 1}"
             : selectedMedal >= 0 ? MedalNames[selectedMedal] : "훈장을 선택하세요";
         SetText("ChipCraftItemTitle", item);
@@ -304,7 +349,7 @@ public class MyPageChipCraftController : MonoBehaviour
     private void RefreshPreview()
     {
         if (draft == null) return;
-        SetSprite("ChipCraftPreviewArt", Resources.Load<Sprite>($"IconCard/icon{draft.cardId}_card"));
+        SetSprite("ChipCraftPreviewArt", CardArt(draft.cardId));
         SetSprite("ChipCraftPreviewCase", Resources.Load<Sprite>("IconBorder/border"));
         Image cardArt = Find("ChipCraftPreviewArt")?.GetComponent<Image>();
         Image caseArt = Find("ChipCraftPreviewCase")?.GetComponent<Image>();
@@ -338,7 +383,7 @@ public class MyPageChipCraftController : MonoBehaviour
     public void RefreshProfileCard()
     {
         if (data == null || data.preset == null) return;
-        SetSprite("CardIconImage", Resources.Load<Sprite>($"IconCard/icon{data.preset.cardId}_card"));
+        SetSprite("CardIconImage", CardArt(data.preset.cardId));
         SetSprite("CardBorderImage", Resources.Load<Sprite>("IconBorder/border"));
         RectTransform art = Find("CardIconImage") as RectTransform;
         for (int i = 0; i < 3; ++i)
