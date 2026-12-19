@@ -1757,13 +1757,26 @@ public sealed class ViewCheckPlayer : MonoBehaviour
             Require(arm,"Arm rig "+identity.CharacterId);
             var sleeves=arm.GetComponentsInChildren<SkinnedMeshRenderer>(true).Where(x=>x.name=="Arm1"||x.name=="Arm2").ToArray();
             Require(sleeves.Length>=2,"Sleeve count "+identity.CharacterId);
-            foreach(var sleeve in sleeves)
+            int equipped = ready[699+(int)identity.PlayerId-1];
+            void CheckArms(int style)
             {
-                var block=new MaterialPropertyBlock();
-                sleeve.GetPropertyBlock(block,0);
-                bool tinted = block.GetTexture("_BaseMap") is RenderTexture;
-                Require(tinted==(identity.CharacterId==1),"Controller sleeves only "+identity.CharacterId);
+                var block = new MaterialPropertyBlock();
+                foreach(var sleeve in sleeves)
+                {
+                    sleeve.GetPropertyBlock(block,0);
+                    var texture = block.GetTexture("_BaseMap");
+                    Require(style == 0 ? texture == sleeve.sharedMaterial.GetTexture("_BaseMap")
+                        : texture is RenderTexture rt && rt.name.EndsWith("_"+OutfitPalette.Names[OutfitPalette.Index(identity.CharacterId,style)]),
+                        $"Arm dye {identity.CharacterId}/{style} {sleeve.name}");
+                }
             }
+            CheckArms(equipped);
+            for(int style=0;style<=4;style++)
+            {
+                OutfitPalette.Apply(identity.gameObject,identity.CharacterId,style);
+                CheckArms(style);
+            }
+            OutfitPalette.Apply(identity.gameObject,identity.CharacterId,equipped);
         }
         foreach (int style in new[]{1,2,3,4,0})
         {

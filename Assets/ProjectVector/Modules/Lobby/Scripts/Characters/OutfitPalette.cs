@@ -39,7 +39,7 @@ public static class OutfitPalette
         dye = null;
     }
 
-    static bool Clothing(int id, Renderer r, string name) => id switch {
+    static bool Clothing(int id, string name) => id switch {
         0 => name == "body_01",
         1 => name=="Character1UV_1_BaseMap" || name=="Character1UV_2_BaseMap",
         2 => name=="Casual1",
@@ -47,13 +47,12 @@ public static class OutfitPalette
         _ => false
     };
 
-    static Texture Palette(Texture source,int id,int style,bool gloves)
+    static Texture Palette(Texture source,int index,int atlasHero,bool gloves)
     {
-        int index = Index(id,style);
         var key = (source,gloves ? index + Names.Length : index);
         if (cache.TryGetValue(key,out var output) && output && output.IsCreated()) return output;
         if (!dye) dye = new Material(Resources.Load<Shader>("Shop/OutfitDye"));
-        dye.SetFloat("_Hero",id);
+        dye.SetFloat("_Hero",atlasHero);
         Color primary = Swatches[index], accent = Trim[index];
         dye.SetVector("_Primary",primary);
         dye.SetVector("_Accent",accent);
@@ -84,12 +83,14 @@ public static class OutfitPalette
         if (!model || (uint)id >= 4 || (uint)style > 4) return 0;
         int changed = 0;
         var block = new MaterialPropertyBlock();
-        // All rigs currently borrow the Controller sleeves. Only Serin owns that outfit.
+        // All first-person rigs use Serin's UVs and dye mask, with the wearer's colors.
         var arms = model.GetComponent<PlayerMovement>()?.FirstPersonOutfitRoot;
         foreach (var renderer in model.GetComponentsInChildren<Renderer>(true))
         {
             if (!(renderer is MeshRenderer || renderer is SkinnedMeshRenderer)) continue;
-            if (id != 1 && arms && renderer.transform.IsChildOf(arms.transform)) continue;
+            bool firstPerson = arms && renderer.transform.IsChildOf(arms.transform);
+            if (firstPerson && renderer.name != "Arm1" && renderer.name != "Arm2") continue;
+            int atlasHero = firstPerson ? 1 : id;
             var materials = renderer.sharedMaterials;
             for (int i=0;i<materials.Length;i++)
             {
@@ -98,9 +99,10 @@ public static class OutfitPalette
                 string property = mat.HasProperty("_BaseMap") && mat.GetTexture("_BaseMap") ? "_BaseMap" : "_MainTex";
                 if (!mat.HasProperty(property)) continue;
                 var source = mat.GetTexture(property);
-                if (!source || !Clothing(id,renderer,source.name)) continue;
+                if (!source || !Clothing(atlasHero,source.name)) continue;
                 renderer.GetPropertyBlock(block,i);
-                block.SetTexture(property,style != 0 ? Palette(source,id,style,id==1 && renderer.name=="Arm2") : source);
+                bool gloves = firstPerson && renderer.name == "Arm2";
+                block.SetTexture(property,style != 0 ? Palette(source,Index(id,style),atlasHero,gloves) : source);
                 renderer.SetPropertyBlock(block,i);
                 changed++;
             }
