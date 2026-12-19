@@ -160,8 +160,28 @@ public class CharacterPanelController : MonoBehaviour
         SetSelectButtonsInteractable();
     }
 
+    [SerializeField] private GameObject captureNotice;
+    private float noticeUntil;
+    private bool spinning, zoomed;
+
     private void Update()
     {
+        if (characterPanel && characterPanel.activeInHierarchy)
+        {
+            if (captureNotice && captureNotice.activeSelf && Time.unscaledTime >= noticeUntil)
+                captureNotice.SetActive(false);
+            if (spinning && currentSpawnedModel)
+                currentSpawnedModel.transform.Rotate(Vector3.up, 32f * Time.unscaledDeltaTime, Space.World);
+            var keys = UnityEngine.InputSystem.Keyboard.current;
+            var focus = EventSystem.current?.currentSelectedGameObject;
+            if (keys != null && !VectorSettingsPanel.BlocksInput &&
+                (!focus || (!focus.GetComponentInParent<TMP_InputField>() && !focus.GetComponentInParent<InputField>())) &&
+                (!_presetPanel.activeInHierarchy || _presetState == PresetState.skin))
+            {
+                if (keys.tKey.wasPressedThisFrame) OnPresetButton();
+                if (keys.pKey.wasPressedThisFrame && _presetPanel.activeInHierarchy) OnScreenshotButton();
+            }
+        }
         // 정면 리셋 애니메이션 처리
         if (isResettingRotation && currentSpawnedModel != null)
         {
@@ -198,6 +218,7 @@ public class CharacterPanelController : MonoBehaviour
     {
         if (!characterPanel) return;
 
+        ResetViewControls();
         characterPanel.SetActive(true);
         if (detail) detail.SetActive(true);
         if (_presetPanel) _presetPanel.SetActive(false);
@@ -379,6 +400,7 @@ public class CharacterPanelController : MonoBehaviour
 
     public void ToggleDimensionView()
     {
+        ResetViewControls();
         isView3D = !isView3D;
         UpdateVisibilityByMode();
     }
@@ -514,6 +536,7 @@ public class CharacterPanelController : MonoBehaviour
     {
         if (currentSpawnedModel == null) return;
 
+        spinning = false;
         float deltaX = eventData.position.x - lastMouseX;
         currentSpawnedModel.transform.Rotate(
             Vector3.up,
@@ -535,6 +558,7 @@ public class CharacterPanelController : MonoBehaviour
 
     public void OnPresetBackButton()
     {
+        ResetViewControls();
         _presetPanel.SetActive(false);
         _profilePanel.SetActive(true);
         _navigationPanel.SetActive(true);
@@ -542,8 +566,51 @@ public class CharacterPanelController : MonoBehaviour
         OnSkinButton();
     }
 
-    public void OnPresetButton() { }
-    public void OnScreenshotButton() { }
+    public void OnPresetButton()
+    {
+        if (!isView3D) ToggleDimensionView();
+        isResettingRotation = false;
+        spinning = !spinning;
+    }
+
+    public void OnRotateButton()
+    {
+        if (!isView3D) ToggleDimensionView();
+        spinning = isResettingRotation = false;
+        if (currentSpawnedModel) currentSpawnedModel.transform.Rotate(Vector3.up, 45f, Space.World);
+    }
+
+    public void OnZoomButton()
+    {
+        if (!isView3D) ToggleDimensionView();
+        zoomed = !zoomed;
+        if (!previewRawImage) return;
+        var crop = zoomed ? new Rect(.18f, .18f, .64f, .64f) : new Rect(0, 0, 1, 1);
+        foreach (var view in characterPanel.GetComponentsInChildren<RawImage>(true))
+            if (view.texture == previewRawImage.texture) view.uvRect = crop;
+    }
+
+    private void ResetViewControls()
+    {
+        spinning = false;
+        if (zoomed) OnZoomButton();
+    }
+
+    public void OnScreenshotButton()
+    {
+        string folder = System.IO.Path.Combine(Application.persistentDataPath, "Screenshots");
+        System.IO.Directory.CreateDirectory(folder);
+        if (captureNotice) captureNotice.SetActive(false);
+        ScreenCapture.CaptureScreenshot(System.IO.Path.Combine(folder, $"Vector_{System.DateTime.Now:yyyyMMdd_HHmmss_fff}.png"));
+        StartCoroutine(ShowCaptureNotice());
+    }
+
+    private System.Collections.IEnumerator ShowCaptureNotice()
+    {
+        yield return new WaitForEndOfFrame();
+        noticeUntil = Time.unscaledTime + 1.5f;
+        if (captureNotice) captureNotice.SetActive(true);
+    }
     #endregion
 
     #region PresetPanelButton
@@ -793,7 +860,9 @@ public class CharacterPanelController : MonoBehaviour
         for(int i=first;i<end;i++)
         {
             var b=presetTabs[i];
-            if(b && b.image) b.image.overrideSprite=b==selectedButton ? activeTabs[i] : null;
+            if (!b || !b.image) continue;
+            if (i < 3) b.image.overrideSprite = b == selectedButton ? activeTabs[i] : null;
+            else b.image.color = b == selectedButton ? new Color32(21,126,158,255) : new Color32(24,36,49,255);
         }
     }
 
@@ -861,6 +930,7 @@ public class CharacterPanelController : MonoBehaviour
         if (_weaponSkinPreviewPanel) _weaponSkinPreviewPanel.SetActive(false);
         if (!skins)
         {
+            ResetViewControls();
             c_primaryWeaponPanel.SetActive(false);
             c_secondaryWeaponPanel.SetActive(false);
             c_meleeWeaponPanel.SetActive(false);

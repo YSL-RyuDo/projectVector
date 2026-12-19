@@ -138,6 +138,7 @@ public sealed class VectorVoicePanel : MonoBehaviour
             MatchManager.Instance && MatchManager.Instance.IsGameplayVisible,
             network && network.CurrentLobbyRoomChatKind == LobbyRoomChatKind.ReadyRoom && partyView && partyView.activeInHierarchy,
             network && network.CurrentLobbyRoomChatKind == LobbyRoomChatKind.PrivateRoom && privateRoomView && privateRoomView.activeInHierarchy);
+        if (MyPagePanelController.Instance && MyPagePanelController.Instance.IsOpen) show = false;
         if (openButton) openButton.gameObject.SetActive(show);
         if (partyButton) partyButton.gameObject.SetActive(show && SceneNavigation.Current == ProjectVector.Core.ProjectScene.Lobby &&
             !(privateRoomView && privateRoomView.activeInHierarchy));

@@ -8,7 +8,6 @@ using UnityEngine.UI;
 
 public class MyPagePanelController : MonoBehaviour
 {
-    [SerializeField] private Sprite[] statIcons;
     public static MyPagePanelController Instance { get; private set; }
 
     private static readonly string[] StatKeys =
@@ -31,6 +30,7 @@ public class MyPagePanelController : MonoBehaviour
     private CanvasGroup visitorCanvasGroup;
     private readonly List<int> skinDropdownCharacterIds = new();
     private bool isOpen;
+    public bool IsOpen => isOpen;
     private MyPageChipCraftController chipCraft;
     private MyPageLevelRewardController levelRewards;
     private MyPageHonorController honor;
@@ -184,9 +184,9 @@ public class MyPagePanelController : MonoBehaviour
         GameObject nicknameEdit = Find("NicknameEditButton")?.gameObject;
         if (nicknameEdit != null) nicknameEdit.SetActive(data.isSelf);
 
-        ApplySprite("ProfileIconImage", Resources.Load<Sprite>($"PlayerIcon/{Mathf.Max(0, data.playerIconId)}"));
+        ApplySprite("ProfileIconImage", ProfileArt.Icon(Mathf.Max(0, data.playerIconId)));
         ApplySprite("CardIconImage", chipCraft.CardArt(data.playerIconId));
-        ApplyCardBorder(data.logoBorderId);
+        ApplyCardBorder(chipCraft.EquippedCase);
         SetText("CardNicknameText", data.nickname);
         SetText("CardLevelText", data.level.ToString());
 
@@ -217,6 +217,7 @@ public class MyPagePanelController : MonoBehaviour
                 ? $"승률 {(character.wins * 100f / character.matches):0.0}%   출전 {character.matches}   최고 처치 {character.maxKills}"
                 : "플레이 기록 없음");
             Image image = Find($"Character{i}Image")?.GetComponent<Image>();
+            if (image) { image.sprite = ProfileArt.Card(i); image.preserveAspect = true; }
             if (image != null) image.color = played ? Color.white : new Color(0.35f, 0.38f, 0.43f, 0.45f);
         }
 
@@ -269,7 +270,7 @@ public class MyPagePanelController : MonoBehaviour
             if (current != null && current.isSelf)
             {
                 current.playerIconId = preset.cardId;
-                ApplySprite("ProfileIconImage", Resources.Load<Sprite>($"PlayerIcon/{preset.cardId}"));
+                ApplySprite("ProfileIconImage", ProfileArt.Icon(preset.cardId));
             }
         }
     }
@@ -332,13 +333,16 @@ public class MyPagePanelController : MonoBehaviour
         {
             SetText($"BattleSlot{i}ValueText", GetStatValue(displayedStats[i]));
             SetText($"BattleSlot{i}LabelText", StatLabels[displayedStats[i]]);
-            var icon = Find($"BattleSlot{i}Icon")?.GetComponent<Image>();
-            int iconIndex = Array.IndexOf(StatKeys, displayedStats[i]);
-            if (icon != null && statIcons != null)
+            var icon = Find($"BattleSlot{i}Icon")?.GetComponent<HonorSymbolGraphic>();
+            if (icon) icon.Kind = displayedStats[i] switch
             {
-                icon.sprite = iconIndex >= 0 && iconIndex < statIcons.Length ? statIcons[iconIndex] : null;
-                icon.color = icon.sprite != null ? Color.white : new Color32(29, 36, 46, 255);
-            }
+                "winRate" => HonorSymbolGraphic.Symbol.Trophy,
+                "mvpRate" => HonorSymbolGraphic.Symbol.Medal,
+                "playCount" => HonorSymbolGraphic.Symbol.Rank,
+                "avgDamage" or "totalDamage" => HonorSymbolGraphic.Symbol.Damage,
+                "skinCount" or "weaponSkinCount" => HonorSymbolGraphic.Symbol.Shirt,
+                _ => HonorSymbolGraphic.Symbol.Target
+            };
         }
     }
 
@@ -379,7 +383,7 @@ public class MyPagePanelController : MonoBehaviour
             if (!visible) continue;
             MyPageVisitorData visitor = current.visitors[i];
             SetText($"VisitorRow{i}Text", $"{visitor.nickname}   ID {visitor.userId}");
-            ApplySprite($"VisitorRow{i}Icon", Resources.Load<Sprite>($"PlayerIcon/{Mathf.Max(0, visitor.playerIconId)}"));
+            ApplySprite($"VisitorRow{i}Icon", ProfileArt.Icon(Mathf.Max(0, visitor.playerIconId)));
         }
         SetText("RecentVisitorsCountText", current == null ? "0" : current.visitors.Count.ToString());
     }
@@ -553,7 +557,7 @@ public class MyPagePanelController : MonoBehaviour
     {
         Image preview = Find("CardBorderImage")?.GetComponent<Image>();
         if (preview == null) return;
-        preview.sprite = Resources.Load<Sprite>("IconBorder/border");
+        preview.sprite = ProfileArt.Chip(borderId);
         preview.enabled = preview.sprite != null;
         preview.color = Color.white;
     }
@@ -568,7 +572,7 @@ public class MyPagePanelController : MonoBehaviour
     private static string RankName(int index) => new[] { "브론즈", "실버", "골드", "플래티넘", "다이아몬드", "마스터" }[Mathf.Clamp(index, 0, 5)];
     private static int StatKeyToId(string key) => Array.IndexOf(StatKeys, key);
     // Temporary model names stay in the white title until formal character names are decided.
-    private static string CharacterName(int index) => new[] { "Casual1", "PicoChan", "UnityChan", "UnityChanSSU" }[Mathf.Clamp(index, 0, 3)];
+    private static string CharacterName(int index) => OutfitPalette.Heroes[Mathf.Clamp(index, 0, 3)];
     private static string CharacterRole(int index) => new[] { "이니시에이터", "컨트롤러", "센티널", "엔트리" }[Mathf.Clamp(index, 0, 3)];
     private void OnDestroy()
     {

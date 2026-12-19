@@ -658,7 +658,7 @@ public class GamePanelController : MonoBehaviour
                 continue;
             if (!occupiedSlots.Add(p.slotIndex)) continue;
 
-            Sprite icon = GetTempRoomCardSprite(p.playerIconId);
+            Sprite icon = GetTempRoomCardSprite(p.preset?.cardId ?? p.playerIconId);
             Sprite border = GetSafeSprite(tempRoomBorderSprites, p.logoBorderId);
             Sprite rank = GetSafeSprite(tempRoomRankSprites, p.rankImageId);
 
@@ -898,8 +898,8 @@ public class GamePanelController : MonoBehaviour
 
     private Sprite GetTempRoomCardSprite(int iconId)
     {
-        int cardId = Mathf.Clamp(iconId, 0, 2);
-        Sprite card = Resources.Load<Sprite>($"IconCard/icon{cardId}_card");
+        int cardId = Mathf.Clamp(iconId, 0, 3);
+        Sprite card = ProfileArt.Card(cardId);
         return card != null ? card : GetSafeSprite(tempRoomIconSprites, cardId);
     }
 

@@ -4,7 +4,7 @@ using UnityEngine.UI;
 // Simple vector pictograms stay sharp at every Canvas scale and need no font fallback.
 public sealed class HonorSymbolGraphic : MaskableGraphic
 {
-    public enum Symbol { Room, Trophy, Microphone, Rank, Shirt, Medal, Case }
+    public enum Symbol { Room, Trophy, Microphone, Rank, Shirt, Medal, Case, Target, Damage }
     [SerializeField] private Symbol symbol;
     public Symbol Kind { get => symbol; set { symbol = value; SetVerticesDirty(); } }
     protected override void OnPopulateMesh(VertexHelper mesh)
@@ -12,6 +12,17 @@ public sealed class HonorSymbolGraphic : MaskableGraphic
         mesh.Clear();
         switch (symbol)
         {
+            case Symbol.Target:
+                Ring(mesh,.5f,.5f,.32f,.06f);
+                Line(mesh,.5f,.04f,.5f,.32f,.06f);
+                Line(mesh,.5f,.68f,.5f,.96f,.06f);
+                Line(mesh,.04f,.5f,.32f,.5f,.06f);
+                Line(mesh,.68f,.5f,.96f,.5f,.06f);
+                Oval(mesh,.5f,.5f,.065f,.065f);
+                break;
+            case Symbol.Damage:
+                Poly(mesh,.55f,.96f,.18f,.41f,.48f,.41f,.37f,.04f,.83f,.61f,.53f,.61f,.72f,.96f);
+                break;
             case Symbol.Microphone:
                 Oval(mesh,.5f,.62f,.15f,.25f);
                 Line(mesh,.26f,.65f,.26f,.36f,.055f);

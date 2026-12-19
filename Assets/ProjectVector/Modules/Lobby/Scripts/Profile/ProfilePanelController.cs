@@ -66,11 +66,11 @@ public class ProfilePanelController : MonoBehaviour
 
     public void ApplyPlayerIcon(int iconId)
     {
-        currentplayerIconId = Mathf.Clamp(iconId, 0, 2);
+        currentplayerIconId = Mathf.Clamp(iconId, 0, 3);
         VectorVoiceChat.Instance?.ObserveProfile(currentNickname, currentplayerIconId);
         FindFirstObjectByType<FriendPanelController>(FindObjectsInactive.Include)?.RefreshMyProfile();
         if (playerIcon == null) return;
-        Sprite sprite = Resources.Load<Sprite>($"PlayerIcon/{currentplayerIconId}");
+        Sprite sprite = ProfileArt.Icon(currentplayerIconId);
         if (sprite == null && Icon != null && currentplayerIconId < Icon.Length)
             sprite = Icon[currentplayerIconId];
         playerIcon.sprite = sprite;

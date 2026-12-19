@@ -20,6 +20,7 @@ public sealed class VectorShopPanel : MonoBehaviour
     [Header("Saved Lobby hierarchy")]
     public GameObject rewardDetails, historyPanel, probabilityPanel, resultPanel, purchasePanel;
     public GameObject[] rarityGroups;
+    public StorePanelController storeController;
     public TMP_Text balance, status, description, historyText, historyPage, probabilityText, purchaseText;
     public VectorShopPreview preview;
     [Header("Single weapon reward")]
@@ -64,6 +65,7 @@ public sealed class VectorShopPanel : MonoBehaviour
             else sequence.Skip();
         }
         else if (resultPanel && resultPanel.activeSelf) ConfirmResult();
+        else if (storeController && storeController.CloseProfilePreview()) return true;
         else if (purchasePanel && purchasePanel.activeSelf) purchasePanel.SetActive(false);
         else if (rewardDetails.activeSelf || historyPanel.activeSelf || probabilityPanel.activeSelf) CloseDialogs();
         else
@@ -218,7 +220,8 @@ public sealed class VectorShopPanel : MonoBehaviour
     {
         if (state == null) return;
         historyPage.text = $"{state.page+1} / {state.pages}";
-        historyText.text = state.history.Count == 0 ? "아직 획득 기록이 없습니다." : string.Join("\n\n", state.history.Select(r => $"{DateTimeOffset.FromUnixTimeSeconds(r.time).ToLocalTime():yyyy-MM-dd HH:mm:ss}   {state.items.FirstOrDefault(i=>i.id==r.item)?.DisplayName}   {(r.duplicate ? $"중복 · 코인 +{r.refund}" : "NEW ×1")}"));
+        historyText.lineSpacing = 10f;
+        historyText.text = state.history.Count == 0 ? "아직 획득 기록이 없습니다." : string.Join("\n", state.history.Select(r => $"{DateTimeOffset.FromUnixTimeSeconds(r.time).ToLocalTime():yyyy-MM-dd HH:mm:ss}   {state.items.FirstOrDefault(i=>i.id==r.item)?.DisplayName}   {(r.duplicate ? $"중복 · 코인 +{r.refund}" : "NEW ×1")}"));
     }
     private void ShowResults(IReadOnlyList<VectorShopReward> rewards) => PresentResults(rewards, state.items);
 

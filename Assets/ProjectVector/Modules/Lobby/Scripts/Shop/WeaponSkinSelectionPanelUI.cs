@@ -253,7 +253,7 @@ public sealed class WeaponSkinSelectionPanelUI : MonoBehaviour
         var entry = GetWeaponEntry(selectedWeaponIndex);
         if (entry != null)
         {
-            string title = entry.DisplayName + " 스킨 목록";
+            string title = entry.DisplayName + " \uC2A4\uD0A8 \uBAA9\uB85D";
             listHeading.text = detailHeading.text = title;
             selectedSkinName.text = characterPanelController.GetWeaponSkinDisplayName(
                 weaponCategory, selectedWeaponIndex, selectedSkinIndex);

@@ -34,7 +34,7 @@ public sealed class CareerTabsPresentation : MonoBehaviour
         public Image surface, icon;
         public TMP_Text quantity, fallback;
     }
-    public Color ink = new Color32(39, 41, 45, 255), accent = new Color32(177, 28, 61, 255);
+    public Color ink = new Color32(39, 41, 45, 255), accent = new Color32(21, 126, 158, 255);
     public Sprite[] portraits, tiers;
     public RankingRow[] rankingRows;
     public TMP_Text rankingCount, rankingEmpty, ownRank;
@@ -408,35 +408,36 @@ public sealed class CareerTabsPresentation : MonoBehaviour
         }
     }
 
-    Sprite InventoryArt(CareerInventoryEntryData item) => item.iconId == 0 ? starterBadge : null;
-    public void ApplyInventory(List<CareerInventoryEntryData> items, int sort)
+    Sprite InventoryArt(CareerInventoryEntryData item) => item is CareerPanelController.CollectionEntry entry ? entry.art : item.iconId == 0 ? starterBadge : null;
+    public void ApplyInventory(List<CareerInventoryEntryData> items, int sort, int offset = 0)
     {
         inventoryCount.text = $"보유 {items.Count:N0}종";
         inventoryEmpty.gameObject.SetActive(items.Count == 0);
         for (int i = 0; i < inventorySortButtons.Length; ++i) inventorySortButtons[i].image.color = i == sort ? accent : ink;
         for (int i = 0; i < inventorySlots.Length; ++i)
         {
-            bool has = i < items.Count; var slot = inventorySlots[i]; slot.root.gameObject.SetActive(has);
+            bool has = offset + i < items.Count; var slot = inventorySlots[i]; slot.root.gameObject.SetActive(has);
             if (!has) continue;
-            slot.icon.sprite = InventoryArt(items[i]); slot.icon.enabled = slot.icon.sprite != null;
-            slot.fallback.text = slot.icon.enabled ? "" : items[i].itemName;
-            slot.quantity.text = $"×{items[i].quantity:N0}";
+            var entry = items[offset + i];
+            slot.icon.sprite = InventoryArt(entry); slot.icon.enabled = slot.icon.sprite != null;
+            slot.fallback.text = slot.icon.enabled ? "" : entry.itemName;
+            slot.quantity.text = $"×{entry.quantity:N0}";
         }
         if (items.Count == 0)
         {
-            inventoryPreview.enabled = false; inventoryFallback.enabled = true;
+            inventoryPreview.enabled = false; inventoryFallback.enabled = false;
             inventoryHint.text = "보유 아이템 없음"; inventoryMeta.text = "";
         }
     }
     public void SelectInventory(CareerInventoryEntryData item, int index)
     {
         inventoryPreview.sprite = InventoryArt(item); inventoryPreview.enabled = inventoryPreview.sprite != null;
-        inventoryFallback.enabled = !inventoryPreview.enabled;
+        inventoryFallback.enabled = false;
         inventoryHint.text = inventoryPreview.enabled
             ? item.itemId == 1 && item.itemName == "Career Starter Badge" ? "커리어 시작 배지" : item.itemName
             : "미리보기 이미지 없음";
-        inventoryMeta.text = $"보유 수량    {item.quantity:N0}\n\n획득일    {Date(item.acquiredAtUnix)}";
+        inventoryMeta.text = item is CareerPanelController.CollectionEntry ? "프로필  /  칩 크래프트" : $"보유 수량    {item.quantity:N0}\n\n획득일    {Date(item.acquiredAtUnix)}";
         for (int i = 0; i < inventorySlots.Length; ++i)
-            inventorySlots[i].surface.color = i == index ? new Color32(177, 28, 61, 255) : ink;
+            inventorySlots[i].surface.color = i == index ? new Color32(21, 126, 158, 255) : ink;
     }
 }
