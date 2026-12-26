@@ -183,10 +183,10 @@ public class Weapon : Item
             if (_playerIdentity == null)
                 return;
 
-            if (practice == null && NetworkManager.Instance == null)
+            if (practice == null && NetworkManager.Instance == null && !KswTestOfflinePlayer.IsActiveFor(this))
                 return;
 
-            if (practice == null && _playerIdentity.PlayerId != NetworkManager.Instance.MyPlayerId)
+            if (practice == null && !KswTestOfflinePlayer.IsActiveFor(this) && _playerIdentity.PlayerId != NetworkManager.Instance.MyPlayerId)
                 return;
         }
 

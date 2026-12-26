@@ -50,6 +50,7 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: e8633c2b64b906848bd06add36e6a574, type: 3}
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::WeaponADS
+  sightReference: {fileID: 0}
   defaultHipPosition: {x: 0, y: 0, z: 0}
   defaultHipRotation: {x: 0, y: 0, z: 0}
   initiatorHip:
@@ -62,8 +63,8 @@ MonoBehaviour:
     position: {x: -0.0688933, y: -0.1626493, z: 0.08443614}
     rotation: {x: -70.952, y: 151.318, z: -49.659}
   sentinelHip:
-    position: {x: -0.0354716, y: -0.1272853, z: 0.03543521}
-    rotation: {x: -76.495, y: 162.894, z: -65.574}
+    position: {x: 0, y: 0, z: 0}
+    rotation: {x: 0, y: 0, z: 0}
   hipMoveSpeed: 15
 --- !u!114 &4157939438760006271
 MonoBehaviour:
