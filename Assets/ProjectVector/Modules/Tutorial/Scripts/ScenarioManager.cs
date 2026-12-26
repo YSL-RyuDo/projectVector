@@ -128,9 +128,12 @@ public class ScenarioManager : MonoBehaviour
             ep2WeaponData.maxReserveAmmo
         );
 
+        /* 컷신 다시 만들면 주석 해제
         cutsceneManager.PlayCutscene("EP2Camera");
 
         yield return new WaitUntil(() => !cutsceneManager.IsPlaying);
+        */
+        yield return null; // 컷신 대신 임시로 넣은 줄 (주석 해제할 때 지우기)
 
         PlaySectionFromTo("EP2", 0, int.MaxValue);
     }
@@ -138,9 +141,12 @@ public class ScenarioManager : MonoBehaviour
     // EP3 컷신 재생
     private IEnumerator PlayEP3()
     {
+        /* 컷신 다시 만들면 주석 해제
         cutsceneManager.PlayCutscene("EP3Camera");
 
         yield return new WaitUntil(() => !cutsceneManager.IsPlaying);
+        */
+        yield return null; // 컷신 대신 임시로 넣은 줄 (주석 해제할 때 지우기)
 
         PlaySectionFromTo("EP3", 0, int.MaxValue);
     }

@@ -88,6 +88,21 @@ public class TESTWepon : MonoBehaviour
                 false
             );
         }
+
+        // 튜토리얼 적 데미지 판정 (본게임 Bullet은 튜토리얼 적에게 데미지를 주지 않음)
+        if (Physics.Raycast(
+                cam.transform.position,
+                direction,
+                out RaycastHit hit,
+                weaponData.range,
+                ~0,
+                QueryTriggerInteraction.Ignore))
+        {
+            TutoEnemyMove enemy = hit.collider.GetComponentInParent<TutoEnemyMove>();
+
+            if (enemy != null)
+                enemy.Damage(weaponData.damage);
+        }
     }
 
     private void Reload()

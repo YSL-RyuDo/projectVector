@@ -35,7 +35,7 @@ public class TutorialManager : MonoBehaviour
 
     [Header("EP3")]
     [SerializeField] private int ep3EnemyCount = 3;
-    [SerializeField] private GameObject ep3Wall;
+    
 
     [Header("EP4")]
     [SerializeField] private GameObject plantZone;
@@ -64,11 +64,7 @@ public class TutorialManager : MonoBehaviour
         {
             scenarioManager.PlaySection("EP1");
         }
-        else if (currentSection == TutorialSection.EP3)
-        {
-            if (ep3Wall != null)
-                ep3Wall.SetActive(false);
-        }
+        
         else if (currentSection == TutorialSection.EP4)
         {
             plantZone.SetActive(true);
@@ -173,8 +169,6 @@ public class TutorialManager : MonoBehaviour
     {
         remainingEnemies = ep3EnemyCount;
 
-        if (ep3Wall != null)
-            ep3Wall.SetActive(true);
 
         scenarioManager.PlaySection("EP3");
 
