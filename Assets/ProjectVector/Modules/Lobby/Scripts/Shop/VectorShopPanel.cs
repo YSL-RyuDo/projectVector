@@ -20,6 +20,7 @@ public sealed class VectorShopPanel : MonoBehaviour
     [Header("Saved Lobby hierarchy")]
     public GameObject rewardDetails, historyPanel, probabilityPanel, resultPanel, purchasePanel;
     public GameObject[] rarityGroups;
+    public StorePanelController storeController;
     public TMP_Text balance, status, description, historyText, historyPage, probabilityText, purchaseText;
     public VectorShopPreview preview;
     [Header("Single weapon reward")]
@@ -56,19 +57,29 @@ public sealed class VectorShopPanel : MonoBehaviour
     private void OnEnable() { RequestState(); if (state != null) Refresh(); }
     private void OnDisable() { if (sequence != null) sequence.Dismiss(); CloseDialogs(); }
     private void OnDestroy() { if (instance == this) instance = null; }
+    public bool HandleBack()
+    {
+        if (sequence && sequence.IsPlaying && sequence.CurrentPhase != GachaManager.Phase.Summary)
+        {
+            if (sequence.Multiple) sequence.ShowAll();
+            else sequence.Skip();
+        }
+        else if (resultPanel && resultPanel.activeSelf) ConfirmResult();
+        else if (storeController && storeController.CloseProfilePreview()) return true;
+        else if (purchasePanel && purchasePanel.activeSelf) purchasePanel.SetActive(false);
+        else if (rewardDetails.activeSelf || historyPanel.activeSelf || probabilityPanel.activeSelf) CloseDialogs();
+        else
+        {
+            var navigation = GetComponent<VectorShopNavigation>();
+            if (!navigation || navigation.CurrentPage == 0) return false;
+            navigation.SelectPage(0);
+        }
+        return true;
+    }
+
     private void Update()
     {
-        if (Input.GetKeyDown(KeyCode.Escape))
-        {
-            if (sequence != null && sequence.IsPlaying && sequence.CurrentPhase != GachaManager.Phase.Summary)
-            {
-                if (sequence.Multiple) sequence.ShowAll();
-                else sequence.Skip();
-            }
-            else if (resultPanel && resultPanel.activeSelf) ConfirmResult();
-            else CloseDialogs();
-        }
-        else if (sequence && sequence.AwaitingAdvance && Input.GetKeyDown(KeyCode.Space)) sequence.Skip();
+        if (sequence && sequence.AwaitingAdvance && Input.GetKeyDown(KeyCode.Space)) sequence.Skip();
         if (pending != 0 && Time.unscaledTime - pendingSince > 10)
         { status.text = "연결이 지연되고 있습니다. 다시 확인해 주세요."; if(retryButton != null) retryButton.gameObject.SetActive(true); }
     }
@@ -209,7 +220,8 @@ public sealed class VectorShopPanel : MonoBehaviour
     {
         if (state == null) return;
         historyPage.text = $"{state.page+1} / {state.pages}";
-        historyText.text = state.history.Count == 0 ? "아직 획득 기록이 없습니다." : string.Join("\n\n", state.history.Select(r => $"{DateTimeOffset.FromUnixTimeSeconds(r.time).ToLocalTime():yyyy-MM-dd HH:mm:ss}   {state.items.FirstOrDefault(i=>i.id==r.item)?.DisplayName}   {(r.duplicate ? $"중복 · 코인 +{r.refund}" : "NEW ×1")}"));
+        historyText.lineSpacing = 10f;
+        historyText.text = state.history.Count == 0 ? "아직 획득 기록이 없습니다." : string.Join("\n", state.history.Select(r => $"{DateTimeOffset.FromUnixTimeSeconds(r.time).ToLocalTime():yyyy-MM-dd HH:mm:ss}   {state.items.FirstOrDefault(i=>i.id==r.item)?.DisplayName}   {(r.duplicate ? $"중복 · 코인 +{r.refund}" : "NEW ×1")}"));
     }
     private void ShowResults(IReadOnlyList<VectorShopReward> rewards) => PresentResults(rewards, state.items);
 

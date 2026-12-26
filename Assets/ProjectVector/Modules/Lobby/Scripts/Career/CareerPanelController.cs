@@ -12,6 +12,8 @@ public class CareerPanelController : MonoBehaviour
     [SerializeField] private CareerRankPresentation _rankPresentation;
     [SerializeField] private CareerTabsPresentation _tabsPresentation;
     private int _inventorySort;
+    private int inventoryOffset;
+    [SerializeField] private Button previousInventory, nextInventory;
 
     private enum TabState
     {
@@ -137,6 +139,13 @@ public class CareerPanelController : MonoBehaviour
 
     private void Awake()
     {
+        previousInventory.onClick.AddListener(() => DisplayInventory(inventoryOffset - _inventorySlots.Count));
+        nextInventory.onClick.AddListener(() => DisplayInventory(inventoryOffset + _inventorySlots.Count));
+        for (int i = 0; i < collectionSlots.Length; ++i)
+        {
+            int entry = i;
+            collectionSlots[i].onClick.AddListener(() => SelectCollection(entry));
+        }
         _allButtons = new[]
         {
             _rankButton,
@@ -172,6 +181,7 @@ public class CareerPanelController : MonoBehaviour
 
     private void Start()
     {
+        collection = null;
         ChangeTab(TabState.Rank);
         OnAchievementsTabButton();
         ClearServerDrivenViews();
@@ -200,6 +210,8 @@ public class CareerPanelController : MonoBehaviour
     {
         _rankPresentation?.CloseOverlays();
         _currentTabState = newState;
+        if (newState == TabState.Inventory || newState == TabState.CardCollection)
+            NetworkManager.Instance?.SendChipCraftRequest();
         int targetIndex = (int)newState;
 
         for (int i = 0; i < _allButtons.Length; i++)
@@ -395,11 +407,81 @@ public class CareerPanelController : MonoBehaviour
             ClearMatchDetails();
     }
 
+    [SerializeField] private Button[] collectionSlots;
+    [SerializeField] private Image[] collectionPreviews;
+    [SerializeField] private TMP_Text[] collectionDetails;
+    private ChipCraftData collection;
+    private int collectionIndex;
+
+    public sealed class CollectionEntry : CareerInventoryEntryData
+    {
+        public Sprite art;
+    }
+
+    private static string CollectionTitle(int i) => i < 4 ? OutfitPalette.Heroes[i] + " \uce74\ub4dc"
+        : i < 9 ? ProfileArt.Ranks[i - 4] + " \uce69" : ProfileArt.Ranks[i - 9] + " \ud6c8\uc7a5";
+
+    private static Sprite CollectionArt(int i) => i < 4 ? ProfileArt.Card(i)
+        : i < 9 ? ProfileArt.Chip(i - 4)
+        : Resources.Load<Sprite>("Rank/" + new[] { "Bronze", "Silver", "Gold", "Platinum", "Diamond", "Master" }[i - 9]);
+
+    private bool Unlocked(int i) => collection != null && (i < 4
+        ? (collection.ownedCardMask & (1 << i)) != 0
+        : i < 9 ? (collection.ownedCaseMask & (1 << (i - 4))) != 0
+        : (collection.ownedMedalMask & (1 << (i - 9))) != 0);
+
+    public void ApplyCollection(ChipCraftData data)
+    {
+        if (data == null || !data.isSelf) return;
+        collection = data;
+        SelectCollection(collectionIndex);
+        _inventory.RemoveAll(item => item is CollectionEntry);
+        AppendCollection();
+        SortCareerInventory(_inventorySort);
+    }
+
+    private void AppendCollection()
+    {
+        for (int i = 0; i < collectionSlots.Length; ++i)
+        {
+            if (!Unlocked(i)) continue;
+            _inventory.Add(new CollectionEntry
+            {
+                itemId = 1000000 + i, itemName = CollectionTitle(i), quantity = 1,
+                art = CollectionArt(i), description = "\ud504\ub85c\ud544\uc758 \uce69 \ud06c\ub798\ud504\ud2b8\uc5d0\uc11c \uc7a5\ucc29\ud560 \uc218 \uc788\uc2b5\ub2c8\ub2e4."
+            });
+        }
+    }
+
+    private void SelectCollection(int index)
+    {
+        collectionIndex = index;
+        int page = index < 4 ? 0 : 1;
+        int count = 0;
+        for (int i = 0; i < collectionSlots.Length; ++i)
+        {
+            var slot = collectionSlots[i];
+            bool visible = (i < 4) == (page == 0);
+            slot.gameObject.SetActive(visible);
+            if (!visible) continue;
+            bool owned = Unlocked(i);
+            if (owned) ++count;
+            slot.image.color = i == index ? _selectButtonColor : _defaultButtonColor;
+            slot.GetComponentInChildren<TMP_Text>(true).text = CollectionTitle(i) + (collection != null && !owned ? " \xb7 \uc7a0\uae40" : "");
+        }
+        collectionPreviews[page].sprite = CollectionArt(index);
+        string status = collection == null ? "\ubcf4\uc720 \uc815\ubcf4 \ud655\uc778 \uc911" : Unlocked(index) ? "\ubcf4\uc720 \uc911  \xb7  \ud504\ub85c\ud544\uc5d0\uc11c \uc7a5\ucc29 \uac00\ub2a5"
+            : index < 4 ? "\ubbf8\ubcf4\uc720" : ProfileArt.Ranks[index < 9 ? index - 4 : index - 9] + " \uc774\uc0c1\uc5d0\uc11c \uc0ac\uc6a9 \uac00\ub2a5";
+        collectionDetails[page].text = $"{CollectionTitle(index)}     {count} / {(page == 0 ? 4 : 11)}\n{status}";
+    }
+
+
     public void ApplyInventory(List<CareerInventoryEntryData> entries)
     {
         _inventory.Clear();
         if (entries != null)
             _inventory.AddRange(entries);
+        AppendCollection();
 
         SortCareerInventory(_inventorySort);
     }
@@ -418,10 +500,22 @@ public class CareerPanelController : MonoBehaviour
             };
             return comparison != 0 ? comparison : a.itemId.CompareTo(b.itemId);
         });
-        _tabsPresentation?.ApplyInventory(_inventory, _inventorySort);
+        DisplayInventory(0);
+    }
+
+    private void DisplayInventory(int offset)
+    {
+        int length = _inventorySlots.Count;
+        if (length == 0 || offset < 0 || (offset > 0 && offset >= _inventory.Count)) return;
+        inventoryOffset = offset;
+        previousInventory.gameObject.SetActive(_inventory.Count > length);
+        nextInventory.gameObject.SetActive(_inventory.Count > length);
+        previousInventory.interactable = offset > 0;
+        nextInventory.interactable = offset + length < _inventory.Count;
+        _tabsPresentation?.ApplyInventory(_inventory, _inventorySort, offset);
 
         for (int i = 0; i < _inventorySlots.Count; ++i)
-            _inventorySlots[i].gameObject.SetActive(i < _inventory.Count);
+            _inventorySlots[i].gameObject.SetActive(i + offset < _inventory.Count);
 
         if (_inventory.Count > 0)
             ShowInventoryItem(0);
@@ -442,6 +536,7 @@ public class CareerPanelController : MonoBehaviour
             _cardCollectionScreen.SetActive(false);
 
         SetButtonColor(_achievementsTabButton, _selectButtonColor);
+        SelectCollection(0);
         SetButtonColor(_cardCollectionTabButton, _defaultButtonColor);
     }
 
@@ -454,6 +549,7 @@ public class CareerPanelController : MonoBehaviour
 
         SetButtonColor(_achievementsTabButton, _defaultButtonColor);
         SetButtonColor(_cardCollectionTabButton, _selectButtonColor);
+        SelectCollection(4);
     }
 
     private void SetButtonColor(Button button, Color color)
@@ -1034,10 +1130,10 @@ public class CareerPanelController : MonoBehaviour
 
     private void ShowInventoryItem(int index)
     {
-        if (index < 0 || index >= _inventory.Count)
+        if (index < 0 || index + inventoryOffset >= _inventory.Count)
             return;
 
-        CareerInventoryEntryData entry = _inventory[index];
+        CareerInventoryEntryData entry = _inventory[inventoryOffset + index];
         bool starter = entry.itemId == 1 && entry.itemName == "Career Starter Badge";
         if (_inventoryNameText != null)
             _inventoryNameText.text = $"{(starter ? "커리어 시작 배지" : entry.itemName)} x{entry.quantity}";
@@ -1174,7 +1270,7 @@ public class CareerPanelController : MonoBehaviour
         }
 
         int safeIconId = Mathf.Max(0, playerIconId);
-        Sprite icon = Resources.Load<Sprite>($"PlayerIcon/{safeIconId}");
+        Sprite icon = ProfileArt.Icon(safeIconId);
         if (icon == null && safeIconId != 0)
             icon = Resources.Load<Sprite>("PlayerIcon/0");
 

@@ -132,8 +132,9 @@ public sealed class ResultVictorySequence : MonoBehaviour
         balance.text = me == null ? "" : $"보유 재화   {MatchResultCache.totalFreeCurrency:N0}  /  {MatchResultCache.totalVictoryCurrency:N0}";
         identityBinder.ApplyIdentity(featured?.appearance);
         var appearance = me?.appearance;
-        profileIcon.sprite = appearance == null ? null : Resources.Load<Sprite>($"PlayerIcon/{appearance.playerIconId}");
-        card.sprite = appearance == null ? null : Resources.Load<Sprite>($"IconCard/icon{appearance.playerIconId}_card");
+        profileIcon.sprite = appearance == null ? null : ProfileArt.Icon(appearance.playerIconId);
+        card.preserveAspect = true;
+        card.sprite = appearance == null ? null : ProfileArt.Card(appearance.playerIconId);
         profileIcon.enabled = profileIcon.sprite != null; card.enabled = card.sprite != null;
         level.text = appearance == null && !MatchResultCache.hasExperience ? "" : MatchResultCache.ExperienceLevelText(appearance?.level ?? 1);
         celebrate = won || (me == null && mvp != null);

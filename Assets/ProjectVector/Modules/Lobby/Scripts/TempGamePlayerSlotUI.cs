@@ -7,6 +7,7 @@ public class TempGamePlayerSlotUI : MonoBehaviour
     [Header("UI")]
     [SerializeField] private Image iconImage;
     [SerializeField] private Image borderImage;
+    [SerializeField] private GameObject emptyDock;
     [SerializeField] private Image rankImage;
     [SerializeField] private TMP_Text nicknameText;
     [SerializeField] private Image[] medalImages;
@@ -19,6 +20,7 @@ public class TempGamePlayerSlotUI : MonoBehaviour
     public void SetCardSprite(Sprite card)
     {
         if (iconImage == null) return;
+        iconImage.preserveAspect = true;
         iconImage.sprite = card;
         iconImage.enabled = card != null;
     }
@@ -30,12 +32,10 @@ public class TempGamePlayerSlotUI : MonoBehaviour
 
     public void SetData(Sprite icon, Sprite border, Sprite rank, string nickname, ChipCraftPresetData preset)
     {
+        if (emptyDock) emptyDock.SetActive(false);
         gameObject.SetActive(true);
 
         SetCardSprite(icon);
-
-        if (borderImage != null)
-            borderImage.sprite = border;
 
         if (rankImage != null)
             rankImage.sprite = rank;
@@ -48,6 +48,12 @@ public class TempGamePlayerSlotUI : MonoBehaviour
 
     public void SetChipCraftPreset(ChipCraftPresetData preset)
     {
+        if (borderImage)
+        {
+            borderImage.sprite = ProfileArt.Chip(preset?.caseId ?? 0);
+            borderImage.color = Color.white;
+            borderImage.type = Image.Type.Simple;
+        }
         if (medalImages == null || iconImage == null) return;
         RectTransform card = iconImage.rectTransform;
         for (int i = 0; i < medalImages.Length; ++i)
@@ -70,6 +76,7 @@ public class TempGamePlayerSlotUI : MonoBehaviour
 
     public void Hide()
     {
+        if (emptyDock) emptyDock.SetActive(true);
         gameObject.SetActive(false);
     }
 }

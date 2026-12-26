@@ -10,15 +10,15 @@ MonoBehaviour:
   m_Enabled: 1
   m_EditorHideFlags: 0
   m_Script: {fileID: 11500000, guid: 70d10bda0196db44fbc75c3b004a486b, type: 3}
-  m_Name: B_DialogueData
+  m_Name: Dohui_Entry_DialogueData
   m_EditorClassIdentifier: Assembly-CSharp::DialogueData
   entries:
   - favorLevel: 0
-    dialogueId: B0_1
+    dialogueId: D0_1
     sequence: 1
-    speaker: "\uD55C\uBCC4"
-    text: "\uC548\uB155 \uD559\uC0DD! \uB098\uB294 \uD55C\uBCC4\uC774\uC57C. \uAE30\uACC4
-      \uACF5\uD559\uACFC \uC804\uC790\uACF5\uD559 \uB2F4\uB2F9\uC774\uC57C!"
+    speaker: "\uB3C4\uD76C"
+    text: "\uD559\uC0DD! \uB098\uB294 \uB3C4\uD76C\uB2E4. \uCCB4\uC721\uACFC \uC804\uD22C
+      \uD6C8\uB828 \uB2F4\uB2F9\uC774\uC57C. \uAC01\uC624 \uB2E8\uB2E8\uD788 \uD574!"
     choice1:
       text: 
       nextDialogueId: 
@@ -29,10 +29,10 @@ MonoBehaviour:
       text: 
       nextDialogueId: 
   - favorLevel: 0
-    dialogueId: B0_1
+    dialogueId: D0_1
     sequence: 2
     speaker: "\uD559\uC0DD"
-    text: "\uC798 \uBD80\uD0C1\uB4DC\uB824\uC694, \uD55C\uBCC4 \uC120\uC0DD\uB2D8!"
+    text: "\uC798 \uBD80\uD0C1\uB4DC\uB824\uC694, \uB3C4\uD76C \uC120\uC0DD\uB2D8!"
     choice1:
       text: 
       nextDialogueId: 
@@ -43,11 +43,11 @@ MonoBehaviour:
       text: 
       nextDialogueId: 
   - favorLevel: 0
-    dialogueId: B0_2
+    dialogueId: D0_2
     sequence: 1
-    speaker: "\uD55C\uBCC4"
-    text: "\uC120\uC0DD\uB2D8\uC740 \uB108\uBB34 \uB531\uB531\uD558\uB2C8\uAE4C \uADF8\uB0E5
-      \uD55C\uBCC4\uC774\uB77C\uACE0 \uBD88\uB7EC!"
+    speaker: "\uB3C4\uD76C"
+    text: "\uC120\uC0DD\uB2D8\uC740 \uADF8\uB9CC\uB450\uACE0 \uADF8\uB0E5 \uB3C4\uD76C\uB77C\uACE0
+      \uBD88\uB7EC!"
     choice1:
       text: 
       nextDialogueId: 
@@ -58,10 +58,11 @@ MonoBehaviour:
       text: 
       nextDialogueId: 
   - favorLevel: 0
-    dialogueId: B0_2
+    dialogueId: D0_2
     sequence: 2
-    speaker: "\uD55C\uBCC4"
-    text: "\uC6B0\uB9AC \uAC19\uC774 \uC5F4\uC2EC\uD788 \uD574\uBCF4\uC790! \uAE30\uB300\uB3FC~"
+    speaker: "\uB3C4\uD76C"
+    text: "\uC57D\uD55C \uAC74 \uB531 \uC9C8\uC0C9\uC774\uB2C8\uAE4C \uC5F4\uC2EC\uD788
+      \uB530\uB77C\uC640!"
     choice1:
       text: 
       nextDialogueId: 
@@ -72,24 +73,25 @@ MonoBehaviour:
       text: 
       nextDialogueId: 
   - favorLevel: 0
-    dialogueId: B0_3
+    dialogueId: D0_3
     sequence: 1
-    speaker: "\uD55C\uBCC4"
-    text: "\uAD81\uAE08\uD55C \uAC70 \uC788\uC73C\uBA74 \uBC14\uB85C \uB9D0\uD574!"
+    speaker: "\uB3C4\uD76C"
+    text: "\uBB50\uB0D0? \uAD81\uAE08\uD55C \uAC70 \uC788\uC5B4?"
     choice1:
-      text: "\uC815\uBE44\uC2E4 \uAD6C\uACBD\uD558\uACE0 \uC2F6\uC5B4\uC694."
-      nextDialogueId: B0_4
+      text: "\uB300\uB828\uD558\uACE0 \uC2F6\uC5B4\uC694."
+      nextDialogueId: D0_4
     choice2:
-      text: "\uC218\uC5C5\uC740 \uC5B4\uB5A4 \uAC70\uC608\uC694?"
-      nextDialogueId: B0_5
+      text: "\uD6C8\uB828 \uB0B4\uC6A9\uC774 \uAD81\uAE08\uD574\uC694."
+      nextDialogueId: D0_5
     choice3:
-      text: "\uD55C\uBCC4\uC740 \uAE30\uACC4 \uC88B\uC544\uD574?"
-      nextDialogueId: B0_6
+      text: "\uB3C4\uD76C\uB294 \uC6B4\uB3D9 \uC88B\uC544\uD574\uC694?"
+      nextDialogueId: D0_6
   - favorLevel: 0
-    dialogueId: B0_4
+    dialogueId: D0_4
     sequence: 1
-    speaker: "\uD55C\uBCC4"
-    text: "\uC624! \uB2F9\uC5F0\uD558\uC9C0! \uC5B8\uC81C\uB4E0 \uD658\uC601\uC774\uC57C~"
+    speaker: "\uB3C4\uD76C"
+    text: "\uC624! \uC88B\uC9C0! \uC5B8\uC81C\uB4E0\uC9C0 \uC0C1\uB300\uD574\uC904\uAC8C.
+      \uAC01\uC624\uD574!"
     choice1:
       text: 
       nextDialogueId: 
@@ -100,11 +102,10 @@ MonoBehaviour:
       text: 
       nextDialogueId: 
   - favorLevel: 0
-    dialogueId: B0_4
+    dialogueId: D0_4
     sequence: 2
-    speaker: "\uD55C\uBCC4"
-    text: "\uB4DC\uB860\uC774\uB791 \uB85C\uBD07\uC774 \uC794\uB729 \uC788\uC73C\uB2C8\uAE4C
-      \uC7AC\uBC0C\uC744 \uAC70\uC57C!"
+    speaker: "\uB3C4\uD76C"
+    text: "\uD655\uC2E4\uD558\uAC8C \uD63C\uB0B4\uC904 \uD14C\uB2C8\uAE4C!"
     choice1:
       text: 
       nextDialogueId: 
@@ -115,11 +116,10 @@ MonoBehaviour:
       text: 
       nextDialogueId: 
   - favorLevel: 0
-    dialogueId: B0_5
+    dialogueId: D0_5
     sequence: 1
-    speaker: "\uD55C\uBCC4"
-    text: "\uAE30\uACC4 \uB2E4\uB8E8\uB294 \uBC95\uBD80\uD130 \uC2DC\uC791\uD560\uAC8C!
-      \uC190\uC7AC\uC8FC \uC88B\uC740 \uD559\uC0DD \uD658\uC601\uC774\uC57C~"
+    speaker: "\uB3C4\uD76C"
+    text: "\uAE30\uBCF8 \uCCB4\uB825\uBD80\uD130 \uD655\uC2E4\uD558\uAC8C \uD0A4\uC6CC\uC904\uAC8C!"
     choice1:
       text: 
       nextDialogueId: 
@@ -130,11 +130,11 @@ MonoBehaviour:
       text: 
       nextDialogueId: 
   - favorLevel: 0
-    dialogueId: B0_6
+    dialogueId: D0_6
     sequence: 1
-    speaker: "\uD55C\uBCC4"
-    text: "\uB2F9\uC5F0\uD558\uC9C0! \uAE30\uACC4 \uB9CC\uC9C0\uB294 \uAC8C \uC81C\uC77C
-      \uC88B\uC544!"
+    speaker: "\uB3C4\uD76C"
+    text: "\uB2F9\uC5F0\uD558\uC9C0! \uC6B4\uB3D9\uC774\uB791 \uB300\uB828\uC774
+      \uC81C\uC77C \uC88B\uC544!"
     choice1:
       text: 
       nextDialogueId: 
@@ -145,10 +145,10 @@ MonoBehaviour:
       text: 
       nextDialogueId: 
   - favorLevel: 0
-    dialogueId: B0_6
+    dialogueId: D0_6
     sequence: 2
-    speaker: "\uD55C\uBCC4"
-    text: "\uD559\uC0DD\uB3C4 \uAD00\uC2EC \uC788\uC73C\uBA74 \uAC19\uC774 \uB9CC\uB4E4\uC5B4\uBCF4\uC790!"
+    speaker: "\uB3C4\uD76C"
+    text: "\uC2B9\uBD80\uC5D0\uC11C \uC9C0\uB294 \uAC74 \uB531 \uC2EB\uC73C\uB2C8\uAE4C!"
     choice1:
       text: 
       nextDialogueId: 
@@ -159,11 +159,11 @@ MonoBehaviour:
       text: 
       nextDialogueId: 
   - favorLevel: 1
-    dialogueId: B1_1
+    dialogueId: D1_1
     sequence: 1
-    speaker: "\uD55C\uBCC4"
-    text: "\uD559\uC0DD! \uC624\uB298\uB3C4 \uC218\uC5C5 \uC5F4\uC2EC\uD788 \uB4E4\uC5B4\uC918\uC11C
-      \uACE0\uB9C8\uC6CC~"
+    speaker: "\uB3C4\uD76C"
+    text: "\uD559\uC0DD, \uC624\uB298 \uD6C8\uB828 \uC81C\uBC95\uC774\uC5C8\uC5B4.
+      ...\uBB50 \uC544\uC9C1 \uBA40\uC5C8\uC9C0\uB9CC."
     choice1:
       text: 
       nextDialogueId: 
@@ -174,10 +174,11 @@ MonoBehaviour:
       text: 
       nextDialogueId: 
   - favorLevel: 1
-    dialogueId: B1_1
+    dialogueId: D1_1
     sequence: 2
     speaker: "\uD559\uC0DD"
-    text: "\uD55C\uBCC4\uC740 \uD56D\uC0C1 \uC774\uB807\uAC8C \uBC1D\uC544\uC694?"
+    text: "\uB3C4\uD76C\uB294 \uD56D\uC0C1 \uC774\uB807\uAC8C \uC5F4\uC2EC\uD788
+      \uD574\uC694?"
     choice1:
       text: 
       nextDialogueId: 
@@ -188,11 +189,11 @@ MonoBehaviour:
       text: 
       nextDialogueId: 
   - favorLevel: 1
-    dialogueId: B1_2
+    dialogueId: D1_2
     sequence: 1
-    speaker: "\uD55C\uBCC4"
-    text: "\uC751! \uC5D0\uB108\uC9C0\uAC00 \uB118\uCCD0\uC11C \uAC00\uB9CC\uD788
-      \uBABB \uC788\uAC70\uB4E0 \uD5E4\uD5E4~"
+    speaker: "\uB3C4\uD76C"
+    text: "\uADF8\uB7FC! \uC57D\uD55C \uAC70 \uBCF4\uBA74 \uCC38\uC744 \uC218\uAC00
+      \uC5C6\uAC70\uB4E0!"
     choice1:
       text: 
       nextDialogueId: 
@@ -203,25 +204,24 @@ MonoBehaviour:
       text: 
       nextDialogueId: 
   - favorLevel: 1
-    dialogueId: B1_3
+    dialogueId: D1_3
     sequence: 1
-    speaker: "\uD55C\uBCC4"
-    text: "\uC815\uBE44\uC2E4\uC5D0 \uAC19\uC774 \uAC08\uB798?"
+    speaker: "\uB3C4\uD76C"
+    text: "\uD6C8\uB828 \uB354 \uD558\uACE0 \uC2F6\uC5B4?"
     choice1:
-      text: "\uAC00\uACE0 \uC2F6\uC5B4\uC694."
-      nextDialogueId: B1_4
+      text: "\uB354 \uD558\uACE0 \uC2F6\uC5B4\uC694."
+      nextDialogueId: D1_4
     choice2:
-      text: "\uC624\uB298\uC740 \uC880 \uD53C\uACE4\uD574\uC694."
-      nextDialogueId: B1_5
+      text: "\uC624\uB298\uC740 \uC880 \uC26C\uACE0 \uC2F6\uC5B4\uC694."
+      nextDialogueId: D1_5
     choice3:
-      text: "\uD55C\uBCC4 \uCDE8\uBBF8\uAC00 \uBB50\uC608\uC694?"
-      nextDialogueId: B1_6
+      text: "\uB3C4\uD76C\uB791 \uAC19\uC774 \uC6B4\uB3D9\uD560\uAE4C\uC694?"
+      nextDialogueId: D1_6
   - favorLevel: 1
-    dialogueId: B1_4
+    dialogueId: D1_4
     sequence: 1
-    speaker: "\uD55C\uBCC4"
-    text: "\uC57C\uD638! \uADF8\uB7FC \uBC14\uB85C \uAC00\uC790! \uB0B4\uAC00 \uCD5C\uACE0\uC758
-      \uB4DC\uB860 \uBCF4\uC5EC\uC904\uAC8C!"
+    speaker: "\uB3C4\uD76C"
+    text: "\uC88B\uC544! \uADF8 \uAE30\uC138 \uADF8\uB300\uB85C \uACC4\uC18D \uAC00\uC790!"
     choice1:
       text: 
       nextDialogueId: 
@@ -232,11 +232,10 @@ MonoBehaviour:
       text: 
       nextDialogueId: 
   - favorLevel: 1
-    dialogueId: B1_4
+    dialogueId: D1_4
     sequence: 2
-    speaker: "\uD55C\uBCC4"
-    text: "\uD559\uC0DD\uC774\uB791 \uAC19\uC774 \uC815\uBE44\uD558\uBA74 \uC9C4\uC9DC
-      \uC7AC\uBC0C\uC744 \uAC83 \uAC19\uC544~"
+    speaker: "\uB3C4\uD76C"
+    text: "\uD559\uC0DD \uC758\uC678\uB85C \uB048\uAE30 \uC788\uB124?"
     choice1:
       text: 
       nextDialogueId: 
@@ -247,11 +246,10 @@ MonoBehaviour:
       text: 
       nextDialogueId: 
   - favorLevel: 1
-    dialogueId: B1_5
+    dialogueId: D1_5
     sequence: 1
-    speaker: "\uD55C\uBCC4"
-    text: "\uAD1C\uCC2E\uC544! \uD53C\uACE4\uD560 \uB54C\uB294 \uC26C\uB294 \uAC83\uB3C4
-      \uC911\uC694\uD558\uB2C8\uAE4C~"
+    speaker: "\uB3C4\uD76C"
+    text: "\uC5D0\uC774, \uC880 \uB354 \uBC84\uD168! \uC544\uC9C1 \uBA40\uC5C8\uC5B4!"
     choice1:
       text: 
       nextDialogueId: 
@@ -262,11 +260,10 @@ MonoBehaviour:
       text: 
       nextDialogueId: 
   - favorLevel: 1
-    dialogueId: B1_6
-    sequence: 2
-    speaker: "\uD55C\uBCC4"
-    text: "\uAE30\uACC4 \uB9CC\uC9C0\uACE0, \uACE0\uCE58\uACE0, \uAC1C\uC870\uD558\uB294
-      \uAC70! \uCD5C\uACE0\uC57C~"
+    dialogueId: D1_6
+    sequence: 1
+    speaker: "\uB3C4\uD76C"
+    text: "\uB2F9\uC5F0\uD558\uC9C0! \uAC19\uC774 \uD558\uBA74 \uB354 \uC7AC\uBC0C\uC9C0~"
     choice1:
       text: 
       nextDialogueId: 
@@ -277,9 +274,9 @@ MonoBehaviour:
       text: 
       nextDialogueId: 
   - favorLevel: 2
-    dialogueId: B2_1
+    dialogueId: D2_1
     sequence: 1
-    speaker: "\uD55C\uBCC4"
+    speaker: "\uB3C4\uD76C"
     text: "\uD559\uC0DD~"
     choice1:
       text: 
@@ -291,10 +288,10 @@ MonoBehaviour:
       text: 
       nextDialogueId: 
   - favorLevel: 2
-    dialogueId: B2_1
+    dialogueId: D2_1
     sequence: 2
     speaker: "\uD559\uC0DD"
-    text: "\uB124, \uD55C\uBCC4!"
+    text: "\uB124, \uB3C4\uD76C!"
     choice1:
       text: 
       nextDialogueId: 
@@ -305,11 +302,11 @@ MonoBehaviour:
       text: 
       nextDialogueId: 
   - favorLevel: 2
-    dialogueId: B2_2
+    dialogueId: D2_2
     sequence: 1
-    speaker: "\uD55C\uBCC4"
-    text: "\uC640! \uADF8\uB807\uAC8C \uBC1D\uAC8C \uB300\uB2F5\uD574\uC8FC\uB2C8\uAE4C
-      \uB098\uAE4C\uC9C0 \uC2E0\uB098~"
+    speaker: "\uB3C4\uD76C"
+    text: "\uC57C! \uADF8\uB807\uAC8C \uBC1D\uAC8C \uB300\uB2F5\uD558\uBA74 \uB098\uAE4C\uC9C0
+      \uC2E0\uB098\uC796\uC544!"
     choice1:
       text: 
       nextDialogueId: 
@@ -320,24 +317,25 @@ MonoBehaviour:
       text: 
       nextDialogueId: 
   - favorLevel: 2
-    dialogueId: B2_3
+    dialogueId: D2_3
     sequence: 1
-    speaker: "\uD55C\uBCC4"
-    text: "\uD559\uC0DD\uC740 \uC5B4\uB5A4 \uAE30\uACC4\uC5D0 \uAD00\uC2EC \uC788\uC5B4?"
+    speaker: "\uB3C4\uD76C"
+    text: "\uD559\uC0DD\uC774\uB791 \uB300\uB828\uD558\uB294 \uAC70 \uC694\uC998
+      \uC7AC\uBC0C\uC5B4\uC84C\uC5B4."
     choice1:
-      text: "\uB4DC\uB860 \uAC1C\uC870 \uD574\uBCFC\uAE4C\uC694?"
-      nextDialogueId: B2_4
+      text: "\uB300\uB828\uD574\uC694!"
+      nextDialogueId: D2_4
     choice2:
-      text: "\uD55C\uBCC4\uC774 \uB9CC\uB4E0 \uAC70 \uBCF4\uC5EC\uC904\uB798\uC694?"
-      nextDialogueId: B2_5
+      text: "\uB3C4\uD76C\uAC00 \uB9CC\uB4E0 \uD6C8\uB828\uBC95 \uBCF4\uC5EC\uC904\uB798\uC694?"
+      nextDialogueId: D2_5
     choice3:
-      text: "\uAC19\uC774 \uC57C\uAC04 \uC815\uBE44 \uD560\uAE4C\uC694?"
-      nextDialogueId: B2_6
+      text: "\uAC19\uC774 \uB2EC\uB9AC\uAE30 \uD560\uAE4C\uC694?"
+      nextDialogueId: D2_6
   - favorLevel: 2
-    dialogueId: B2_4
+    dialogueId: D2_4
     sequence: 1
-    speaker: "\uD55C\uBCC4"
-    text: "\uC624 \uC88B\uC9C0! \uB0B4\uAC00 \uCD5C\uACE0\uB85C \uD29C\uB2DD\uD574\uC904\uAC8C!"
+    speaker: "\uB3C4\uD76C"
+    text: "\uC624! \uC88B\uC9C0! \uC624\uB298 \uC81C\uB300\uB85C \uBD99\uC5B4\uBCF4\uC790!"
     choice1:
       text: 
       nextDialogueId: 
@@ -348,11 +346,10 @@ MonoBehaviour:
       text: 
       nextDialogueId: 
   - favorLevel: 2
-    dialogueId: B2_4
+    dialogueId: D2_4
     sequence: 2
-    speaker: "\uD55C\uBCC4"
-    text: "\uD559\uC0DD\uC774\uB791 \uAC19\uC774 \uB9CC\uB4E4\uBA74 \uC9C4\uC9DC
-      \uC7AC\uBC0C\uACA0\uB2E4!"
+    speaker: "\uB3C4\uD76C"
+    text: "\uC838\uB3C4 \uC6B8\uC9C0 \uB9C8!"
     choice1:
       text: 
       nextDialogueId: 
@@ -363,11 +360,11 @@ MonoBehaviour:
       text: 
       nextDialogueId: 
   - favorLevel: 2
-    dialogueId: B2_5
+    dialogueId: D2_5
     sequence: 1
-    speaker: "\uD55C\uBCC4"
-    text: "\uB2F9\uC5F0! \uB0B4\uAC00 \uD2B9\uBCC4\uD788 \uB9CC\uB4E0 \uC2A4\uD398\uC15C
-      \uB4DC\uB860 \uBCF4\uC5EC\uC904\uAC8C~"
+    speaker: "\uB3C4\uD76C"
+    text: "\uD2B9\uBCC4\uD788 \uBCF4\uC5EC\uC904\uAC8C. \uB098\uB9CC\uC758 \uC2A4\uD398\uC15C
+      \uB8E8\uD2F4\uC774\uC57C!"
     choice1:
       text: 
       nextDialogueId: 
@@ -378,26 +375,11 @@ MonoBehaviour:
       text: 
       nextDialogueId: 
   - favorLevel: 2
-    dialogueId: B2_6
+    dialogueId: D2_6
     sequence: 1
-    speaker: "\uD55C\uBCC4"
-    text: "\uC57C\uAC04 \uC815\uBE44? \uC88B\uC9C0! \uBC24\uC0C8\uC6CC\uC11C \uB9CC\uB4E4\uC5B4
-      \uBCF4\uC790!"
-    choice1:
-      text: 
-      nextDialogueId: 
-    choice2:
-      text: 
-      nextDialogueId: 
-    choice3:
-      text: 
-      nextDialogueId: 
-  - favorLevel: 2
-    dialogueId: B2_6
-    sequence: 2
-    speaker: "\uD55C\uBCC4"
-    text: "\uD559\uC0DD\uC774\uB791 \uC788\uC73C\uBA74 \uC2DC\uAC04 \uAC00\uB294
-      \uC904 \uBAA8\uB974\uACA0\uC5B4!"
+    speaker: "\uB3C4\uD76C"
+    text: "\uB2EC\uB9AC\uAE30? \uC88B\uC9C0! \uB204\uAC00 \uBA3C\uC800 \uC9C0\uCE58\uB098
+      \uD574\uBCF4\uC790!"
     choice1:
       text: 
       nextDialogueId: 
@@ -408,11 +390,10 @@ MonoBehaviour:
       text: 
       nextDialogueId: 
   - favorLevel: 3
-    dialogueId: B3_1
+    dialogueId: D3_1
     sequence: 1
-    speaker: "\uD55C\uBCC4"
-    text: "\uB610 \uC815\uBE44\uC2E4 \uC654\uB124? \uD5E4\uD5E4, \uD559\uC0DD \uC9C4\uC9DC
-      \uC5F4\uC2EC\uC774\uC57C!"
+    speaker: "\uB3C4\uD76C"
+    text: "\uC57C, \uD559\uC0DD! \uB610 \uCC3E\uC544\uC654\uB124? \uC9C4\uC9DC \uB048\uC9C8\uAE30\uB2E4?"
     choice1:
       text: 
       nextDialogueId: 
@@ -423,10 +404,10 @@ MonoBehaviour:
       text: 
       nextDialogueId: 
   - favorLevel: 3
-    dialogueId: B3_1
+    dialogueId: D3_1
     sequence: 2
     speaker: "\uD559\uC0DD"
-    text: "\uD55C\uBCC4\uC774 \uBCF4\uACE0 \uC2F6\uC5B4\uC11C\uC694~"
+    text: "\uB3C4\uD76C\uAC00 \uBCF4\uACE0 \uC2F6\uC5B4\uC11C\uC694~"
     choice1:
       text: 
       nextDialogueId: 
@@ -437,11 +418,11 @@ MonoBehaviour:
       text: 
       nextDialogueId: 
   - favorLevel: 3
-    dialogueId: B3_2
+    dialogueId: D3_2
     sequence: 1
-    speaker: "\uD55C\uBCC4"
-    text: "\uC5D0? \uAC11\uC790\uAE30 \uADF8\uB807\uAC8C \uB9D0\uD558\uBA74 \uB098\uB3C4
-      \uBD80\uB044\uB7EC\uC6CC\uC9C0\uC796\uC544!"
+    speaker: "\uB3C4\uD76C"
+    text: "...! \uAC11\uC790\uAE30 \uADF8\uB7F0 \uB9D0 \uD558\uBA74 \uC5B4\uB5BB\uAC8C
+      \uD574!"
     choice1:
       text: 
       nextDialogueId: 
@@ -452,25 +433,24 @@ MonoBehaviour:
       text: 
       nextDialogueId: 
   - favorLevel: 3
-    dialogueId: B3_3
+    dialogueId: D3_3
     sequence: 1
-    speaker: "\uD55C\uBCC4"
+    speaker: "\uB3C4\uD76C"
     text: "\uC624\uB298\uC740 \uC5BC\uB9C8\uB098 \uAC19\uC774 \uC788\uC744 \uAC70\uC57C?"
     choice1:
       text: "\uC624\uB798 \uC788\uACE0 \uC2F6\uC5B4\uC694."
-      nextDialogueId: B3_4
+      nextDialogueId: D3_4
     choice2:
       text: "\uC870\uAE08\uB9CC \uC788\uB2E4 \uAC08\uAC8C\uC694."
-      nextDialogueId: B3_5
+      nextDialogueId: D3_5
     choice3:
-      text: "\uD55C\uBCC4\uC774\uB791 \uB180\uACE0 \uC2F6\uC5B4\uC694."
-      nextDialogueId: B3_6
+      text: "\uB3C4\uD76C\uB791 \uB180\uACE0 \uC2F6\uC5B4\uC694."
+      nextDialogueId: D3_6
   - favorLevel: 3
-    dialogueId: B3_4
+    dialogueId: D3_4
     sequence: 1
-    speaker: "\uD55C\uBCC4"
-    text: "\uC57C\uD638! \uADF8\uB7FC \uC624\uB298 \uBC24\uC0C8\uC6CC\uB3C4 \uB3FC?
-      \uB18D\uB2F4\uC774\uC57C~ \uADF8\uB798\uB3C4 2\uC2DC\uAC04\uC740 OK!"
+    speaker: "\uB3C4\uD76C"
+    text: "\uD06C... \uADF8\uB798, 1\uC2DC\uAC04\uAE4C\uC9C0\uB294 \uD5C8\uB77D\uD574\uC904\uAC8C!"
     choice1:
       text: 
       nextDialogueId: 
@@ -481,11 +461,10 @@ MonoBehaviour:
       text: 
       nextDialogueId: 
   - favorLevel: 3
-    dialogueId: B3_4
+    dialogueId: D3_4
     sequence: 2
-    speaker: "\uD55C\uBCC4"
-    text: "\uD559\uC0DD\uC774\uB791 \uC788\uC73C\uBA74 \uC2DC\uAC04 \uC5C4\uCCAD
-      \uBE68\uB9AC \uAC00~"
+    speaker: "\uB3C4\uD76C"
+    text: "\uB108\uB791 \uC788\uC73C\uBA74 \uC2DC\uAC04 \uAC00\uB294 \uC904 \uBAA8\uB974\uACA0\uB124."
     choice1:
       text: 
       nextDialogueId: 
@@ -496,11 +475,11 @@ MonoBehaviour:
       text: 
       nextDialogueId: 
   - favorLevel: 3
-    dialogueId: B3_5
+    dialogueId: D3_5
     sequence: 1
-    speaker: "\uD55C\uBCC4"
-    text: "\uB098\uB3C4 \uD559\uC0DD\uC774\uB791 \uAC19\uC774 \uC788\uC73C\uBA74
-      \uAE30\uBD84\uC774 200%\uC57C!"
+    speaker: "\uB3C4\uD76C"
+    text: "\uD5E4\uD5E4, \uD559\uC0DD \uC9C4\uC9DC \uB098 \uC88B\uC544\uD558\uB294
+      \uAC70\uC9C0? \uC194\uC9C1\uD788 \uB9D0\uD574\uBD10!"
     choice1:
       text: 
       nextDialogueId: 
@@ -511,11 +490,10 @@ MonoBehaviour:
       text: 
       nextDialogueId: 
   - favorLevel: 3
-    dialogueId: B3_6
+    dialogueId: D3_6
     sequence: 1
-    speaker: "\uD55C\uBCC4"
-    text: "\uD5E4\uD5E4, \uC124\uB9C8 \uB098 \uC88B\uC544\uD558\uB294 \uAC70\uC57C?
-      \uC194\uC9C1\uD788 \uB9D0\uD574\uBD10~"
+    speaker: "\uB3C4\uD76C"
+    text: "\uCE6D\uCC2C\uD558\uC9C0 \uB9C8! ...\uBD80\uB044\uB7FD\uAC8C\uC2DC\uB9AC."
     choice1:
       text: 
       nextDialogueId: 
@@ -526,11 +504,11 @@ MonoBehaviour:
       text: 
       nextDialogueId: 
   - favorLevel: 4
-    dialogueId: B4_1
+    dialogueId: D4_1
     sequence: 1
-    speaker: "\uD55C\uBCC4"
-    text: "\uD559\uC0DD... \uC694\uC998 \uB108\uB791 \uAC19\uC774 \uC788\uC73C\uBA74
-      \uC2EC\uC7A5 \uBC15\uB3D9\uC218\uAC00 \uC774\uC0C1\uD574\uC838!"
+    speaker: "\uB3C4\uD76C"
+    text: "\uD559\uC0DD... \uB108\uB791 \uAC19\uC774 \uC788\uC73C\uBA74 \uC774\uC0C1\uD558\uAC8C
+      \uB354 \uD798\uB098."
     choice1:
       text: 
       nextDialogueId: 
@@ -541,10 +519,10 @@ MonoBehaviour:
       text: 
       nextDialogueId: 
   - favorLevel: 4
-    dialogueId: B4_1
+    dialogueId: D4_1
     sequence: 2
     speaker: "\uD559\uC0DD"
-    text: "\uC800\uB3C4 \uD55C\uBCC4 \uC0DD\uAC01 \uB9CE\uC774 \uD574\uC694!"
+    text: "\uC800\uB3C4 \uB3C4\uD76C \uC0DD\uAC01 \uB9CE\uC774 \uD574\uC694."
     choice1:
       text: 
       nextDialogueId: 
@@ -555,11 +533,11 @@ MonoBehaviour:
       text: 
       nextDialogueId: 
   - favorLevel: 4
-    dialogueId: B4_2
+    dialogueId: D4_2
     sequence: 1
-    speaker: "\uD55C\uBCC4"
-    text: "\uC9C4\uC9DC? \uB098\uB3C4 \uD559\uC0DD \uB54C\uBB38\uC5D0 \uC791\uC5C5\uD558\uB2E4\uAC00
-      \uC790\uAFB8 \uBA4D\uB54C\uB824..."
+    speaker: "\uB3C4\uD76C"
+    text: "\uC57C! \uADF8\uB807\uAC8C \uC9C1\uAD6C\uB85C \uB9D0\uD558\uBA74 \uB098
+      \uC5B4\uB5BB\uAC8C \uD558\uB77C\uACE0!"
     choice1:
       text: 
       nextDialogueId: 
@@ -570,25 +548,25 @@ MonoBehaviour:
       text: 
       nextDialogueId: 
   - favorLevel: 4
-    dialogueId: B4_3
+    dialogueId: D4_3
     sequence: 1
-    speaker: "\uD55C\uBCC4"
-    text: "\uC774\uAC70... \uADF8\uB0E5 \uD638\uAC10\uC774 \uC544\uB2CC \uAC83 \uAC19\uC740\uB370?"
+    speaker: "\uB3C4\uD76C"
+    text: "\uC774 \uAC10\uC815... \uADF8\uB0E5 \uD638\uAC10\uC774 \uC544\uB2CC \uAC83
+      \uAC19\uC740\uB370?"
     choice1:
       text: "\uB354 \uAC00\uAE4C\uC6CC\uC9C0\uACE0 \uC2F6\uC5B4\uC694."
-      nextDialogueId: B4_4
+      nextDialogueId: D4_4
     choice2:
-      text: "\uC800\uB3C4 \uD55C\uBCC4 \uC88B\uC544\uD574\uC694."
-      nextDialogueId: B4_5
+      text: "\uC800\uB3C4 \uB3C4\uD76C \uC88B\uC544\uD574\uC694."
+      nextDialogueId: D4_5
     choice3:
       text: "\uCC9C\uCC9C\uD788 \uAC00\uC694."
-      nextDialogueId: B4_6
+      nextDialogueId: D4_6
   - favorLevel: 4
-    dialogueId: B4_4
+    dialogueId: D4_4
     sequence: 1
-    speaker: "\uD55C\uBCC4"
-    text: "\uB098\uB3C4! \uD559\uC0DD\uC774\uB791 \uB354 \uB9CE\uC774 \uAC19\uC774
-      \uC788\uACE0 \uC2F6\uC5B4~"
+    speaker: "\uB3C4\uD76C"
+    text: "...\uB098\uB3C4 \uD559\uC0DD \uC88B\uC544\uD55C\uB2E4. \uC9C4\uC9DC\uC57C."
     choice1:
       text: 
       nextDialogueId: 
@@ -599,11 +577,10 @@ MonoBehaviour:
       text: 
       nextDialogueId: 
   - favorLevel: 4
-    dialogueId: B4_4
+    dialogueId: D4_4
     sequence: 2
-    speaker: "\uD55C\uBCC4"
-    text: "\uC774\uB7F0 \uB9D0 \uD558\uB294 \uB0B4\uAC00 \uC2E0\uAE30\uD558\uB124
-      \uD5E4\uD5E4~"
+    speaker: "\uB3C4\uD76C"
+    text: "\uC774\uB7F0 \uB9D0 \uD558\uB294 \uB0B4\uAC00 \uC6C3\uAE30\uC9C0?"
     choice1:
       text: 
       nextDialogueId: 
@@ -614,11 +591,10 @@ MonoBehaviour:
       text: 
       nextDialogueId: 
   - favorLevel: 4
-    dialogueId: B4_5
+    dialogueId: D4_5
     sequence: 1
-    speaker: "\uD55C\uBCC4"
-    text: "\uACE0\uB9C8\uC6CC... \uD559\uC0DD\uC740 \uC9C4\uC9DC \uCC29\uD558\uACE0
-      \uBA4B\uC838!"
+    speaker: "\uB3C4\uD76C"
+    text: "\uADF8\uB798... \uCC9C\uCC9C\uD788 \uAC00\uBCF4\uC790."
     choice1:
       text: 
       nextDialogueId: 
@@ -629,11 +605,10 @@ MonoBehaviour:
       text: 
       nextDialogueId: 
   - favorLevel: 4
-    dialogueId: B4_5
+    dialogueId: D4_5
     sequence: 2
-    speaker: "\uD55C\uBCC4"
-    text: "\uD559\uC0DD\uC774\uB791 \uC788\uC73C\uBA74 \uAE30\uBD84\uC774 \uB108\uBB34
-      \uC88B\uC544\uC11C \uC791\uC5C5 \uD6A8\uC728\uB3C4 \uC62C\uB77C!"
+    speaker: "\uB3C4\uD76C"
+    text: "\uB108 \uB54C\uBB38\uC5D0 \uC9D1\uC911\uC774 \uC548 \uB3FC. \uCC45\uC784\uC838!"
     choice1:
       text: 
       nextDialogueId: 
@@ -644,10 +619,11 @@ MonoBehaviour:
       text: 
       nextDialogueId: 
   - favorLevel: 4
-    dialogueId: B4_6
+    dialogueId: D4_6
     sequence: 1
-    speaker: "\uD55C\uBCC4"
-    text: "...\uC751! \uC88B\uC544, \uCC9C\uCC9C\uD788 \uAC00\uBCF4\uC790~"
+    speaker: "\uB3C4\uD76C"
+    text: "\uACE0\uB9C8\uC6CC... \uD559\uC0DD\uC740 \uC0DD\uAC01\uBCF4\uB2E4 \uAD1C\uCC2E\uC740
+      \uB140\uC11D\uC774\uB124."
     choice1:
       text: 
       nextDialogueId: 
@@ -658,11 +634,11 @@ MonoBehaviour:
       text: 
       nextDialogueId: 
   - favorLevel: 5
-    dialogueId: B5_1
+    dialogueId: D5_1
     sequence: 1
-    speaker: "\uD55C\uBCC4"
+    speaker: "\uB3C4\uD76C"
     text: "\uD559\uC0DD... \uC774\uC81C\uB294 \uADF8\uB0E5 \uB108\uB77C\uACE0 \uBD88\uB7EC\uB3C4
-      \uB420\uAE4C?"
+      \uB418\uB0D0?"
     choice1:
       text: 
       nextDialogueId: 
@@ -673,10 +649,10 @@ MonoBehaviour:
       text: 
       nextDialogueId: 
   - favorLevel: 5
-    dialogueId: B5_1
+    dialogueId: D5_1
     sequence: 2
     speaker: "\uD559\uC0DD"
-    text: "\uB2F9\uC5F0\uD558\uC9C0!"
+    text: "\uB2F9\uC5F0\uD558\uC9C0."
     choice1:
       text: 
       nextDialogueId: 
@@ -687,10 +663,10 @@ MonoBehaviour:
       text: 
       nextDialogueId: 
   - favorLevel: 5
-    dialogueId: B5_2
+    dialogueId: D5_2
     sequence: 1
-    speaker: "\uD55C\uBCC4"
-    text: "\uC640... \uACE0\uB9C8\uC6CC! \uC2EC\uC7A5 \uD130\uC9C8 \uAC83 \uAC19\uC544~"
+    speaker: "\uB3C4\uD76C"
+    text: "...\uACE0\uB9C8\uC6CC."
     choice1:
       text: 
       nextDialogueId: 
@@ -701,25 +677,25 @@ MonoBehaviour:
       text: 
       nextDialogueId: 
   - favorLevel: 5
-    dialogueId: B5_3
+    dialogueId: D5_3
     sequence: 1
-    speaker: "\uD55C\uBCC4"
-    text: "\uC0AC\uC2E4 \uB108\uB294 \uB098\uD55C\uD14C \uC815\uB9D0 \uD2B9\uBCC4\uD55C
+    speaker: "\uB3C4\uD76C"
+    text: "\uC0AC\uC2E4 \uB108\uB294 \uB098\uD55C\uD14C \uC81C\uC77C \uC18C\uC911\uD55C
       \uC0AC\uB78C\uC774 \uB410\uC5B4."
     choice1:
       text: "\uACE0\uBC31\uD560\uAC8C\uC694."
-      nextDialogueId: B5_4
+      nextDialogueId: D5_4
     choice2:
       text: "\uB098\uB3C4 \uC0AC\uB791\uD574."
-      nextDialogueId: B5_5
+      nextDialogueId: D5_5
     choice3:
-      text: "\uD55C\uBCC4\uD55C\uD14C \uB098\uB294 \uC5B4\uB5A4 \uC874\uC7AC\uC57C?"
-      nextDialogueId: B5_6
+      text: "\uB3C4\uD76C\uD55C\uD14C \uB098\uB294 \uC5B4\uB5A4 \uC874\uC7AC\uC57C?"
+      nextDialogueId: D5_6
   - favorLevel: 5
-    dialogueId: B5_4
+    dialogueId: D5_4
     sequence: 1
-    speaker: "\uD55C\uBCC4"
-    text: "\uB098\uB3C4 \uB108 \uC0AC\uB791\uD574! \uC9C4\uC9DC \uC9C4\uC9DC \uC88B\uC544\uD574!"
+    speaker: "\uB3C4\uD76C"
+    text: "...\uB098\uB3C4 \uC0AC\uB791\uD574. \uC774 \uBC14\uBCF4."
     choice1:
       text: 
       nextDialogueId: 
@@ -730,10 +706,10 @@ MonoBehaviour:
       text: 
       nextDialogueId: 
   - favorLevel: 5
-    dialogueId: B5_4
+    dialogueId: D5_4
     sequence: 2
-    speaker: "\uD55C\uBCC4"
-    text: "\uAE30\uACC4\uBCF4\uB2E4 \uB124\uAC00 \uD6E8\uC52C \uB354 \uC18C\uC911\uD574\uC84C\uC5B4."
+    speaker: "\uB3C4\uD76C"
+    text: "\uC6B4\uB3D9\uBCF4\uB2E4 \uB124\uAC00 \uB354 \uC911\uC694\uD574\uC84C\uC5B4."
     choice1:
       text: 
       nextDialogueId: 
@@ -743,12 +719,13 @@ MonoBehaviour:
     choice3:
       text: 
       nextDialogueId: 
+    nextId: D5_7
   - favorLevel: 5
-    dialogueId: B5_5
+    dialogueId: D5_5
     sequence: 1
-    speaker: "\uD55C\uBCC4"
-    text: "\uB108\uB294... \uB0B4 \uCD5C\uACE0\uC758 \uD30C\uD2B8\uB108\uC774\uC790,
-      \uC81C\uC77C \uC88B\uC544\uD558\uB294 \uC0AC\uB78C\uC774\uC57C"
+    speaker: "\uB3C4\uD76C"
+    text: "\uB108\uB294... \uB0B4 \uCD5C\uACE0\uC758 \uB77C\uC774\uBC8C\uC774\uC790,
+      \uC81C\uC77C \uC88B\uC544\uD558\uB294 \uC0AC\uB78C\uC774\uC57C."
     choice1:
       text: 
       nextDialogueId: 
@@ -759,10 +736,10 @@ MonoBehaviour:
       text: 
       nextDialogueId: 
   - favorLevel: 5
-    dialogueId: B5_5
+    dialogueId: D5_5
     sequence: 2
-    speaker: "\uD55C\uBCC4"
-    text: "\uD56D\uC0C1 \uB124 \uACC1\uC5D0 \uC788\uACE0 \uC2F6\uC5B4!"
+    speaker: "\uB3C4\uD76C"
+    text: "\uD56D\uC0C1 \uB124 \uC606\uC5D0 \uC788\uACE0 \uC2F6\uB2E4."
     choice1:
       text: 
       nextDialogueId: 
@@ -772,12 +749,13 @@ MonoBehaviour:
     choice3:
       text: 
       nextDialogueId: 
+    nextId: D5_7
   - favorLevel: 5
-    dialogueId: B5_6
+    dialogueId: D5_6
     sequence: 1
-    speaker: "\uD55C\uBCC4"
-    text: "\uD589\uBCF5\uD574... \uB108\uB791 \uAC19\uC774 \uC788\uC73C\uBA74 \uB9E4\uC77C\uC774
-      \uC990\uAC70\uC6CC!"
+    speaker: "\uB3C4\uD76C"
+    text: "\uD589\uBCF5\uD574... \uB108\uB791 \uC788\uC73C\uBA74 \uB9E4\uC77C\uC774
+      \uC990\uAC70\uC6CC."
     choice1:
       text: 
       nextDialogueId: 
@@ -787,11 +765,12 @@ MonoBehaviour:
     choice3:
       text: 
       nextDialogueId: 
+    nextId: D5_7
   - favorLevel: 5
-    dialogueId: B5_7
+    dialogueId: D5_7
     sequence: 1
-    speaker: "\uD55C\uBCC4"
-    text: "\uC0AC\uB791\uD574, \uD559\uC0DD!"
+    speaker: "\uB3C4\uD76C"
+    text: "\uC0AC\uB791\uD574, \uD559\uC0DD."
     choice1:
       text: 
       nextDialogueId: 
@@ -802,11 +781,11 @@ MonoBehaviour:
       text: 
       nextDialogueId: 
   - favorLevel: 5
-    dialogueId: B5_7
+    dialogueId: D5_7
     sequence: 2
-    speaker: "\uD55C\uBCC4"
-    text: "\uC774\uC81C\uBD80\uD130 \uC6B0\uB9AC \uB458\uC774\uC11C \uCD5C\uACE0\uC758
-      \uAE30\uACC4\uB97C \uB9CC\uB4E4\uC5B4 \uBCF4\uC790!"
+    speaker: "\uB3C4\uD76C"
+    text: "\uC774\uC81C \uB3C4\uB9DD\uAC00\uC9C0 \uB9C8. \uD3C9\uC0DD \uBD99\uC7A1\uACE0
+      \uC788\uC744 \uD14C\uB2C8\uAE4C!"
     choice1:
       text: 
       nextDialogueId: 

@@ -91,7 +91,7 @@ public class RoomPlayerSlotUI : MonoBehaviour, IPointerClickHandler
         if (image != null)
         {
             image.gameObject.SetActive(true);
-            Sprite icon = Resources.Load<Sprite>($"PlayerIcon/{Mathf.Clamp(data.playerIconId, 0, 2)}");
+            Sprite icon = ProfileArt.Icon(Mathf.Clamp(data.playerIconId, 0, 3));
             if (icon == null) icon = Resources.Load<Sprite>("PlayerIcon/0");
             image.sprite = icon;
             image.enabled = icon != null;

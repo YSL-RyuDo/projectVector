@@ -7,33 +7,98 @@ public class DialogueData : ScriptableObject
 {
     public List<DialogueEntry> entries = new List<DialogueEntry>();
 
-    /// Æ¯Á¤ È£°¨µµ ·¹º§ÀÇ ¸ğµç ´ëÈ­ ID ¸ñ·Ï (Áßº¹ Á¦°Å, Á¤·Ä)
-    public List<string> GetDialogueIds(int favorLevel)
+    private DialogueGraph graph;
+    public DialogueGraph Graph => graph ??= new DialogueGraph(entries);
+
+    private void OnValidate() => graph = null;
+    private void OnEnable() => graph = null;
+
+    public void ReplaceEntries(List<DialogueEntry> imported)
     {
-        var ids = new List<string>();
-        foreach (var e in entries)
-        {
-            if (e.favorLevel == favorLevel && !ids.Contains(e.dialogueId))
-                ids.Add(e.dialogueId);
-        }
-        ids.Sort();
-        return ids;
+        entries = imported;
+        graph = null;
     }
 
-    /// Æ¯Á¤ DialogueIDÀÇ ÁÙ ¸ñ·Ï (sequence ¼ø Á¤·Ä)
-    public List<DialogueEntry> GetLines(string dialogueId)
-    {
-        var list = entries.FindAll(e => e.dialogueId == dialogueId);
-        list.Sort((a, b) => a.sequence.CompareTo(b.sequence));
-        return list;
-    }
-
-    /// ÇØ´ç DialogueIDÀÇ È£°¨µµ ·¹º§
+    // ê¸°ì¡´ í˜¸ì¶œìê°€ ëª©ë¡ì„ ìˆ˜ì •í•´ë„ ìºì‹œì—ëŠ” ì˜í–¥ì„ ì£¼ì§€ ì•ŠëŠ”ë‹¤.
+    public List<string> GetDialogueIds(int favorLevel) => new List<string>(Graph.Ids(favorLevel));
+    public List<DialogueEntry> GetLines(string dialogueId) => new List<DialogueEntry>(Graph.Lines(dialogueId));
     public int GetFavorLevel(string dialogueId)
     {
-        var e = entries.Find(x => x.dialogueId == dialogueId);
-        return e != null ? e.favorLevel : 0;
+        var lines = Graph.Lines(dialogueId);
+        return lines.Count == 0 ? 0 : lines[0].favorLevel;
     }
+}
+
+// ì„í¬íŠ¸ ê²€ì¦ê³¼ ì‹¤ì œ ì¬ìƒì—ì„œ ê°™ì€ ìˆœì„œì™€ ë¶„ê¸° ê·œì¹™ì„ ì‚¬ìš©í•œë‹¤.
+public sealed class DialogueGraph
+{
+    public const string End = "END";
+    private readonly Dictionary<int, List<string>> levels = new Dictionary<int, List<string>>();
+    private readonly Dictionary<string, List<DialogueEntry>> blocks = new Dictionary<string, List<DialogueEntry>>();
+    private readonly Dictionary<string, string> next = new Dictionary<string, string>();
+
+    public DialogueGraph(IEnumerable<DialogueEntry> entries)
+    {
+        var branches = new HashSet<string>();
+        foreach (var line in entries)
+        {
+            if (line == null || string.IsNullOrEmpty(line.dialogueId)) continue;
+            if (!blocks.TryGetValue(line.dialogueId, out var lines))
+            {
+                blocks.Add(line.dialogueId, lines = new List<DialogueEntry>());
+                if (!levels.TryGetValue(line.favorLevel, out var ids))
+                    levels.Add(line.favorLevel, ids = new List<string>());
+                ids.Add(line.dialogueId);
+            }
+            lines.Add(line);
+            foreach (var choice in line.Choices())
+                branches.Add(choice.nextDialogueId);
+        }
+
+        foreach (var ids in levels.Values)
+        {
+            ids.Sort(CompareIds);
+            for (int i = 0; i < ids.Count; i++)
+            {
+                string id = ids[i];
+                var lines = blocks[id];
+                lines.Sort((a, b) => a.sequence.CompareTo(b.sequence));
+                var last = lines[lines.Count - 1];
+                if (last.HasChoices) continue;
+
+                // ê¸°ì¡´ 11ì—´ CSVëŠ” ì¼ë°˜ ë¸”ë¡ë§Œ ìˆœì°¨ ì§„í–‰í•˜ê³  ì„ íƒ ê²°ê³¼ì—ì„œ ëë‚œë‹¤.
+                string target = last.nextId;
+                if (string.IsNullOrEmpty(target) && !branches.Contains(id) && i + 1 < ids.Count)
+                    target = ids[i + 1];
+                if (!string.IsNullOrEmpty(target) && target != End)
+                    next.Add(id, target);
+            }
+        }
+    }
+
+    private static int CompareIds(string a, string b)
+    {
+        int ax = a.LastIndexOf('_'), bx = b.LastIndexOf('_');
+        if ((ax < 0) != (bx < 0)) return ax < 0 ? -1 : 1;
+        if (ax >= 0)
+        {
+            int prefix = string.CompareOrdinal(a.Substring(0, ax), b.Substring(0, bx));
+            if (prefix != 0) return prefix;
+            bool an = int.TryParse(a.Substring(ax + 1), out int ai);
+            bool bn = int.TryParse(b.Substring(bx + 1), out int bi);
+            if (an != bn) return an ? -1 : 1;
+            if (an && ai != bi) return ai.CompareTo(bi);
+        }
+        return string.CompareOrdinal(a, b);
+    }
+
+    public IReadOnlyList<string> Ids(int level) =>
+        levels.TryGetValue(level, out var ids) ? ids : Array.Empty<string>();
+
+    public IReadOnlyList<DialogueEntry> Lines(string id) =>
+        id != null && blocks.TryGetValue(id, out var lines) ? lines : Array.Empty<DialogueEntry>();
+
+    public string Next(string id) => next.TryGetValue(id, out var target) ? target : null;
 }
 
 [Serializable]
@@ -47,11 +112,24 @@ public class DialogueEntry
     public DialogueChoice choice1;
     public DialogueChoice choice2;
     public DialogueChoice choice3;
+    public string nextId;
 
-    public bool HasChoices =>
-        (choice1 != null && !string.IsNullOrEmpty(choice1.text)) ||
-        (choice2 != null && !string.IsNullOrEmpty(choice2.text)) ||
-        (choice3 != null && !string.IsNullOrEmpty(choice3.text));
+    public bool HasChoices => Valid(choice1) || Valid(choice2) || Valid(choice3);
+    private static bool Valid(DialogueChoice choice) => !string.IsNullOrEmpty(choice?.text);
+
+    public IEnumerable<DialogueChoice> Choices()
+    {
+        if (Valid(choice1)) yield return choice1;
+        if (Valid(choice2)) yield return choice2;
+        if (Valid(choice3)) yield return choice3;
+    }
+
+    public DialogueChoice FindChoice(string target)
+    {
+        foreach (var choice in Choices())
+            if (choice.nextDialogueId == target) return choice;
+        return null;
+    }
 }
 
 [Serializable]

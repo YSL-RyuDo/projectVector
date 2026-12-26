@@ -103,6 +103,8 @@ public sealed class VectorSettingsPanel : MonoBehaviour
             StorePanelUI.Instance.Close();
             return;
         }
+        if (LobbyManager.Instance && LobbyManager.Instance.HandleBack()) return;
+
         OpenFromEscape();
     }
     void LateUpdate(){if(IsOpen){Cursor.lockState=CursorLockMode.None;Cursor.visible=true;}}

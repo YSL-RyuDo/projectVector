@@ -27,9 +27,11 @@ public sealed class CareerRankPresentation : MonoBehaviour
     void Awake() => Bind();
     void OnEnable() { Bind(); PlayIntro(); }
     void OnDisable() { StopAllCoroutines(); CloseOverlays(); SetReveal(1); }
-    void Update()
+    public bool HandleBack()
     {
-        if (Input.GetKeyDown(KeyCode.Escape)) CloseOverlays();
+        if (!(rankGuide && rankGuide.activeInHierarchy) && !(seasonGuide && seasonGuide.activeInHierarchy)) return false;
+        CloseOverlays();
+        return true;
     }
 
     public void Bind()

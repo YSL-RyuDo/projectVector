@@ -41,7 +41,6 @@ public class VectorEventPass : MonoBehaviour
     private void OnEnable(){ ready=false; pending=false;page=questGroup=0;if(experience!=null)experience.text="";levelLabel.text="Lv.— / 30";progressBar.value=0; ShowRewards(); Refresh(); Send(0,0); }
     private void Update()
     {
-        if(Input.GetKeyDown(KeyCode.Escape)){ Close(); return; }
         if(pending && Time.unscaledTime-sentAt>8){ pending=false; ready=false; statusLabel.text="응답을 받지 못했습니다. 새로고침해 주세요."; Refresh(); }
         if(ready && !pending && Time.unscaledTime-refreshedAt>30) Send(0,0);
     }

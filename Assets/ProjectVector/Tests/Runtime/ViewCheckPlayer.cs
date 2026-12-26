@@ -1224,10 +1224,12 @@ public sealed class ViewCheckPlayer : MonoBehaviour
                 var art = Get<Image>(owner,"preview2DImage").sprite;
                 foreach(int style in new[]{2,3,4,1})
                 {
-                Click(wardrobe.colors[style-1]);
+                Require(!wardrobe.choices.activeSelf, "No duplicate wardrobe");
+                if (style == 2) owner.ClickPresetButton();
+                Click(Get<Button[]>(wardrobe.selection,"skinButtons")[style]);
                 yield return new WaitForSecondsRealtime(.25f);
                 yield return new WaitForEndOfFrame();
-                Require(wardrobe.ChangedSlots>0 && !wardrobe.apply.interactable,"Preview only "+h);
+                Require(wardrobe.ChangedSlots>0 && !wardrobe.presetApply.interactable,"Preview only "+h);
                 Shot("Outfit"+h+"-"+style);
                 var afterColor = SampleModel();
                 int diff = 0;
@@ -1239,18 +1241,21 @@ public sealed class ViewCheckPlayer : MonoBehaviour
                 Debug.Log("VIEWS recolored pixels "+h+" "+diff);
                 Require(diff>500,"Visible recolor "+h+"-"+style);
                 }
+                owner.OnPresetBackButton();
                 owner.ToggleDimensionView();
                 Require(!wardrobe.choices.activeInHierarchy && Get<Image>(owner,"preview2DImage").sprite==art,"Keep artwork");
                 owner.ToggleDimensionView();
             }
             Costume("allOwned",new byte[]{0,255,0,0,0,0,255,0});
-            Require(wardrobe.apply.interactable,"Acquisition refresh");
-            Click(wardrobe.apply);
-            Require(!wardrobe.apply.interactable,"Pending equip");
+            Require(wardrobe.presetApply.interactable,"Acquisition refresh");
+            owner.ClickPresetButton();
+            Click(wardrobe.presetApply);
+            owner.OnPresetBackButton();
+            Require(!wardrobe.presetApply.interactable,"Pending equip");
             Costume("equipped",new byte[]{0,15,8,2,3,0});
             Costume("restart",new byte[]{0,15,8,0,0,0});
             owner.SelectCharacter(3);
-            Require(!wardrobe.apply.interactable && wardrobe.applyText.text=="장착 중","Equip refresh");
+            Require(!wardrobe.presetApply.interactable && wardrobe.presetApplyText.text=="장착 중","Equip refresh");
             yield return new WaitForSecondsRealtime(.35f);
             yield return new WaitForEndOfFrame();
             Shot("Wardrobe");
@@ -1268,7 +1273,7 @@ public sealed class ViewCheckPlayer : MonoBehaviour
             Require(wardrobe.presetApply.interactable,"Restore default");
             Click(wardrobe.presetApply);
             Costume("restored",new byte[]{0,15,0,1,3,0});
-            Require(!wardrobe.apply.interactable && wardrobe.selection.SelectedIndex==0,"Default synced");
+            Require(!wardrobe.presetApply.interactable && wardrobe.selection.SelectedIndex==0,"Default synced");
             owner.OnPresetBackButton();
             lobby.Navigation.SelectLobbyMainMenu(LobbyMainMenu.Career);
             yield return null;
@@ -1757,13 +1762,26 @@ public sealed class ViewCheckPlayer : MonoBehaviour
             Require(arm,"Arm rig "+identity.CharacterId);
             var sleeves=arm.GetComponentsInChildren<SkinnedMeshRenderer>(true).Where(x=>x.name=="Arm1"||x.name=="Arm2").ToArray();
             Require(sleeves.Length>=2,"Sleeve count "+identity.CharacterId);
-            foreach(var sleeve in sleeves)
+            int equipped = ready[699+(int)identity.PlayerId-1];
+            void CheckArms(int style)
             {
-                var block=new MaterialPropertyBlock();
-                sleeve.GetPropertyBlock(block,0);
-                bool tinted = block.GetTexture("_BaseMap") is RenderTexture;
-                Require(tinted==(identity.CharacterId==1),"Controller sleeves only "+identity.CharacterId);
+                var block = new MaterialPropertyBlock();
+                foreach(var sleeve in sleeves)
+                {
+                    sleeve.GetPropertyBlock(block,0);
+                    var texture = block.GetTexture("_BaseMap");
+                    Require(style == 0 ? texture == sleeve.sharedMaterial.GetTexture("_BaseMap")
+                        : texture is RenderTexture rt && rt.name.EndsWith("_"+OutfitPalette.Names[OutfitPalette.Index(identity.CharacterId,style)]),
+                        $"Arm dye {identity.CharacterId}/{style} {sleeve.name}");
+                }
             }
+            CheckArms(equipped);
+            for(int style=0;style<=4;style++)
+            {
+                OutfitPalette.Apply(identity.gameObject,identity.CharacterId,style);
+                CheckArms(style);
+            }
+            OutfitPalette.Apply(identity.gameObject,identity.CharacterId,equipped);
         }
         foreach (int style in new[]{1,2,3,4,0})
         {

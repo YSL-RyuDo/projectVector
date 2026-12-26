@@ -4,43 +4,35 @@ using TMPro;
 using UnityEngine;
 using UnityEngine.UI;
 
-/// <summary>
-/// Ä«Ä«¿ÀÅå ½ºÅ¸ÀÏ ´ëÈ­ ½Ã½ºÅÛ
-///
-/// 1. ·Îºñ ¾À ½ÃÀÛ ¡æ NetworkManager·ÎºÎÅÍ Ä³¸¯ÅÍº° È£°¨µµ ¼ö½Å
-/// 2. ÀÌÀü ¼¼¼Ç µ¥ÀÌÅÍ(PlayerPrefs)¿Í ºñ±³ÇØ¼­ È£°¨µµ°¡ ¿Ã¶úÀ¸¸é »õ ´ëÈ­ Ãâ·Â + ¾Ë¸² Ç¥½Ã
-/// 3. ÀÌ¹Ì º» ´ëÈ­´Â ¸»Ç³¼± È÷½ºÅä¸®·Î º¹¿ø (¹İº¹ Ãâ·Â ¾øÀ½)
-/// 4. °ÔÀÓ Á¾·á ÈÄ ÀçÁ¢¼ÓÇØµµ ÀÌÀü ´ëÈ­ ³»¿ª À¯Áö
-/// </summary>
 public class DialogueManager : MonoBehaviour
 {
-    // Inspector¿¡¼­ Á÷Á¢ µî·ÏÇÏ´Â Ä³¸¯ÅÍ Á¤º¸
+    // Inspectorì—ì„œ ì§ì ‘ ë“±ë¡í•˜ëŠ” ìºë¦­í„° ì •ë³´
     [System.Serializable]
     public class CharacterEntry
     {
-        public string characterName;      // CSVÀÇ Speaker ÀÌ¸§°ú ÀÏÄ¡
-        public int characterId;           // ¼­¹ö Ä³¸¯ÅÍ ID (NetworkManager¿Í ¸ÅÇÎ)
-        public Sprite icon;               // Ä³¸¯ÅÍ ¾ÆÀÌÄÜ Sprite
-        public DialogueData dialogueData; // ÀÌ Ä³¸¯ÅÍÀÇ DialogueData ¿¡¼Â
+        public string characterName;      // CSVì˜ Speaker ì´ë¦„ê³¼ ì¼ì¹˜
+        public int characterId;           // ì„œë²„ ìºë¦­í„° ID (NetworkManagerì™€ ë§¤í•‘)
+        public Sprite icon;               // ìºë¦­í„° ì•„ì´ì½˜ Sprite
+        public DialogueData dialogueData; // ì´ ìºë¦­í„°ì˜ DialogueData ì—ì…‹
     }
 
-    [Header("Ä³¸¯ÅÍ ¼³Á¤")]
-    [SerializeField] private CharacterEntry[] characters;   // 4¸í
-    [SerializeField] private string myName = "ÇĞ»ı";
+    [Header("ìºë¦­í„° ì„¤ì •")]
+    [SerializeField] private CharacterEntry[] characters;   // 4ëª…
+    [SerializeField] private string myName = "í•™ìƒ";
 
-    [Header("¿ŞÂÊ Ä³¸¯ÅÍ ¸ñ·Ï")]
-    [SerializeField] private Transform characterListParent; // Ä³¸¯ÅÍ ¹öÆ°µéÀÇ ºÎ¸ğ
-    [SerializeField] private GameObject characterButtonPrefab; // Ä³¸¯ÅÍ ¼±ÅÃ ¹öÆ° ÇÁ¸®ÆÕ
+    [Header("ì™¼ìª½ ìºë¦­í„° ëª©ë¡")]
+    [SerializeField] private Transform characterListParent; // ìºë¦­í„° ë²„íŠ¼ë“¤ì˜ ë¶€ëª¨
+    [SerializeField] private GameObject characterButtonPrefab; // ê¸°ì¡´ ì”¬ì˜ í”„ë¦¬íŒ¹ ì°¸ì¡° ìœ ì§€
 
-    [Header("¿À¸¥ÂÊ Ã¤ÆÃÃ¢")]
+    [Header("ì˜¤ë¥¸ìª½ ì±„íŒ…ì°½")]
     [SerializeField] private ScrollRect scrollRect;
     [SerializeField] private RectTransform contentRect;    // Content (Vertical Layout Group)
 
-    [Header("¸»Ç³¼± ÇÁ¸®ÆÕ")]
-    [SerializeField] private GameObject leftBubblePrefab;  // »ó´ë¹æ (ÁÂ)
-    [SerializeField] private GameObject rightBubblePrefab; // ³ª (¿ì)
+    [Header("ë§í’ì„  í”„ë¦¬íŒ¹")]
+    [SerializeField] private GameObject leftBubblePrefab;  // ìƒëŒ€ë°© (ì¢Œ)
+    [SerializeField] private GameObject rightBubblePrefab; // ë‚˜ (ìš°)
 
-    [Header("¼±ÅÃÁö ÆĞ³Î")]
+    [Header("ì„ íƒì§€ íŒ¨ë„")]
     [SerializeField] private GameObject choicePanel;
     [SerializeField] private Button choiceButton1;
     [SerializeField] private Button choiceButton2;
@@ -49,80 +41,33 @@ public class DialogueManager : MonoBehaviour
     [SerializeField] private TMP_Text choiceText2;
     [SerializeField] private TMP_Text choiceText3;
 
-    [Header("»õ Åå ¾Ë¸² UI")]
+    [Header("ìƒˆ í†¡ ì•Œë¦¼ UI")]
+    [SerializeField] private GameObject lobbyBadge;
     [SerializeField] private GameObject[] newBadges;
 
-    [Header("¼³Á¤")]
+    [Header("ì„¤ì •")]
     [SerializeField] private float lineInterval = 1f;
 
-    // PlayerPrefs Å°
-    // "DM_favor_{characterName}"      ¸¶Áö¸·À¸·Î ÀúÀåµÈ È£°¨µµ ·¹º§ (int)
-    // "DM_seen_{characterName}_{id}"  ÇØ´ç DialogueID¸¦ ¿Ï·áÇß´ÂÁö (1 = ¿Ï·á)
-    private const string PrefsFavorKey = "DM_favor_";
-    private const string PrefsSeenKey = "DM_seen_";
-
-    // Ä³¸¯ÅÍº° »óÅÂ
-    private class CharacterState
-    {
-        public int serverFavorLevel = 0;       // ¼­¹ö¿¡¼­ ¹ŞÀº ÇöÀç È£°¨µµ
-        public int lastSeenFavorLevel = 0;     // ÀÌÀü ¼¼¼Ç¿¡¼­ ¸¶Áö¸·À¸·Î º» È£°¨µµ
-        public List<GameObject> bubbles = new List<GameObject>();
-        public bool isPlaying = false;
-        public Coroutine playCoroutine;
-        public bool isWaitingChoice = false;
-        public DialogueEntry pendingChoiceEntry = null;
-        public System.Action<string> pendingOnSelected = null;
-        public bool hasNewContent = false;     // »õ Åå ¾Ë¸² ¿©ºÎ
-        public GameObject buttonRef;           // Ä³¸¯ÅÍ ¹öÆ° GameObject ÂüÁ¶
-    }
-
-    private Dictionary<string, CharacterState> states = new Dictionary<string, CharacterState>();
-    private CharacterEntry currentCharacter;
-
-    // ÃÊ±âÈ­
-
-    private void Start()
-    {
-        // Ä³¸¯ÅÍº° »óÅÂ ÃÊ±âÈ­
-        foreach (var c in characters)
-        {
-            if (c == null) continue;
-
-            var state = new CharacterState();
-            // PlayerPrefs¿¡¼­ ÀÌÀü ¼¼¼Ç È£°¨µµ ·Îµå
-            state.lastSeenFavorLevel = PlayerPrefs.GetInt(PrefsFavorKey + c.characterName, 0);
-            state.serverFavorLevel = state.lastSeenFavorLevel; // ¼­¹ö ÀÀ´ä Àü ±âº»°ª
-            states[c.characterName] = state;
-        }
-
-        // Ä³¸¯ÅÍ ¸ñ·Ï ¹öÆ° »ı¼º
-        BuildCharacterList();
-
-        // ¼­¹ö¿¡ È£°¨µµ ¿äÃ» - NetworkManager¿¡ SendFavorLevelRequest() Ãß°¡ ÇÊ¿ä
-        // NetworkManager.Instance?.SendFavorLevelRequest();
-        // -> ¼­¹ö ÀÀ´ä ½Ã OnRecvFavorLevels()°¡ È£ÃâµÊ
-
-        // °³¹ß Å×½ºÆ®¿ë ¼­¹ö ¾øÀÌ ¹Ù·Î ·ÎÄÃ µ¥ÀÌÅÍ·Î ½ÃÀÛ
-        InitWithLocalData();
-    }
-
-    private void InitWithLocalData()
-    {
-        foreach (var c in characters)
-        {
-            if (c == null) continue;
-            var state = states[c.characterName];
-            // ·ÎÄÃ ÀúÀå°ª = ¸¶Áö¸·À¸·Î º» ·¹º§ÀÌ¹Ç·Î »õ Åå ¾øÀ½
-            state.hasNewContent = false;
-        }
-
-        UpdateAllBadges();
-
-        if (characters.Length > 0 && characters[0] != null)
-            SelectCharacter(characters[0]);
-    }
-
     public static DialogueManager Instance;
+
+    private sealed class CharacterState
+    {
+        public readonly List<GameObject> bubbles = new List<GameObject>();
+        public DialogueProgress progress;
+        public int unlocked;
+        public int playedThrough = -1;
+        public bool unread;
+        public bool playing;
+        public DialogueEntry pending;
+    }
+
+    private readonly Dictionary<CharacterEntry, CharacterState> states = new Dictionary<CharacterEntry, CharacterState>();
+    private CharacterEntry currentCharacter;
+    private string account;
+    private bool panelOpen;
+    private bool scrollPending;
+
+    private static string CurrentAccount => NetworkManager.Instance == null ? "" : NetworkManager.Instance.MyUserId;
 
     private void Awake()
     {
@@ -130,431 +75,232 @@ public class DialogueManager : MonoBehaviour
         Instance = this;
     }
 
-    /// <summary>
-    /// NetworkManager°¡ ¼­¹ö·ÎºÎÅÍ È£°¨µµ¸¦ ¹Ş¾Æ¿À¸é ÀÌ ÇÔ¼ö¸¦ È£Ãâ
-    /// key = characterId (int), value = favorLevel (int)
-    /// </summary>
-    public void OnRecvFavorLevels(Dictionary<int, int> favorByCharacterId)
+    private void OnDestroy()
     {
-        foreach (var c in characters)
-        {
-            if (c == null) continue;
-            if (!favorByCharacterId.TryGetValue(c.characterId, out int serverLevel)) continue;
-            if (!states.TryGetValue(c.characterName, out var state)) continue;
-
-            int prevLevel = state.lastSeenFavorLevel;
-            state.serverFavorLevel = serverLevel;
-
-            if (serverLevel > prevLevel)
-            {
-                // È£°¨µµ ¿Ã¶úÀ½ -> »õ Åå ¾Ë¸²
-                state.hasNewContent = true;
-                Debug.Log($"[DIALOGUE] {c.characterName} È£°¨µµ »ó½Â: {prevLevel} ¡æ {serverLevel}");
-            }
-        }
-
-        UpdateAllBadges();
-
-        // ÇöÀç ¼±ÅÃµÈ Ä³¸¯ÅÍ°¡ »õ ÅåÀÌ ÀÖÀ¸¸é ¹Ù·Î ÀÌ¾î¼­ Ãâ·Â
-        if (currentCharacter != null &&
-            states.TryGetValue(currentCharacter.characterName, out var cur) &&
-            cur.hasNewContent)
-        {
-            PlayNewLevels(currentCharacter, cur);
-        }
+        if (Instance == this) Instance = null;
     }
 
-    // Ä³¸¯ÅÍ ¸ñ·Ï ¹öÆ° »ı¼º
-
-    private void BuildCharacterList()
+    private void Start()
     {
-        foreach (Transform child in characterListParent)
-            Destroy(child.gameObject);
-
+        if (account == null) BeginSession();
         for (int i = 0; i < characters.Length; i++)
         {
-            var c = characters[i];
-            if (c == null) continue;
-
-            GameObject btn = Instantiate(characterButtonPrefab, characterListParent);
-
-            if (!states.TryGetValue(c.characterName, out var state)) continue;
-            state.buttonRef = btn;
-
-            TMP_Text label = btn.GetComponentInChildren<TMP_Text>();
-            if (label != null) label.text = c.characterName;
-
-            Image[] images = btn.GetComponentsInChildren<Image>(true);
-            foreach (var img in images)
+            var character = characters[i];
+            if (character == null) continue;
+            if (i >= characterListParent.childCount)
             {
-                if (img.gameObject.name == "Image" && c.icon != null)
-                {
-                    img.sprite = c.icon;
-                    img.color = Color.white;
-                    img.gameObject.SetActive(true);
-                    break;
-                }
+                Debug.LogError($"[Dialogue] {character.characterName} ìºë¦­í„° ë²„íŠ¼ì´ ì”¬ì— ì—†ìŠµë‹ˆë‹¤.", this);
+                continue;
             }
+            var item = characterListParent.GetChild(i);
+            item.Find("NameText").GetComponent<TMP_Text>().text = character.characterName;
+            var icon = item.Find("IconImage").GetComponent<Image>();
+            icon.sprite = character.icon;
+            icon.gameObject.SetActive(character.icon != null);
+            item.GetComponentInChildren<Button>(true).onClick.AddListener(() => SelectCharacter(character));
+        }
+        choiceButton1.onClick.AddListener(() => Choose(1));
+        choiceButton2.onClick.AddListener(() => Choose(2));
+        choiceButton3.onClick.AddListener(() => Choose(3));
+    }
 
-            // newBadges ¹è¿­¿¡ Á÷Á¢ ¿¬°áµÈ °Ô ÀÖÀ¸¸é »ç¿ë
-            // ¾øÀ¸¸é ¹öÆ° ÇÁ¸®ÆÕ ¾È¿¡¼­ "NewBadge" ÀÌ¸§À¸·Î Ã£±â
-            if (newBadges != null && i < newBadges.Length && newBadges[i] != null)
+    // ë¡œë¹„ ì‘ë‹µì´ Startë³´ë‹¤ ë¨¼ì € ë„ì°©í•´ë„ ì´ˆê¸°í™” ì‹œ ë®ì–´ì“°ì§€ ì•ŠëŠ”ë‹¤.
+    private void BeginSession()
+    {
+        StopAllCoroutines();
+        scrollPending = panelOpen = false;
+        foreach (var old in states.Values)
+            foreach (var bubble in old.bubbles)
+                if (bubble != null) Destroy(bubble);
+        states.Clear();
+        currentCharacter = null;
+        account = CurrentAccount;
+        choicePanel.SetActive(false);
+        foreach (var character in characters)
+        {
+            if (character == null || character.dialogueData == null) continue;
+            var progress = new DialogueProgress(account, character);
+            states.Add(character, new CharacterState
             {
-                Debug.Log("No Badges");
-            }
-            else
-            {
-                // ÇÁ¸®ÆÕ ¾È¿¡¼­ ÀÚµ¿ Å½»ö
-                foreach (Transform child in btn.GetComponentsInChildren<Transform>(true))
-                {
-                    if (child.gameObject.name == "NewBadge")
-                    {
-                        // newBadges ¹è¿­ Å©±â È®ÀåÇØ¼­ ÀúÀå
-                        if (newBadges == null) newBadges = new GameObject[characters.Length];
-                        if (i < newBadges.Length) newBadges[i] = child.gameObject;
-                        break;
-                    }
-                }
-            }
+                progress = progress,
+                unlocked = progress.OfflineLevel,
+                unread = progress.HasUnread(progress.OfflineLevel)
+            });
+            if (currentCharacter == null) currentCharacter = character;
+        }
+        UpdateBadges();
+    }
 
-            CharacterEntry captured = c;
-            Button button = btn.GetComponentInChildren<Button>();
-            if (button != null)
-                button.onClick.AddListener(() => SelectCharacter(captured));
-            else
-                Debug.LogError($"[DIALOGUE] {c.characterName} ¹öÆ°¿¡ Button ÄÄÆ÷³ÍÆ® ¾øÀ½");
+    public void OnRecvFavorLevels(Dictionary<int, int> levels)
+    {
+        if (account != CurrentAccount) BeginSession();
+        foreach (var pair in states)
+        {
+            if (!levels.TryGetValue(pair.Key.characterId, out int level)) continue;
+            var state = pair.Value;
+            state.unlocked = Mathf.Clamp(level, 0, 5);
+            state.unread = state.progress.HasUnread(state.unlocked);
+        }
+        UpdateBadges();
+        PlayIfNeeded();
+    }
+
+    private void Update()
+    {
+        if (account != CurrentAccount) BeginSession();
+        bool visible = characterListParent.gameObject.activeInHierarchy;
+        if (visible == panelOpen) return;
+        panelOpen = visible;
+        if (visible) SelectCharacter(currentCharacter);
+        else
+        {
+            choicePanel.SetActive(false);
+            if (currentCharacter != null)
+            {
+                var state = states[currentCharacter];
+                state.unread = state.progress.HasUnread(state.unlocked);
+            }
+            UpdateBadges();
         }
     }
 
-    // ¹èÁö(¾Ë¸²) °»½Å
+    private bool IsViewing(CharacterEntry character) =>
+        panelOpen && currentCharacter == character && characterListParent.gameObject.activeInHierarchy &&
+        account == CurrentAccount;
 
-    private void UpdateAllBadges()
+    private void UpdateBadges()
     {
+        bool any = false;
         for (int i = 0; i < characters.Length; i++)
         {
-            var c = characters[i];
-            if (c == null) continue;
-            if (!states.TryGetValue(c.characterName, out var state)) continue;
-
-            bool show = state.hasNewContent;
-
-            if (newBadges != null && i < newBadges.Length && newBadges[i] != null)
-                newBadges[i].SetActive(show);
+            var character = characters[i];
+            bool show = character != null && states.TryGetValue(character, out var state) &&
+                        state.unread && !IsViewing(character);
+            if (i < newBadges.Length && newBadges[i] != null) newBadges[i].SetActive(show);
+            any |= show;
         }
+        if (lobbyBadge != null) lobbyBadge.SetActive(any);
     }
-
-    private void SetBadge(CharacterEntry character, bool show)
-    {
-        for (int i = 0; i < characters.Length; i++)
-        {
-            if (characters[i] != character) continue;
-            if (newBadges != null && i < newBadges.Length && newBadges[i] != null)
-                newBadges[i].SetActive(show);
-            break;
-        }
-    }
-
-    // Ä³¸¯ÅÍ ÀüÈ¯
 
     public void SelectCharacter(CharacterEntry character)
     {
-        if (character == null) return;
-
-        // ÀÌÀü Ä³¸¯ÅÍ ¸»Ç³¼± ¼û±â±â
-        if (currentCharacter != null && states.TryGetValue(currentCharacter.characterName, out var prevState))
+        if (character == null || !states.TryGetValue(character, out var state)) return;
+        if (currentCharacter != null && currentCharacter != character)
         {
-            foreach (var b in prevState.bubbles)
-                if (b != null) b.SetActive(false);
-
-            prevState.isWaitingChoice = choicePanel.activeSelf;
+            var previous = states[currentCharacter];
+            previous.unread = previous.progress.HasUnread(previous.unlocked);
+            foreach (var bubble in previous.bubbles) bubble.SetActive(false);
         }
-
         currentCharacter = character;
+        foreach (var bubble in state.bubbles) bubble.SetActive(true);
+        ShowChoices(state.pending);
+        UpdateBadges();
+        PlayIfNeeded();
+        RequestScroll();
+    }
 
-        if (!states.TryGetValue(character.characterName, out var state))
+    private void PlayIfNeeded()
+    {
+        if (currentCharacter == null || !IsViewing(currentCharacter)) return;
+        var state = states[currentCharacter];
+        if (state.playing || state.playedThrough >= state.unlocked) return;
+        StartCoroutine(Play(currentCharacter, state));
+    }
+
+    // ë³µì›ê³¼ ì‹ ê·œ ì¬ìƒ ëª¨ë‘ ê°™ì€ ê²½ë¡œë¥¼ ë”°ë¼ê°€ë©° ì´ë¯¸ ì½ì€ ì¤„ì—ë§Œ ëŒ€ê¸° ì‹œê°„ì„ ìƒëµí•œë‹¤.
+    private IEnumerator Play(CharacterEntry character, CharacterState state)
+    {
+        state.playing = true;
+        var progress = state.progress;
+        var delay = new WaitForSecondsRealtime(lineInterval);
+        var visible = new WaitUntil(() => IsViewing(character));
+        while (state.playedThrough < state.unlocked)
         {
-            state = new CharacterState();
-            states[character.characterName] = state;
+            int level = state.playedThrough + 1;
+            foreach (var block in progress.Route(level))
+            {
+                var last = block[block.Count - 1];
+                int read = progress.ReadCount(last, block.Count);
+                for (int i = 0; i < block.Count; i++)
+                {
+                    if (!IsViewing(character)) yield return visible;
+                    var line = block[i];
+                    AppendBubble(character, state, line.speaker, line.text);
+                    if (i < read) continue;
+                    progress.MarkRead(line.dialogueId, i + 1);
+                    yield return delay;
+                }
+
+                if (!last.HasChoices) continue;
+                if (!IsViewing(character)) yield return visible;
+                var selected = progress.Selected(last);
+                bool restored = selected != null;
+                if (!restored)
+                {
+                    state.pending = last;
+                    ShowChoices(last);
+                    yield return new WaitUntil(() => state.pending == null && IsViewing(character));
+                    selected = progress.Selected(last);
+                }
+                AppendBubble(character, state, myName, selected.text);
+                if (!restored) yield return delay;
+            }
+            state.playedThrough = level;
         }
+        state.playing = false;
+        state.unread = false;
+        UpdateBadges();
+    }
 
-        foreach (var b in state.bubbles)
-            if (b != null) b.SetActive(true);
+    private void ShowChoices(DialogueEntry entry)
+    {
+        choicePanel.SetActive(entry != null);
+        if (entry == null) return;
+        SetupChoice(choiceButton1, choiceText1, entry.choice1);
+        SetupChoice(choiceButton2, choiceText2, entry.choice2);
+        SetupChoice(choiceButton3, choiceText3, entry.choice3);
+    }
 
-        // ¼±ÅÃÁö º¹¿ø
-        if (state.isWaitingChoice && state.pendingChoiceEntry != null)
-            ShowChoices(state.pendingChoiceEntry, state.pendingOnSelected);
-        else
-            choicePanel.SetActive(false);
+    private static void SetupChoice(Button button, TMP_Text label, DialogueChoice choice)
+    {
+        bool valid = !string.IsNullOrEmpty(choice?.text);
+        button.gameObject.SetActive(valid);
+        if (valid) label.text = choice.text;
+    }
 
-        // Ã³À½ ÁøÀÔ -> ÀÌ¹Ì º» ´ëÈ­ È÷½ºÅä¸® º¹¿ø ÈÄ »õ ´ëÈ­ Ãâ·Â
-        if (state.bubbles.Count == 0 && !state.isPlaying)
-            StartCoroutine(RestoreAndPlayRoutine(character, state));
+    private void Choose(int index)
+    {
+        if (currentCharacter == null || !IsViewing(currentCharacter)) return;
+        var state = states[currentCharacter];
+        var entry = state.pending;
+        if (entry == null) return;
+        var choice = index == 1 ? entry.choice1 : index == 2 ? entry.choice2 : entry.choice3;
+        if (string.IsNullOrEmpty(choice?.nextDialogueId)) return;
+        state.progress.Select(entry.dialogueId, choice.nextDialogueId);
+        state.pending = null;
+        choicePanel.SetActive(false);
+    }
 
-        // »õ ÅåÀÌ ÀÖÀ¸¸é ¹èÁö ²ô±â (ÀĞÀ½ Ã³¸®)
-        if (state.hasNewContent)
-        {
-            state.hasNewContent = false;
-            SetBadge(character, false);
-        }
+    private void AppendBubble(CharacterEntry character, CharacterState state, string speaker, string text)
+    {
+        var bubble = CreateBubbleObject(character, speaker, text);
+        if (bubble == null) return;
+        state.bubbles.Add(bubble);
+        RequestScroll();
+    }
 
+    private void RequestScroll()
+    {
+        if (scrollPending) return;
+        scrollPending = true;
         StartCoroutine(ScrollToBottom());
     }
 
-    // È÷½ºÅä¸® º¹¿ø -> »õ ´ëÈ­ Àç»ı
-
-    /// <summary>
-    /// ÀÌ¹Ì º» ´ëÈ­(lastSeenFavorLevel±îÁö)¸¦ ºü¸£°Ô º¹¿øÇÏ°í
-    /// »õ·Î ¿Ã¶ó¿Â ·¹º§(serverFavorLevel±îÁö)À» Á¤»ó ¼Óµµ·Î Ãâ·Â
-    /// </summary>
-    private IEnumerator RestoreAndPlayRoutine(CharacterEntry character, CharacterState state)
+    private IEnumerator ScrollToBottom()
     {
-        state.isPlaying = true;
-        DialogueData data = character.dialogueData;
-        if (data == null) { state.isPlaying = false; yield break; }
-
-        //  1 ÀÌ¹Ì º» ·¹º§ È÷½ºÅä¸® Áï½Ã º¹¿ø 
-        for (int lv = 0; lv <= state.lastSeenFavorLevel; lv++)
-        {
-            List<string> ids = data.GetDialogueIds(lv);
-            if (ids == null) continue;
-
-            foreach (string id in ids)
-            {
-                // ÀÌ DialogueID¸¦ ¿Ï·áÇßÀ¸¸é º¹¿ø
-                if (!IsSeenDialogue(character.characterName, id)) continue;
-
-                List<DialogueEntry> lines = data.GetLines(id);
-                foreach (var entry in lines)
-                {
-                    // ¼±ÅÃÁö ÁÙÀº ÅØ½ºÆ®¸¸ º¹¿ø (¹öÆ° Ç¥½Ã ¾È ÇÔ)
-                    SpawnBubbleInstant(character, entry.speaker, entry.text, state);
-
-                    // ¼±ÅÃÁö °á°úµµ º¹¿ø
-                    if (entry.HasChoices)
-                    {
-                        string selectedNextId = LoadSelectedChoice(character.characterName, id);
-                        if (!string.IsNullOrEmpty(selectedNextId))
-                        {
-                            DialogueChoice chosen = GetChoiceByNextId(entry, selectedNextId);
-                            if (chosen != null)
-                                SpawnBubbleInstant(character, myName, chosen.text, state);
-
-                            List<DialogueEntry> resultLines = data.GetLines(selectedNextId);
-                            foreach (var r in resultLines)
-                                SpawnBubbleInstant(character, r.speaker, r.text, state);
-                        }
-                        break; // ¼±ÅÃÁö ÀÌÈÄ ÀÌ ºí·Ï Á¾·á
-                    }
-                }
-            }
-        }
-
         yield return new WaitForEndOfFrame();
+        scrollPending = false;
         scrollRect.verticalNormalizedPosition = 0f;
-
-        //  2 »õ ·¹º§ ´ëÈ­ ¼ø¼­´ë·Î Ãâ·Â
-        for (int lv = state.lastSeenFavorLevel + 1; lv <= state.serverFavorLevel; lv++)
-        {
-            yield return StartCoroutine(PlayFavorLevel(character, state, lv));
-        }
-
-        // ÇöÀç ·¹º§µµ ¾ÆÁ÷ ¾È º» °æ¿ì (Ã¹ ·Î±×ÀÎ µî)
-        if (state.bubbles.Count == 0 || !IsSeenDialogue(character.characterName,
-            data.GetDialogueIds(state.lastSeenFavorLevel)?[0] ?? ""))
-        {
-            // lastSeenFavorLevel ÀÚÃ¼¸¦ ¾ÆÁ÷ ¾È ºÃÀ¸¸é Ãâ·Â
-            if (!HasSeenAnyDialogue(character.characterName, state.lastSeenFavorLevel))
-                yield return StartCoroutine(PlayFavorLevel(character, state, state.lastSeenFavorLevel));
-        }
-
-        state.isPlaying = false;
-    }
-
-    /// <summary>»õ ·¹º§¸¸ Ãß°¡ Ãâ·Â (SelectCharacter¿¡¼­ »õ Åå °¨Áö ½Ã È£Ãâ)</summary>
-    private void PlayNewLevels(CharacterEntry character, CharacterState state)
-    {
-        if (state.isPlaying) return;
-        state.isPlaying = true;
-        state.playCoroutine = StartCoroutine(PlayNewLevelsRoutine(character, state));
-    }
-
-    private IEnumerator PlayNewLevelsRoutine(CharacterEntry character, CharacterState state)
-    {
-        for (int lv = state.lastSeenFavorLevel + 1; lv <= state.serverFavorLevel; lv++)
-            yield return StartCoroutine(PlayFavorLevel(character, state, lv));
-
-        state.isPlaying = false;
-    }
-
-    // FavorLevel ´ëÈ­ Àç»ı
-
-    private IEnumerator PlayFavorLevel(CharacterEntry character, CharacterState state, int favorLevel)
-    {
-        DialogueData data = character.dialogueData;
-        if (data == null) yield break;
-
-        List<string> ids = data.GetDialogueIds(favorLevel);
-        if (ids == null || ids.Count == 0)
-        {
-            Debug.Log($"[DIALOGUE] {character.characterName} FavorLevel {favorLevel} µ¥ÀÌÅÍ ¾øÀ½");
-            yield break;
-        }
-
-        int i = 0;
-        while (i < ids.Count)
-        {
-            string dialogueId = ids[i];
-            List<DialogueEntry> lines = data.GetLines(dialogueId);
-
-            foreach (DialogueEntry entry in lines)
-            {
-                bool isLastOfBlock = entry == lines[lines.Count - 1];
-
-                if (isLastOfBlock && entry.HasChoices)
-                {
-                    SpawnBubble(character, entry.speaker, entry.text, state);
-                    yield return new WaitForSeconds(lineInterval);
-
-                    yield return new WaitUntil(() => currentCharacter == character);
-
-                    bool chosen = false;
-                    string nextId = null;
-
-                    System.Action<string> onSelected = (selectedNextId) =>
-                    {
-                        chosen = true;
-                        nextId = selectedNextId;
-
-                        // ¼±ÅÃ °á°ú ¿µ±¸ ÀúÀå
-                        SaveSelectedChoice(character.characterName, dialogueId, selectedNextId);
-                    };
-
-                    state.pendingChoiceEntry = entry;
-                    state.pendingOnSelected = onSelected;
-                    state.isWaitingChoice = true;
-
-                    ShowChoices(entry, onSelected);
-
-                    yield return new WaitUntil(() => chosen);
-
-                    state.pendingChoiceEntry = null;
-                    state.pendingOnSelected = null;
-
-                    DialogueChoice selectedChoice = GetChoiceByNextId(entry, nextId);
-                    if (selectedChoice != null)
-                        SpawnBubble(character, myName, selectedChoice.text, state);
-
-                    yield return new WaitForSeconds(lineInterval);
-
-                    if (!string.IsNullOrEmpty(nextId))
-                    {
-                        List<DialogueEntry> resultLines = data.GetLines(nextId);
-                        foreach (var r in resultLines)
-                        {
-                            SpawnBubble(character, r.speaker, r.text, state);
-                            yield return new WaitForSeconds(lineInterval);
-                        }
-                    }
-
-                    // ÀÌ DialogueID ¿Ï·á ÀúÀå
-                    MarkSeenDialogue(character.characterName, dialogueId);
-                    i = ids.Count;
-                    break;
-                }
-                else
-                {
-                    SpawnBubble(character, entry.speaker, entry.text, state);
-                    yield return new WaitForSeconds(lineInterval);
-                }
-            }
-
-            // ¼±ÅÃÁö ¾ø´Â ºí·Ï ¿Ï·á ÀúÀå
-            if (i < ids.Count)
-                MarkSeenDialogue(character.characterName, dialogueId);
-
-            i++;
-        }
-
-        // ÀÌ ·¹º§ ¿Ï·á -> lastSeenFavorLevel °»½Å ¹× ÀúÀå
-        if (favorLevel > state.lastSeenFavorLevel)
-        {
-            state.lastSeenFavorLevel = favorLevel;
-            PlayerPrefs.SetInt(PrefsFavorKey + character.characterName, favorLevel);
-            PlayerPrefs.Save();
-        }
-
-        Debug.Log($"[DIALOGUE] {character.characterName} FavorLevel {favorLevel} ¿Ï·á");
-    }
-
-    // PlayerPrefs ÀúÀå/·Îµå
-
-    private void MarkSeenDialogue(string charName, string dialogueId)
-    {
-        PlayerPrefs.SetInt(PrefsSeenKey + charName + "_" + dialogueId, 1);
-        PlayerPrefs.Save();
-    }
-
-    private bool IsSeenDialogue(string charName, string dialogueId)
-    {
-        return PlayerPrefs.GetInt(PrefsSeenKey + charName + "_" + dialogueId, 0) == 1;
-    }
-
-    private bool HasSeenAnyDialogue(string charName, int favorLevel)
-    {
-        foreach (var c in characters)
-        {
-            if (c == null || c.characterName != charName) continue;
-            if (c.dialogueData == null) return false;
-
-            List<string> ids = c.dialogueData.GetDialogueIds(favorLevel);
-            if (ids == null) return false;
-
-            foreach (var id in ids)
-                if (IsSeenDialogue(charName, id)) return true;
-
-            return false;
-        }
-        return false;
-    }
-
-    private void SaveSelectedChoice(string charName, string dialogueId, string nextId)
-    {
-        PlayerPrefs.SetString(PrefsSeenKey + charName + "_choice_" + dialogueId, nextId);
-        PlayerPrefs.Save();
-    }
-
-    private string LoadSelectedChoice(string charName, string dialogueId)
-    {
-        return PlayerPrefs.GetString(PrefsSeenKey + charName + "_choice_" + dialogueId, "");
-    }
-
-    // ¸»Ç³¼± »ı¼º
-
-    /// ÀÏ¹İ ¸»Ç³¼± (lineInterval Æ÷ÇÔ, ÇöÀç Ä³¸¯ÅÍ°¡ ¾Æ´Ï¸é ¼û±è)
-    private void SpawnBubble(CharacterEntry character, string speaker, string text, CharacterState state)
-    {
-        GameObject bubble = CreateBubbleObject(character, speaker, text);
-        if (bubble == null) return;
-
-        if (currentCharacter != character)
-            bubble.SetActive(false);
-
-        state.bubbles.Add(bubble);
-
-        if (currentCharacter == character)
-            StartCoroutine(ScrollToBottom());
-    }
-
-    /// È÷½ºÅä¸® º¹¿ø¿ë ¸»Ç³¼± (Áï½Ã »ı¼º, ÇöÀç Ä³¸¯ÅÍ°¡ ¾Æ´Ï¸é ¼û±è)
-    private void SpawnBubbleInstant(CharacterEntry character, string speaker, string text, CharacterState state)
-    {
-        GameObject bubble = CreateBubbleObject(character, speaker, text);
-        if (bubble == null) return;
-
-        if (currentCharacter != character)
-            bubble.SetActive(false);
-
-        state.bubbles.Add(bubble);
     }
 
     private GameObject CreateBubbleObject(CharacterEntry character, string speaker, string text)
@@ -591,53 +337,93 @@ public class DialogueManager : MonoBehaviour
 
         return bubble;
     }
+}
 
-    private IEnumerator ScrollToBottom()
+// ìœ ì € IDê°€ ì—†ë˜ ê¸°ì¡´ ê¸°ë¡ì€ ì†Œìœ ìë¥¼ í™•ì¸í•  ìˆ˜ ì—†ì–´ ì˜¤í”„ë¼ì¸ì—ì„œë§Œ ì½ëŠ”ë‹¤.
+internal sealed class DialogueProgress
+{
+    private readonly DialogueGraph graph;
+    private readonly string prefix;
+    private readonly string legacy;
+    private readonly HashSet<string> legacyResults;
+    public int OfflineLevel { get; }
+
+    public DialogueProgress(string account, DialogueManager.CharacterEntry character)
     {
-        yield return new WaitForEndOfFrame();
-        scrollRect.verticalNormalizedPosition = 0f;
-    }
-
-    // ¼±ÅÃÁö
-
-    private void ShowChoices(DialogueEntry entry, System.Action<string> onSelected)
-    {
-        choicePanel.SetActive(true);
-        SetupChoice(choiceButton1, choiceText1, entry.choice1, onSelected);
-        SetupChoice(choiceButton2, choiceText2, entry.choice2, onSelected);
-        SetupChoice(choiceButton3, choiceText3, entry.choice3, onSelected);
-    }
-
-    private void SetupChoice(Button btn, TMP_Text label, DialogueChoice choice, System.Action<string> onSelected)
-    {
-        if (btn == null) return;
-        bool valid = choice != null && !string.IsNullOrEmpty(choice.text);
-        btn.gameObject.SetActive(valid);
-        if (!valid) return;
-
-        label.text = choice.text;
-        btn.onClick.RemoveAllListeners();
-        btn.onClick.AddListener(() =>
+        graph = character.dialogueData.Graph;
+        bool offline = string.IsNullOrEmpty(account);
+        var user = offline ? "offline" : "user." + System.Convert.ToBase64String(System.Text.Encoding.UTF8.GetBytes(account));
+        prefix = $"DM_v2.{user}.{character.characterId}.";
+        if (offline)
         {
-            choicePanel.SetActive(false);
-
-            if (currentCharacter != null &&
-                states.TryGetValue(currentCharacter.characterName, out var state))
+            legacy = "DM_seen_" + character.characterName + "_";
+            OfflineLevel = Mathf.Clamp(PlayerPrefs.GetInt("DM_favor_" + character.characterName, 0), 0, 5);
+            // êµ¬ë²„ì „ì€ ê²°ê³¼ ë¸”ë¡ì„ ì½ì€ í›„ ì§ˆë¬¸ IDë§Œ ì™„ë£Œ ì²˜ë¦¬í–ˆë‹¤.
+            legacyResults = new HashSet<string>();
+            foreach (var entry in character.dialogueData.entries)
             {
-                state.isWaitingChoice = false;
-                state.pendingChoiceEntry = null;
-                state.pendingOnSelected = null;
+                if (entry == null || !entry.HasChoices || PlayerPrefs.GetInt(legacy + entry.dialogueId, 0) != 1)
+                    continue;
+                string target = PlayerPrefs.GetString(legacy + "choice_" + entry.dialogueId, "");
+                if (entry.FindChoice(target) != null) legacyResults.Add(target);
             }
-
-            onSelected?.Invoke(choice.nextDialogueId);
-        });
+        }
     }
 
-    private DialogueChoice GetChoiceByNextId(DialogueEntry entry, string nextId)
+    public void MarkRead(string id, int count)
     {
-        if (entry.choice1 != null && entry.choice1.nextDialogueId == nextId) return entry.choice1;
-        if (entry.choice2 != null && entry.choice2.nextDialogueId == nextId) return entry.choice2;
-        if (entry.choice3 != null && entry.choice3.nextDialogueId == nextId) return entry.choice3;
-        return null;
+        PlayerPrefs.SetInt(prefix + "read." + id, count);
+        PlayerPrefs.Save();
+    }
+
+    public void Select(string id, string next)
+    {
+        PlayerPrefs.SetString(prefix + "choice." + id, next);
+        PlayerPrefs.Save();
+    }
+
+    public DialogueChoice Selected(DialogueEntry entry)
+    {
+        string target = PlayerPrefs.GetString(prefix + "choice." + entry.dialogueId, "");
+        if (legacy != null && target.Length == 0)
+            target = PlayerPrefs.GetString(legacy + "choice_" + entry.dialogueId, "");
+        return entry.FindChoice(target);
+    }
+
+    public int ReadCount(DialogueEntry last, int count)
+    {
+        string id = last.dialogueId;
+        if (legacy != null && (legacyResults.Contains(id) || PlayerPrefs.GetInt(legacy + id, 0) == 1)) return count;
+        return PlayerPrefs.GetInt(prefix + "read." + id, 0);
+    }
+
+    public IEnumerable<IReadOnlyList<DialogueEntry>> Route(int level)
+    {
+        var ids = graph.Ids(level);
+        if (ids.Count == 0) yield break;
+        var visited = new HashSet<string>();
+        string id = ids[0];
+        while (!string.IsNullOrEmpty(id) && visited.Add(id))
+        {
+            var lines = graph.Lines(id);
+            if (lines.Count == 0 || lines[0].favorLevel != level) yield break;
+            yield return lines;
+            var last = lines[lines.Count - 1];
+            id = last.HasChoices ? Selected(last)?.nextDialogueId : graph.Next(id);
+        }
+    }
+
+    public bool HasUnread(int unlocked)
+    {
+        for (int level = 0; level <= unlocked; level++)
+        {
+            foreach (var block in Route(level))
+            {
+                var last = block[block.Count - 1];
+                if (ReadCount(last, block.Count) < block.Count || (last.HasChoices && Selected(last) == null))
+                    return true;
+            }
+        }
+        return false;
     }
 }

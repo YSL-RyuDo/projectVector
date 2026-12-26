@@ -658,7 +658,7 @@ public class GamePanelController : MonoBehaviour
                 continue;
             if (!occupiedSlots.Add(p.slotIndex)) continue;
 
-            Sprite icon = GetTempRoomCardSprite(p.playerIconId);
+            Sprite icon = GetTempRoomCardSprite(p.preset?.cardId ?? p.playerIconId);
             Sprite border = GetSafeSprite(tempRoomBorderSprites, p.logoBorderId);
             Sprite rank = GetSafeSprite(tempRoomRankSprites, p.rankImageId);
 
@@ -898,8 +898,8 @@ public class GamePanelController : MonoBehaviour
 
     private Sprite GetTempRoomCardSprite(int iconId)
     {
-        int cardId = Mathf.Clamp(iconId, 0, 2);
-        Sprite card = Resources.Load<Sprite>($"IconCard/icon{cardId}_card");
+        int cardId = Mathf.Clamp(iconId, 0, 3);
+        Sprite card = ProfileArt.Card(cardId);
         return card != null ? card : GetSafeSprite(tempRoomIconSprites, cardId);
     }
 
@@ -1031,6 +1031,16 @@ public class GamePanelController : MonoBehaviour
         }
     }
 
+    public void HandleBack()
+    {
+        if (normalModeMenu && normalModeMenu.IsOpen) normalModeMenu.Close();
+        else if (slotChangeConfirmPanel && slotChangeConfirmPanel.activeInHierarchy) OnClickCancelSlotChange();
+        else if (slotSwapRequestPanel && slotSwapRequestPanel.activeInHierarchy) OnClickRejectSlotSwap();
+        else if (slotAdminMenuPanel && slotAdminMenuPanel.activeInHierarchy) slotAdminMenuPanel.SetActive(false);
+        else if (roomMessagePanel && roomMessagePanel.activeInHierarchy) roomMessagePanel.SetActive(false);
+        else OnClickCloseGamePanel();
+    }
+
     public void OnClickCloseGamePanel()
     {
         /*
@@ -1138,7 +1148,8 @@ public class GamePanelController : MonoBehaviour
     {
         normalModeMenu?.Close();
         currentGameMode = mode;
-        if(normalModeMenu!=null) {normalModeMenu.Select(mode==GameMode.Deathmatch,mode==GameMode.Train);if(normalModeMenu.selectionText)normalModeMenu.selectionText.gameObject.SetActive(mode==GameMode.Normal || mode==GameMode.Deathmatch || mode==GameMode.Train); }
+        normalModeMenu?.Select(mode == GameMode.Deathmatch, mode == GameMode.Train, mode == GameMode.Rank);
+        LobbySocialController.Instance?.RefreshParty();
         ApplyGameModeButtonState();
 
         Debug.Log($"[GAME MODE SELECT] mode={currentGameMode}");
