@@ -13,8 +13,8 @@ public class PlayerItem : MonoBehaviour
     [SerializeField] private GameObject spike;
 
     [Header("others")]
-    [SerializeField] private Transform itemHolder;   // 1ÀÎÄª ¹«±â È¦´õ (Ä«¸Ş¶ó ÀÚ½Ä)
-    [SerializeField] private Transform tpItemHolder; // 3ÀÎÄª ¹«±â È¦´õ (3ÀÎÄª Ä³¸¯ÅÍ ¼Õ Bone)
+    [SerializeField] private Transform itemHolder;   // 1ì¸ì¹­ ë¬´ê¸° í™€ë” (ì¹´ë©”ë¼ ìì‹)
+    [SerializeField] private Transform tpItemHolder; // 3ì¸ì¹­ ë¬´ê¸° í™€ë” (3ì¸ì¹­ ìºë¦­í„° ì† Bone)
     [SerializeField] private Transform dropPoint;
     [SerializeField] private float pickupRange = 2.5f;
     [SerializeField] private LayerMask itemLayer;
@@ -23,8 +23,8 @@ public class PlayerItem : MonoBehaviour
     [SerializeField] private WeaponSkinDatabase skinDatabase;
     private PlayerSkinLoadout skinLoadout;
 
-    private Item[] items = new Item[5]; // 0~4 (5¹ø = Spike) - 1ÀÎÄª
-    private GameObject[] tpWeaponObjects = new GameObject[5]; // 3ÀÎÄª ¹«±â ¿ÀºêÁ§Æ® ÀúÀå ¹è¿­
+    private Item[] items = new Item[5]; // 0~4 (5ë²ˆ = Spike) - 1ì¸ì¹­
+    private GameObject[] tpWeaponObjects = new GameObject[5]; // 3ì¸ì¹­ ë¬´ê¸° ì˜¤ë¸Œì íŠ¸ ì €ì¥ ë°°ì—´
     private PlayerSpike playerSpike;
     [SerializeField] private int currentIndex = -1;
 
@@ -98,8 +98,8 @@ public class PlayerItem : MonoBehaviour
     {
         if (!GameplayActionPolicy.CanAct(this, GameplayAction.WeaponChange)) return false;
         if (slot < 0 || slot > 2 || items[slot] == null) return false;
-        if (_playerIdentity == null || NetworkManager.Instance == null ||
-            _playerIdentity.PlayerId != NetworkManager.Instance.MyPlayerId) return false;
+        if (_playerIdentity == null || (!KswTestOfflinePlayer.IsActiveFor(this) && (NetworkManager.Instance == null ||
+            _playerIdentity.PlayerId != NetworkManager.Instance.MyPlayerId))) return false;
         RequestWeaponSwitch(slot);
         return true;
     }
@@ -147,10 +147,11 @@ public class PlayerItem : MonoBehaviour
         if (GameController.Instance != null && GameController.Instance.IsPaused)
             return;
 
-        if (_playerIdentity == null || (practice == null && NetworkManager.Instance == null))
+        bool offlineTest = KswTestOfflinePlayer.IsActiveFor(this);
+        if (_playerIdentity == null || (practice == null && !offlineTest && NetworkManager.Instance == null))
             return;
 
-        if (practice == null && _playerIdentity.PlayerId != NetworkManager.Instance.MyPlayerId)
+        if (practice == null && !offlineTest && _playerIdentity.PlayerId != NetworkManager.Instance.MyPlayerId)
             return;
 
         if (Keyboard.current == null)
@@ -199,7 +200,7 @@ public class PlayerItem : MonoBehaviour
 
     private void InitializeDefaultItems()
     {
-        // Áßº¹ »ı¼ºÀ» ¹æÁöÇÏ±â À§ÇØ ±âÁ¸ tpItemHolderÀÇ ÀÚ½ÄµéÀ» ÇÑ¹ø ºñ¿öÁİ´Ï´Ù.
+        // ì¤‘ë³µ ìƒì„±ì„ ë°©ì§€í•˜ê¸° ìœ„í•´ ê¸°ì¡´ tpItemHolderì˜ ìì‹ë“¤ì„ í•œë²ˆ ë¹„ì›Œì¤ë‹ˆë‹¤.
         ClearAllTpWeaponObjects();
 
         items[0] = null;
@@ -395,7 +396,7 @@ public class PlayerItem : MonoBehaviour
 
         if (index == 4 && playerSpike != null && !playerSpike.hasSpike)
         {
-            Debug.Log("½ºÆÄÀÌÅ©°¡ ¾ø¾î¼­ 4¹ø ½½·ÔÀ¸·Î ÀüÈ¯ÇÒ ¼ö ¾ø½À´Ï´Ù.");
+            Debug.Log("ìŠ¤íŒŒì´í¬ê°€ ì—†ì–´ì„œ 4ë²ˆ ìŠ¬ë¡¯ìœ¼ë¡œ ì „í™˜í•  ìˆ˜ ì—†ìŠµë‹ˆë‹¤.");
             return;
         }
 
@@ -412,7 +413,7 @@ public class PlayerItem : MonoBehaviour
 
         currentIndex = index;
 
-        // 1ÀÎÄª ¹× 3ÀÎÄª ¹«±âµéÀÇ È°¼ºÈ­ »óÅÂ¸¦ ÇÑ ¹ø¿¡ µ¿±âÈ­
+        // 1ì¸ì¹­ ë° 3ì¸ì¹­ ë¬´ê¸°ë“¤ì˜ í™œì„±í™” ìƒíƒœë¥¼ í•œ ë²ˆì— ë™ê¸°í™”
         SwitchWeaponVisualOnlyBySlot(currentIndex);
 
         items[currentIndex]?.OnEquip();
@@ -492,24 +493,24 @@ public class PlayerItem : MonoBehaviour
         if (slot < 0 || slot >= items.Length)
             return;
 
-        // ÇöÀç ½½·Ô °»½Å
+        // í˜„ì¬ ìŠ¬ë¡¯ ê°±ì‹ 
         currentIndex = slot;
 
-        // 1ÀÎÄª ¹«±â
+        // 1ì¸ì¹­ ë¬´ê¸°
         for (int i = 0; i < items.Length; i++)
         {
             if (items[i] != null)
                 items[i].gameObject.SetActive(i == slot && IsHeldWeaponVisible);
         }
 
-        // ±âÁ¸ tpWeaponObjects´Â ½ºÆÄÀÌÅ© µî ·¹°Å½Ã¿ë
+        // ê¸°ì¡´ tpWeaponObjectsëŠ” ìŠ¤íŒŒì´í¬ ë“± ë ˆê±°ì‹œìš©
         for (int i = 0; i < tpWeaponObjects.Length; i++)
         {
             if (tpWeaponObjects[i] != null)
                 tpWeaponObjects[i].SetActive(i == slot && IsHeldWeaponVisible);
         }
 
-        // ¡Ú ½ÇÁ¦ 3ÀÎÄª WeaponHolder °»½Å
+        // â˜… ì‹¤ì œ 3ì¸ì¹­ WeaponHolder ê°±ì‹ 
         RefreshWeaponHolderModel();
         RefreshLocalInventoryHUD();
     }
@@ -1600,7 +1601,7 @@ public class PlayerItem : MonoBehaviour
 
     private GameObject SpawnWeaponObject(WeaponData data, int magAmmo, int reserveAmmo, int? forcedSkinId = null, int slot = -1)
     {
-        // 1ÀÎÄª ¹«±â¸¸ »ı¼º
+        // 1ì¸ì¹­ ë¬´ê¸°ë§Œ ìƒì„±
         GameObject fpObj =
             Instantiate(data.weaponPrefab, itemHolder);
 

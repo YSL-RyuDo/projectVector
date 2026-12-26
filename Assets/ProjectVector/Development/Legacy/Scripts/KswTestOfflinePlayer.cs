@@ -31,6 +31,7 @@ public sealed class KswTestOfflinePlayer : MonoBehaviour
             identity.Team = 255;
             identity.UserId = "ksw_test";
         }
+        gameObject.tag = "Player";
     }
 
     private void Start()
