@@ -7,6 +7,7 @@ using UnityEngine;
 public sealed class KswTestOfflinePlayer : MonoBehaviour
 {
     [SerializeField] private bool enableOfflineTest = true;
+    [SerializeField] private bool keepThirdPersonModelVisible = true;
 
     public bool IsOfflineTestActive =>
         enableOfflineTest &&
@@ -47,6 +48,10 @@ public sealed class KswTestOfflinePlayer : MonoBehaviour
 
         GetComponent<PlayerMovement>()?.SetLocalPlayer(true);
         GetComponent<PlayerCameraController>()?.SetLocalPlayer(true);
+        if (keepThirdPersonModelVisible)
+        {
+            GetComponent<PlayerDeathController>()?.SetModelVisible(true);
+        }
 
         Cursor.lockState = CursorLockMode.Locked;
         Cursor.visible = false;

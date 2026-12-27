@@ -17,6 +17,8 @@ public sealed class FirstPersonKnifeGrip : MonoBehaviour
     void OnEnable() { Resolve(); swingStarted = -10; }
     void Resolve()
     {
+        // Sentinel uses its own authored Sentinel_Knife_Arm / Knife_Attack animations and ArmADS/sentinelHip transforms.
+        if (GetComponentInParent<CharacterType>()?.Role == AgentRole.Sentinel) { hand = null; return; }
         // SpawnWeaponObject parents this prefab to the authored right-hand holder.
         var t=transform.parent;
         while(t != null && t.name != "mixamorig:RightHand") t=t.parent;
