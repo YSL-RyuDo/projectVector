@@ -182,7 +182,15 @@ public sealed class VectorShopPreview : MonoBehaviour, IDragHandler, IScrollHand
         modelRenderers = renderers;
         // Skinned renderer bounds can include animation padding far beyond the actual body.
         var bounds = VisibleBounds();
-        modelRoot.position += stage.transform.position - bounds.center;
+        // Keep Haeun on the same vertical axis as the character panel. Hair and
+        // sleeve bounds are asymmetric, so only use them for vertical framing.
+        var center = bounds.center;
+        if (outfit == 2)
+        {
+            center.x = model.transform.position.x;
+            center.z = model.transform.position.z;
+        }
+        modelRoot.position += stage.transform.position - center;
         ApplyPreviewMaterials(renderers);
         ColoredSlots = outfit >= 0 ? OutfitPalette.Apply(model,outfit,style) : 0;
         float size = Mathf.Max(0.1f, bounds.size.magnitude);

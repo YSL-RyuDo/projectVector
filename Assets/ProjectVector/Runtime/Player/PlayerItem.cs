@@ -41,6 +41,7 @@ public class PlayerItem : MonoBehaviour
     private float reloadEndsAt;
     public float ReloadRemaining => isReloading ? Mathf.Max(0f, reloadEndsAt - Time.time) : 0f;
     public bool IsRemoteReloading => remoteIsReloading;
+    public bool RemoteReloadFor(int id) => remoteIsReloading && remoteReloadWeaponId == id;
 
     public Item[] Items => items;
     public int CurrentIndex => currentIndex;
@@ -724,6 +725,7 @@ public class PlayerItem : MonoBehaviour
 
         KnifeMotion knifeMotion = currentItem.GetComponent<KnifeMotion>() ?? currentItem.GetComponentInChildren<KnifeMotion>(true);
 
+        GetComponent<WeaponPerformance>()?.Fired(currentWeapon);
         if (knifeMotion != null)
             knifeMotion.PlayAttackFromServer();
     }
@@ -1524,6 +1526,8 @@ public class PlayerItem : MonoBehaviour
         if (reloadTime <= 0f)
             return;
 
+        // The procedural pass owns the moving magazine. Avoid playing a second keyed magazine track.
+        if (GetComponent<WeaponPerformance>()?.UsesRifleHands(item.GetComponent<Weapon>()) == true) return;
         motion.PlayReload(reloadTime);
     }
 

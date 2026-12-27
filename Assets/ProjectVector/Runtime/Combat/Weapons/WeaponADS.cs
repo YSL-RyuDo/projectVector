@@ -72,6 +72,13 @@ public class WeaponADS : MonoBehaviour
         }
     }
 
+    // Establish the grip before the first rendered frame, including a recycled weapon.
+    public void SnapToHip()
+    {
+        UpdateHipTransformByCharacter();
+        transform.SetLocalPositionAndRotation(activeHipPosition, activeHipRotation);
+    }
+
     private void SetHipTransform(RoleHipTransform roleTransform)
     {
         activeHipPosition = roleTransform.position;

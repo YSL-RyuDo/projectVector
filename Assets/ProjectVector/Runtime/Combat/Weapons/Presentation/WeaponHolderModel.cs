@@ -15,6 +15,13 @@ public class WeaponHolderModel : MonoBehaviour
     private GameObject[] myHolderModels = new GameObject[5];
     private Item[] mirroredSourceItems = new Item[5];
 
+    public Transform VisibleWeapon(int slot)
+    {
+        if ((uint)slot >= myHolderModels.Length) return null;
+        var model = myHolderModels[slot];
+        return model && model.activeInHierarchy ? model.transform : null;
+    }
+
     private int lastIndex = -1;
 
     [Header("Weapon Transform Presets")]

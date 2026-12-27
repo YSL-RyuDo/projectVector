@@ -89,7 +89,7 @@ public sealed class VectorShopNavigation : MonoBehaviour
                 orderChanged |= slot.displayed?.id != item?.id;
                 slot.displayed = item;
                 slot.button.interactable = item != null;
-                slot.art.sprite = item == null ? null : item.OutfitId >= 0 ? ProfileArt.Card(item.OutfitId) : icon(item);
+                slot.art.sprite = item == null ? null : item.OutfitId >= 0 && item.OutfitId != 2 ? ProfileArt.Card(item.OutfitId) : icon(item);
                 slot.art.enabled = slot.art.sprite != null;
                 slot.title.text = item?.DisplayName ?? "판매 종료";
                 bool owned = item != null && value.owned.Contains(item.id);

@@ -73,6 +73,13 @@ public class KnifeMotion : MonoBehaviour
         if (!gameObject.activeInHierarchy)
             return;
 
+        var grip = GetComponent<FirstPersonKnifeGrip>();
+        if (grip && grip.Ready)
+        {
+            // Accepted attacks already observe the weapon's fire interval.
+            grip.BeginSwing();
+            return;
+        }
         if (isAttacking)
             return;
 
@@ -91,14 +98,6 @@ public class KnifeMotion : MonoBehaviour
     private IEnumerator AttackRoutine()
     {
         isAttacking = true;
-        var grip = GetComponent<FirstPersonKnifeGrip>();
-        if (grip != null && grip.Ready)
-        {
-            grip.BeginSwing();
-            yield return new WaitForSeconds(attackCooldown);
-            isAttacking = false; attackCoroutine = null;
-            yield break;
-        }
 
         if (animator == null)
         {

@@ -1,6 +1,6 @@
 using UnityEngine;
 
-// A single first-person hand rig is shared by the four roles. Role-specific
+// Controller, Initiator and Entry share the same first-person hand rig.
 // third-person weapon offsets must not determine its grasp point.
 [DefaultExecutionOrder(1500)]
 public sealed class FirstPersonKnifeGrip : MonoBehaviour
@@ -10,14 +10,18 @@ public sealed class FirstPersonKnifeGrip : MonoBehaviour
     Camera viewCamera;
     Quaternion upperBase, foreBase, handBase, leftBase;
     Vector3 rigBase;
+    WeaponPerformance common;
     bool posed;
     bool scaled;
     float swingStarted = -10;
+    bool backhand;
+    float drawn;
     public bool Ready => hand != null && knuckle != null && finger != null;
-    void OnEnable() { Resolve(); swingStarted = -10; }
+    void OnEnable() { Resolve(); swingStarted = -10; drawn = Time.time; backhand = false; }
     void Resolve()
     {
-        // Sentinel uses its own authored Sentinel_Knife_Arm / Knife_Attack animations and ArmADS/sentinelHip transforms.
+        common = GetComponentInParent<WeaponPerformance>();
+        // Sentinel keeps the authored knife stance and uses the shared strike timeline.
         if (GetComponentInParent<CharacterType>()?.Role == AgentRole.Sentinel) { hand = null; return; }
         // SpawnWeaponObject parents this prefab to the authored right-hand holder.
         var t=transform.parent;
@@ -38,14 +42,18 @@ public sealed class FirstPersonKnifeGrip : MonoBehaviour
         if(upper && upper.parent && upper.parent.parent)
             foreach(var bone in upper.parent.parent.GetComponentsInChildren<Transform>(true))if(bone.name=="mixamorig:LeftArm")leftUpper=bone;
     }
-    public void BeginSwing() { if(Ready && Time.time-swingStarted>=.3f)swingStarted=Time.time; }
+    public void BeginSwing()
+    {
+        if (!Ready) return;
+        backhand = Time.time - swingStarted < .85f && !backhand;
+        swingStarted = Time.time;
+    }
     void Restore() { if(!posed)return;upper.localRotation=upperBase;forearm.localRotation=foreBase;hand.localRotation=handBase;if(leftUpper)leftUpper.localRotation=leftBase;if(gripRoot)gripRoot.localPosition=rigBase;posed=false; }
     void Update()=>Restore();
     void OnDisable()=>Restore();
     void LateUpdate()
     {
-        if(!Ready)Resolve();
-        if(!Ready)return;
+        if(!Ready || (common && common.enabled))return;
         upperBase=upper.localRotation;foreBase=forearm.localRotation;handBase=hand.localRotation;
         // Turn the grasp with the blade so its side is readable in first person.
         // The edge still points forward; rotating only the mesh would break the grip.
@@ -67,10 +75,14 @@ public sealed class FirstPersonKnifeGrip : MonoBehaviour
         posed=true;
         float phase=(Time.time-swingStarted)/.3f;
         if(phase>=0 && phase<1 && upper && forearm) {
-            // One arm-driven slash; the held mesh never translates away from the palm.
-            float stroke=Mathf.Sin(phase*Mathf.PI);
-            if(viewCamera)upper.rotation=Quaternion.AngleAxis(-30*stroke,viewCamera.transform.up)*upper.rotation;
-            forearm.localRotation=foreBase*Quaternion.Euler(0,0,8*stroke);posed=true;
+            if (viewCamera)
+                WeaponPerformance.Slash(upper,hand,viewCamera.transform,phase,backhand,true);
+        }
+        else if (viewCamera && Time.time-drawn < .24f)
+        {
+            float lift = 1-Mathf.SmoothStep(0,1,(Time.time-drawn)/.24f);
+            upper.rotation = Quaternion.AngleAxis(19*lift,viewCamera.transform.right)*upper.rotation;
+            hand.rotation = Quaternion.AngleAxis(-28*lift,viewCamera.transform.forward)*hand.rotation;
         }
         Align();
     }
@@ -84,5 +96,7 @@ public sealed class FirstPersonKnifeGrip : MonoBehaviour
         Vector3 palm=(knuckle.position+finger.position)*.5f;
         transform.position=palm-transform.TransformVector(handleCenter);
     }
-    public float GripError => Ready ? Vector3.Distance(transform.TransformPoint(handleCenter),(knuckle.position+finger.position)*.5f) : float.PositiveInfinity;
+    public float GripError => common && common.TryGetBladeGrip(transform,out var palm)
+        ? Vector3.Distance(transform.TransformPoint(handleCenter),palm)
+        : Ready ? Vector3.Distance(transform.TransformPoint(handleCenter),(knuckle.position+finger.position)*.5f) : float.PositiveInfinity;
 }

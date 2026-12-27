@@ -495,6 +495,7 @@ public class Weapon : Item
 
         if (practice != null) practice.GetComponent<PracticeWeaponInput>()?.RecordShot();
 
+        GetComponentInParent<WeaponPerformance>()?.Fired(this);
         if (weaponData.weaponType == WeaponData.WeaponType.Knife) GetComponent<KnifeMotion>()?.PlayAttack();
         PlayAttackRecoilVisual();
         FireCurrentWeapon();
@@ -507,6 +508,7 @@ public class Weapon : Item
 
     public void PlayFireVisualFromServer()
     {
+        GetComponentInParent<WeaponPerformance>()?.Fired(this);
         PlayAttackRecoilVisual();
         PlayRemoteGunSound();
 

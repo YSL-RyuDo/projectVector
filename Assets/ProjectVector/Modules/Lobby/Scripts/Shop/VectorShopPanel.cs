@@ -395,8 +395,15 @@ public sealed class VectorShopPanel : MonoBehaviour
     }
     // Catalog model order is Casual1, PicoChan, UnityChan and Controller.
     public Sprite[] characterCards;
+    private readonly Sprite[] haeunPortraits = new Sprite[4];
     public Sprite Icon(VectorShopItem item)
     {
+        if (item.OutfitId == 2 && item.skin is >= 1 and <= 4)
+        {
+            ref var sprite = ref haeunPortraits[item.skin-1];
+            if (!sprite) sprite = Resources.Load<Sprite>("Shop/Haeun" + item.skin);
+            if (sprite) return sprite;
+        }
         if (item.kind == 0 && item.model >= 0 && characterCards != null && item.model < characterCards.Length && characterCards[item.model])
             return characterCards[item.model];
         icons.TryGetValue(item.kind == 0 ? "character_"+item.model : $"weapon_{item.model}_{item.skin}", out var icon); return icon;

@@ -6,20 +6,20 @@ public class ArmADS : MonoBehaviour
     [System.Serializable]
     public struct WeaponArmTransform
     {
-        [Header("ÆÈ(Arm) ±âº» À§Ä¡ & È¸Àü")]
+        [Header("ï¿½ï¿½(Arm) ï¿½âº» ï¿½ï¿½Ä¡ & È¸ï¿½ï¿½")]
         public Vector3 defaultPosition;
         public Vector3 defaultRotation;
 
-        [Header("ÆÈ(Arm) Á¶ÁØ(ADS) À§Ä¡ & È¸Àü")]
+        [Header("ï¿½ï¿½(Arm) ï¿½ï¿½ï¿½ï¿½(ADS) ï¿½ï¿½Ä¡ & È¸ï¿½ï¿½")]
         public Vector3 adsPosition;
         public Vector3 adsRotation;
 
-        [Header("ÀåÂø ¹«±â(Weapon) À§Ä¡ & È¸Àü ¿ÀÇÁ¼Â")]
+        [Header("ï¿½ï¿½ï¿½ï¿½ ï¿½ï¿½ï¿½ï¿½(Weapon) ï¿½ï¿½Ä¡ & È¸ï¿½ï¿½ ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½")]
         public Vector3 weaponPositionOffset;
         public Vector3 weaponRotationOffset;
     }
 
-    [Header("¹«±â Å¸ÀÔº° À§Ä¡ ¹× ¿ÀÇÁ¼Â ¼³Á¤")]
+    [Header("ï¿½ï¿½ï¿½ï¿½ Å¸ï¿½Ôºï¿½ ï¿½ï¿½Ä¡ ï¿½ï¿½ ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ ï¿½ï¿½ï¿½ï¿½")]
     [SerializeField]
     private WeaponArmTransform arTransform = new WeaponArmTransform
     {
@@ -53,22 +53,22 @@ public class ArmADS : MonoBehaviour
         weaponRotationOffset = Vector3.zero
     };
 
-    [Header("Á¶ÁØ ¼Óµµ")]
+    [Header("ï¿½ï¿½ï¿½ï¿½ ï¿½Óµï¿½")]
     [SerializeField] private float adsSpeed = 15f;
     // Move the entire animated rig together so both hands keep their authored grips.
     private static readonly Vector3 longReloadOffset = new Vector3(.048f, .012f, .15f);
     private static readonly Vector3 pistolReloadOffset = new Vector3(-.068f, .038f, .155f);
 
-    [Header("ÀçÀåÀü ¾Ö´Ï¸ÞÀÌ¼Ç")]
-    [Tooltip("ÀçÀåÀü ¾Ö´Ï¸ÞÀÌ¼ÇÀÇ ¿øº» ±æÀÌ(ÃÊ)")]
+    [Header("ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ ï¿½Ö´Ï¸ï¿½ï¿½Ì¼ï¿½")]
+    [Tooltip("ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ ï¿½Ö´Ï¸ï¿½ï¿½Ì¼ï¿½ï¿½ï¿½ ï¿½ï¿½ï¿½ï¿½ ï¿½ï¿½ï¿½ï¿½(ï¿½ï¿½)")]
     [SerializeField] private float reloadAnimationLength = 1.5f;
 
-    [Header("¾Ö´Ï¸ÞÀÌÅÍ ÂüÁ¶ ¹× ÆÄ¶ó¹ÌÅÍ")]
+    [Header("ï¿½Ö´Ï¸ï¿½ï¿½ï¿½ï¿½ï¿½ ï¿½ï¿½ï¿½ï¿½ ï¿½ï¿½ ï¿½Ä¶ï¿½ï¿½ï¿½ï¿½")]
     [SerializeField] private Animator armAnimator;
     [SerializeField] private string weaponTypeParam = "WeaponType";
     [SerializeField] private string reloadBoolParam = "IsReloading";
 
-    [Header("Ä® °ø°Ý")]
+    [Header("Ä® ï¿½ï¿½ï¿½ï¿½")]
     [SerializeField] private float knifeAttackCooldown = 0.7f;
 
     private Vector3 targetPos;
@@ -87,6 +87,7 @@ public class ArmADS : MonoBehaviour
 
     private float knifeAttackTimer = 0f;
     private bool wasReloading;
+    private WeaponPerformance weaponPerformance;
     private Transform leftShoulder, leftUpper, leftElbow;
     private Vector3 shoulderPosition, upperPosition;
     private Quaternion upperRotation, elbowRotation;
@@ -166,10 +167,11 @@ public class ArmADS : MonoBehaviour
             break;
         }
         playerItem = GetComponentInParent<PlayerItem>(true);
+        weaponPerformance = GetComponentInParent<WeaponPerformance>(true);
 
         if (playerItem == null)
         {
-            Debug.LogError("[ArmADS] PlayerItemÀ» Ã£À» ¼ö ¾ø½À´Ï´Ù.");
+            Debug.LogError("[ArmADS] PlayerItemï¿½ï¿½ Ã£ï¿½ï¿½ ï¿½ï¿½ ï¿½ï¿½ï¿½ï¿½ï¿½Ï´ï¿½.");
         }
 
         if (armAnimator != null)
@@ -189,14 +191,14 @@ public class ArmADS : MonoBehaviour
             return;
         }
 
-        // ÀçÀåÀü
+        // ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½
 
 
         // ADS
 
         // Aim pose is resolved in LateUpdate from the weapon's accepted state.
 
-        // Ä® °ø°Ý
+        // Ä® ï¿½ï¿½ï¿½ï¿½
 
         if (Mouse.current != null &&
             VectorInput.Down("Fire"))
@@ -204,7 +206,7 @@ public class ArmADS : MonoBehaviour
             // FirstPersonKnifeGrip is triggered only by Weapon.OnUse after gameplay locks.
             // Do not layer the legacy raw-input arm clip over that accepted swing.
             bool authoredKnifeGrip = playerItem?.GetCurrentWeapon()?.GetComponent<FirstPersonKnifeGrip>()?.Ready == true;
-            if (!authoredKnifeGrip && currentWeaponType == WeaponData.WeaponType.Knife &&
+            if (!authoredKnifeGrip && !GetComponentInParent<WeaponPerformance>() && currentWeaponType == WeaponData.WeaponType.Knife &&
                 knifeAttackTimer <= 0f)
             {
                 if (armAnimator != null)
@@ -216,19 +218,45 @@ public class ArmADS : MonoBehaviour
             }
         }
 
-        // Ä® °ø°Ý ÄðÅ¸ÀÓ
+        // Ä® ï¿½ï¿½ï¿½ï¿½ ï¿½ï¿½Å¸ï¿½ï¿½
         if (knifeAttackTimer > 0f)
         {
             knifeAttackTimer -= Time.deltaTime;
         }
     }
 
+    public static Vector3 RifleFraming(bool sentinel) => sentinel ? new Vector3(-.036f, -.04f, .145f) : new Vector3(-.05f, -.039f, .058f);
+
     private void LateUpdate()
     {
         Weapon weapon = playerItem != null ? playerItem.GetCurrentWeapon() : null;
         isADS = weapon != null && weapon.IsAiming && !playerItem.IsReloading && !playerItem.IsRemoteReloading;
+        bool equipped = weapon && weapon != lastWeapon;
         UpdateWeaponTypeAndTransform();
         bool reloading = weapon != null && (playerItem.IsReloading || playerItem.IsRemoteReloading);
+        // The weapon rig solves both arms from the base stance. Keep the legacy
+        // sleeve displacement and generic reload clip out of that solve.
+        bool rifle = weaponPerformance && weaponPerformance.UsesRifleHands(weapon);
+        if (rifle)
+        {
+            reloading = false;
+            reloadBlend = 0;
+            if (!isADS) targetPos += RifleFraming(weaponPerformance.SentinelRig);
+            if (equipped && playerItem.IsHeldWeaponVisible)
+            {
+                // FirstPersonEquipmentTransition moves the complete rig into view.
+                // Resolve the AR socket now so it never sweeps in from the old pistol or knife.
+                string stance = currentWeaponType == WeaponData.WeaponType.Pistol ? "Base Layer.Pistol" : "Base Layer.AR";
+                if (armAnimator && armAnimator.isActiveAndEnabled &&
+                    armAnimator.HasState(0, Animator.StringToHash(stance)))
+                {
+                    armAnimator.Play(stance, 0, 0);
+                    armAnimator.Update(0);
+                }
+                transform.SetLocalPositionAndRotation(targetPos, targetRot);
+                weapon.GetComponent<WeaponADS>()?.SnapToHip();
+            }
+        }
         // Drive the animation from accepted reload state, including cancellations.
         if (reloading != wasReloading)
         {
@@ -256,7 +284,7 @@ public class ArmADS : MonoBehaviour
 
     public void Reload()
     {
-        // Ä®Àº ÀçÀåÀü ºÒ°¡´É
+        // Ä®ï¿½ï¿½ ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ ï¿½Ò°ï¿½ï¿½ï¿½
         if (currentWeaponType == WeaponData.WeaponType.Knife)
             return;
 
@@ -268,14 +296,14 @@ public class ArmADS : MonoBehaviour
         if (currentWeapon == null)
             return;
 
-        // ½ÇÁ¦ ÀçÀåÀü °¡´É ¿©ºÎ È®ÀÎ
+        // ï¿½ï¿½ï¿½ï¿½ ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ ï¿½ï¿½ï¿½ï¿½ ï¿½ï¿½ï¿½ï¿½ È®ï¿½ï¿½
         if (!currentWeapon.CanReloadNow())
             return;
 
-        // Weapon.cs¿¡ ÀÌ¹Ì Á¸ÀçÇÏ´Â ÇÔ¼ö »ç¿ë
+        // Weapon.csï¿½ï¿½ ï¿½Ì¹ï¿½ ï¿½ï¿½ï¿½ï¿½ï¿½Ï´ï¿½ ï¿½Ô¼ï¿½ ï¿½ï¿½ï¿½
         float reloadTime = currentWeapon.GetWeaponReLoadTime();
 
-        // reloadTime¿¡ ¸ÂÃç Animator ¼Óµµ º¯°æ
+        // reloadTimeï¿½ï¿½ ï¿½ï¿½ï¿½ï¿½ Animator ï¿½Óµï¿½ ï¿½ï¿½ï¿½ï¿½
         SetReloadAnimationSpeed(reloadTime);
 
         if (armAnimator != null)
@@ -283,7 +311,7 @@ public class ArmADS : MonoBehaviour
             armAnimator.SetBool(reloadBoolParam, true);
         }
 
-        // ÀçÀåÀü Áß ADS ÇØÁ¦
+        // ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ ï¿½ï¿½ ADS ï¿½ï¿½ï¿½ï¿½
         isADS = false;
     }
 
@@ -293,7 +321,7 @@ public class ArmADS : MonoBehaviour
         {
             armAnimator.SetBool(reloadBoolParam, false);
 
-            // Animator ¼Óµµ ¿ø»óº¹±¸
+            // Animator ï¿½Óµï¿½ ï¿½ï¿½ï¿½óº¹±ï¿½
             armAnimator.speed = 1f;
         }
 
@@ -320,19 +348,19 @@ public class ArmADS : MonoBehaviour
         }
 
         /*
-         * ¿¹½Ã
+         * ï¿½ï¿½ï¿½ï¿½
          *
-         * Reload ¾Ö´Ï¸ÞÀÌ¼Ç ¿øº» ±æÀÌ = 1.5ÃÊ
+         * Reload ï¿½Ö´Ï¸ï¿½ï¿½Ì¼ï¿½ ï¿½ï¿½ï¿½ï¿½ ï¿½ï¿½ï¿½ï¿½ = 1.5ï¿½ï¿½
          *
-         * ¹«±â A
+         * ï¿½ï¿½ï¿½ï¿½ A
          * reloadTime = 1.5
          * Animator.speed = 1.0
          *
-         * ¹«±â B
+         * ï¿½ï¿½ï¿½ï¿½ B
          * reloadTime = 2.0
          * Animator.speed = 0.75
          *
-         * ¹«±â C
+         * ï¿½ï¿½ï¿½ï¿½ C
          * reloadTime = 1.0
          * Animator.speed = 1.5
          */
@@ -379,7 +407,7 @@ public class ArmADS : MonoBehaviour
                 break;
         }
 
-        // Animator WeaponType º¯°æ
+        // Animator WeaponType ï¿½ï¿½ï¿½ï¿½
         if (armAnimator != null &&
             (lastWeaponTypeValue != animWeaponTypeValue ||
              armAnimator.GetInteger(weaponTypeParam) != animWeaponTypeValue))
@@ -392,7 +420,7 @@ public class ArmADS : MonoBehaviour
             );
         }
 
-        // ¹«±â°¡ º¯°æµÆÀ» ¶§
+        // ï¿½ï¿½ï¿½â°¡ ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ ï¿½ï¿½
         if (currentWeapon != null &&
             currentWeapon != lastWeapon)
         {
@@ -409,14 +437,14 @@ public class ArmADS : MonoBehaviour
                     currentSetting.weaponRotationOffset
                 );
 
-            // ¹«±â º¯°æ ½Ã Animator ¼Óµµ ÃÊ±âÈ­
+            // ï¿½ï¿½ï¿½ï¿½ ï¿½ï¿½ï¿½ï¿½ ï¿½ï¿½ Animator ï¿½Óµï¿½ ï¿½Ê±ï¿½È­
             if (armAnimator != null)
             {
                 armAnimator.speed = 1f;
             }
         }
 
-        // ADS À§Ä¡ / ±âº» À§Ä¡
+        // ADS ï¿½ï¿½Ä¡ / ï¿½âº» ï¿½ï¿½Ä¡
         if (isADS)
         {
             targetPos =
@@ -455,7 +483,7 @@ public class ArmADS : MonoBehaviour
         WeaponData.WeaponType weaponType =
             currentWeapon.GetWeaponType();
 
-        // Pistol / Knife / ShotGun´Â ADS ºÒ°¡´É
+        // Pistol / Knife / ShotGunï¿½ï¿½ ADS ï¿½Ò°ï¿½ï¿½ï¿½
         if (weaponType == WeaponData.WeaponType.Pistol ||
             weaponType == WeaponData.WeaponType.Knife ||
             weaponType == WeaponData.WeaponType.Shotgun)
