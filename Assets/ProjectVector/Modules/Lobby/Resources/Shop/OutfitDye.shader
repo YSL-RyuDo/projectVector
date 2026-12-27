@@ -40,9 +40,10 @@ Shader "Hidden/Vector/OutfitDye"
                 }
                 else if (_Hero < 2.5)
                 {
-                    // Haeun: keep the print highlights and recolor the dark sweatshirt.
-                    tint = lerp(_Primary.rgb,_Accent.rgb,smoothstep(.18,.53,v)) * min(1,v*2.2+.035);
-                    c = lerp(c,tint,1-smoothstep(.49,.78,v));
+                    // Haeun: restrict the shared face and sleeve atlas to saturated violet fabric.
+                    float fabric = smoothstep(.08,.23,c.b-max(c.r,c.g)) * smoothstep(.13,.35,c.b-c.g);
+                    tint = lerp(_Accent.rgb,_Primary.rgb,smoothstep(.42,.89,v));
+                    c = lerp(c,tint*min(1,v*1.32),fabric);
                 }
                 else
                 {

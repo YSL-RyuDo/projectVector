@@ -111,6 +111,12 @@ public class MyPagePanelController : MonoBehaviour
         SetText("CardNicknameText", name);
     }
 
+    public void OpenMyCards()
+    {
+        OpenSelf();
+        tabs.Open(MyPageTabController.Page.ChipCraft);
+    }
+
     public void OpenSelf() => OpenForUser(string.Empty);
 
     public void OpenForUser(string userId)
@@ -343,11 +349,21 @@ public class MyPagePanelController : MonoBehaviour
             var icon = Find($"BattleSlot{i}Icon")?.GetComponent<HonorSymbolGraphic>();
             if (icon) icon.Kind = displayedStats[i] switch
             {
-                "winRate" => HonorSymbolGraphic.Symbol.Trophy,
-                "mvpRate" => HonorSymbolGraphic.Symbol.Medal,
-                "playCount" => HonorSymbolGraphic.Symbol.Rank,
-                "avgDamage" or "totalDamage" => HonorSymbolGraphic.Symbol.Damage,
-                "skinCount" or "weaponSkinCount" => HonorSymbolGraphic.Symbol.Shirt,
+                "winRate" => HonorSymbolGraphic.Symbol.Wins,
+                "totalKills" => HonorSymbolGraphic.Symbol.Eliminations,
+                "avgDamage" => HonorSymbolGraphic.Symbol.Firepower,
+                "playCount" => HonorSymbolGraphic.Symbol.Matches,
+                "mvpRate" => HonorSymbolGraphic.Symbol.StarRate,
+                "headshotRate" => HonorSymbolGraphic.Symbol.Precision,
+                "avgKills" => HonorSymbolGraphic.Symbol.RoundKills,
+                "totalAssists" => HonorSymbolGraphic.Symbol.Assist,
+                "totalDamage" => HonorSymbolGraphic.Symbol.Impact,
+                "headshotKills" => HonorSymbolGraphic.Symbol.Headshot,
+                "skinCount" => HonorSymbolGraphic.Symbol.Collection,
+                "weaponSkinCount" => HonorSymbolGraphic.Symbol.Weapon,
+                "spikePlants" => HonorSymbolGraphic.Symbol.Plant,
+                "spikeDefuses" => HonorSymbolGraphic.Symbol.Defuse,
+                "mvpCount" => HonorSymbolGraphic.Symbol.Mvp,
                 _ => HonorSymbolGraphic.Symbol.Target
             };
         }

@@ -20,8 +20,26 @@ public sealed class VectorShopNavigation : MonoBehaviour
         public Button button;
         public Image art;
         public TMP_Text title, cost;
+        [NonSerialized] public VectorShopItem displayed;
     }
     public ExchangeSlot[] exchange;
+    [SerializeField] private TMP_Text exchangeSummary;
+    [SerializeField] private ScrollRect[] exchangeLists;
+
+    public void OpenExchange(int slotId)
+    {
+        var item = exchange.FirstOrDefault(slot => slot.itemId == slotId)?.displayed;
+        if (item != null) OpenProduct(item.id);
+    }
+
+    private void ResetExchangeScroll()
+    {
+        foreach (var list in exchangeLists)
+        {
+            list.StopMovement();
+            list.horizontalNormalizedPosition = 0;
+        }
+    }
 
     public int CurrentPage { get; private set; }
     private int filter = -1;
@@ -42,6 +60,7 @@ public sealed class VectorShopNavigation : MonoBehaviour
         }
         for (int i=0;i<pages.Length;++i) pages[i].SetActive(i==page);
         for (int i=0;i<tabs.Length;++i) tabs[i].color=i==page?Selected:Normal;
+        if (page == 3) ResetExchangeScroll();
         if (legacyMoney != null) legacyMoney.SetActive(false);
     }
     public void Filter(int kind)
@@ -55,15 +74,33 @@ public sealed class VectorShopNavigation : MonoBehaviour
     public void Refresh(VectorShopState value, Func<VectorShopItem,Sprite> icon)
     {
         state=value; wallet.text="";
-        foreach (var slot in exchange)
+        int available = 0, total = 0;
+        bool orderChanged = false;
+        // Keep each shelf's authored geometry and bind its offers in ownership order.
+        foreach (var shelf in exchange.GroupBy(slot => slot.button.transform.parent))
         {
-            var item = value.items.FirstOrDefault(i => i.id == slot.itemId);
-            slot.button.interactable = item != null;
-            slot.art.sprite = item == null ? null : icon(item);
-            slot.art.enabled = slot.art.sprite != null;
-            slot.title.text = item?.DisplayName ?? "판매 종료";
-            slot.cost.text = item == null ? "" : value.owned.Contains(item.id) ? "보유 중" : $"코인  {item.price:N0}";
+            var offers = shelf.Select(slot => value.items.FirstOrDefault(i => i.id == slot.itemId))
+                .Where(i => i != null).OrderBy(i => value.owned.Contains(i.id)).ToArray();
+            total += offers.Length;
+            int index = 0;
+            foreach (var slot in shelf)
+            {
+                var item = index < offers.Length ? offers[index++] : null;
+                orderChanged |= slot.displayed?.id != item?.id;
+                slot.displayed = item;
+                slot.button.interactable = item != null;
+                slot.art.sprite = item == null ? null : item.OutfitId >= 0 ? ProfileArt.Card(item.OutfitId) : icon(item);
+                slot.art.enabled = slot.art.sprite != null;
+                slot.title.text = item?.DisplayName ?? "판매 종료";
+                bool owned = item != null && value.owned.Contains(item.id);
+                if (item != null && !owned) ++available;
+                slot.cost.text = item == null ? "" : owned ? "보유 중" : $"코인  {item.price:N0}";
+                slot.cost.transform.parent.GetComponent<Image>().color = owned ? Normal : Selected;
+            }
         }
+        exchangeSummary.text = total == 0 ? "상품 정보 없음" : available == 0 ? $"전 상품 보유   {total} / {total}"
+            : $"미보유 {available}종     /     전체 {total}종";
+        if (orderChanged && CurrentPage == 3) ResetExchangeScroll();
         foreach(var slot in products.Concat(featured ?? Array.Empty<VectorShopSlot>()))
         {
             var item=state.items.FirstOrDefault(i=>i.id==slot.itemId);

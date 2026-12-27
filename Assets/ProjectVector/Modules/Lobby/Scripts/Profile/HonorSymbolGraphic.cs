@@ -4,12 +4,17 @@ using UnityEngine.UI;
 // Simple vector pictograms stay sharp at every Canvas scale and need no font fallback.
 public sealed class HonorSymbolGraphic : MaskableGraphic
 {
-    public enum Symbol { Room, Trophy, Microphone, Rank, Shirt, Medal, Case, Target, Damage }
+    public enum Symbol { Room, Trophy, Microphone, Rank, Shirt, Medal, Case, Target, Damage, Matches, Eliminations, Wins, Firepower, Mvp, StarRate, Precision, RoundKills, Assist, Impact, Headshot, Collection, Weapon, Plant, Defuse }
     [SerializeField] private Symbol symbol;
     public Symbol Kind { get => symbol; set { symbol = value; SetVerticesDirty(); } }
     protected override void OnPopulateMesh(VertexHelper mesh)
     {
         mesh.Clear();
+        if ((int)symbol >= (int)Symbol.Matches)
+        {
+            DrawCareerMark(mesh);
+            return;
+        }
         switch (symbol)
         {
             case Symbol.Target:
@@ -79,6 +84,137 @@ public sealed class HonorSymbolGraphic : MaskableGraphic
                 break;
         }
     }
+    private void DrawCareerMark(VertexHelper m)
+    {
+        // Draw the disc and rim behind the foreground in a single UI mesh.
+        Oval(m,.5f,.5f,.49f,.49f);
+        var vertex = UIVertex.simpleVert;
+        for (int i = 0; i < m.currentVertCount; ++i)
+        {
+            m.PopulateUIVertex(ref vertex,i);
+            vertex.color = new Color32(17,38,55,255);
+            m.SetUIVertex(vertex,i);
+        }
+        switch (symbol)
+        {
+            case Symbol.Collection:
+                // Stacked swatch cards.
+                Frame(m,.37f,.22f,.77f,.63f,.065f);
+                Line(m,.24f,.78f,.64f,.78f,.06f);
+                Line(m,.25f,.8f,.25f,.36f,.06f);
+                Poly(m,.43f,.28f,.70f,.28f,.70f,.56f);
+                break;
+            case Symbol.Weapon:
+                Poly(m,.15f,.65f,.81f,.65f,.81f,.51f,.15f,.51f);
+                Poly(m,.20f,.52f,.36f,.52f,.29f,.28f,.14f,.28f);
+                Poly(m,.43f,.52f,.57f,.52f,.67f,.31f,.54f,.28f);
+                Line(m,.74f,.58f,.91f,.58f,.06f);
+                Line(m,.35f,.70f,.53f,.70f,.06f);
+                break;
+            case Symbol.Plant:
+            case Symbol.Defuse:
+                Frame(m,.23f,.21f,.77f,.48f,.06f);
+                Line(m,.32f,.345f,.48f,.345f,.052f);
+                Oval(m,.65f,.345f,.05f,.05f);
+                if (symbol == Symbol.Plant)
+                {
+                    Line(m,.5f,.86f,.5f,.60f,.08f);
+                    Poly(m,.32f,.70f,.68f,.70f,.5f,.51f);
+                }
+                else
+                {
+                    Line(m,.29f,.71f,.44f,.565f,.08f);
+                    Line(m,.415f,.565f,.70f,.84f,.08f);
+                }
+                break;
+            case Symbol.Headshot:
+                Oval(m,.5f,.59f,.145f,.17f);
+                Poly(m,.23f,.25f,.32f,.38f,.68f,.38f,.77f,.25f);
+                Line(m,.15f,.61f,.30f,.61f,.06f);
+                Line(m,.70f,.61f,.85f,.61f,.06f);
+                Line(m,.5f,.78f,.5f,.88f,.055f);
+                break;
+            case Symbol.Precision:
+                Ring(m,.5f,.5f,.29f,.05f);
+                Line(m,.37f,.35f,.63f,.65f,.06f);
+                Oval(m,.39f,.60f,.05f,.05f);
+                Oval(m,.61f,.40f,.05f,.05f);
+                break;
+            case Symbol.Assist:
+                Oval(m,.38f,.62f,.13f,.135f);
+                Poly(m,.14f,.29f,.22f,.43f,.54f,.43f,.62f,.29f);
+                Line(m,.59f,.54f,.85f,.54f,.072f);
+                Line(m,.72f,.41f,.72f,.67f,.072f);
+                break;
+            case Symbol.Impact:
+                Poly(m,.53f,.85f,.23f,.43f,.52f,.43f,.69f,.85f);
+                Poly(m,.47f,.57f,.77f,.57f,.37f,.14f);
+                break;
+            case Symbol.RoundKills:
+                Ring(m,.50f,.5f,.28f,.05f);
+                Line(m,.35f,.35f,.65f,.65f,.07f);
+                Line(m,.35f,.65f,.65f,.35f,.07f);
+                break;
+            case Symbol.StarRate:
+                for (int j=0;j<5;j++)
+                {
+                    float angle = j*Mathf.PI*.4f;
+                    Poly(m,.5f,.5f,
+                        .5f+.16f*Mathf.Sin(angle-.628f),.5f+.16f*Mathf.Cos(angle-.628f),
+                        .5f+.34f*Mathf.Sin(angle),.5f+.34f*Mathf.Cos(angle),
+                        .5f+.16f*Mathf.Sin(angle+.628f),.5f+.16f*Mathf.Cos(angle+.628f));
+                }
+                break;
+            case Symbol.Matches:
+                // Shield with a double rank chevron.
+                Line(m,.24f,.75f,.76f,.75f,.055f);
+                foreach (float s in new[] { -1f, 1f })
+                {
+                    float x = .5f + s*.245f;
+                    Line(m,x,.75f,x,.39f,.055f);
+                    Line(m,x,.40f,.5f,.20f,.055f);
+                    for (int j=0;j<2;j++)
+                        Line(m,.5f+s*.15f,.54f-j*.13f,.5f,.63f-j*.13f,.055f);
+                }
+                break;
+            case Symbol.Eliminations:
+                Ring(m,.5f,.5f,.235f,.05f);
+                Oval(m,.5f,.5f,.065f,.065f);
+                foreach (float d in new[] { -.32f,.32f })
+                {
+                    Line(m,.5f+d,.5f,.5f+d*.5f,.5f,.052f);
+                    Line(m,.5f,.5f+d,.5f,.5f+d*.5f,.052f);
+                }
+                break;
+            case Symbol.Wins:
+                Poly(m,.33f,.75f,.67f,.75f,.64f,.52f,.5f,.39f,.36f,.52f);
+                foreach (float d in new[] { -.27f,.27f })
+                {
+                    Line(m,.5f+d*.5f,.68f,.5f+d,.68f,.05f);
+                    Line(m,.5f+d,.70f,.5f+d*.88f,.53f,.05f);
+                    Line(m,.5f+d*.88f,.53f,.5f+d*.38f,.47f,.05f);
+                }
+                Line(m,.5f,.44f,.5f,.27f,.065f);
+                Line(m,.34f,.26f,.66f,.26f,.065f);
+                break;
+            case Symbol.Firepower:
+                for (int i=0;i<3;i++)
+                {
+                    float x=.30f+.20f*i, y=i==1 ? .80f : .68f;
+                    Poly(m,x-.067f,.36f,x-.067f,y-.14f,x,y,x+.067f,y-.14f,x+.067f,.36f);
+                    Line(m,x-.07f,.28f,x+.07f,.28f,.066f);
+                }
+                break;
+            case Symbol.Mvp:
+                Poly(m,.26f,.4f,.18f,.70f,.43f,.52f);
+                Poly(m,.31f,.4f,.5f,.79f,.69f,.4f);
+                Poly(m,.74f,.4f,.82f,.70f,.57f,.52f);
+                Line(m,.26f,.425f,.74f,.425f,.10f);
+                Line(m,.28f,.29f,.72f,.29f,.07f);
+                break;
+        }
+    }
+
     private void Frame(VertexHelper m, float x, float y, float xx, float yy, float w)
     { Line(m,x,y,xx,y,w); Line(m,xx,y,xx,yy,w); Line(m,xx,yy,x,yy,w); Line(m,x,yy,x,y,w); }
     private void Ring(VertexHelper m, float x, float y, float r, float w)

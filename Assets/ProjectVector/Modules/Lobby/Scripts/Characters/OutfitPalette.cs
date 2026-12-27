@@ -42,7 +42,7 @@ public static class OutfitPalette
     static bool Clothing(int id, string name) => id switch {
         0 => name == "body_01",
         1 => name=="Character1UV_1_BaseMap" || name=="Character1UV_2_BaseMap",
-        2 => name=="Casual1",
+        2 => name=="T_Centinal_Face",
         3 => name=="pico_chan_chr_pico_00_clothes_c",
         _ => false
     };
@@ -83,14 +83,14 @@ public static class OutfitPalette
         if (!model || (uint)id >= 4 || (uint)style > 4) return 0;
         int changed = 0;
         var block = new MaterialPropertyBlock();
-        // All first-person rigs use Serin's UVs and dye mask, with the wearer's colors.
+        // Sentinel shares its clothing atlas between the body and first-person arms.
         var arms = model.GetComponent<PlayerMovement>()?.FirstPersonOutfitRoot;
         foreach (var renderer in model.GetComponentsInChildren<Renderer>(true))
         {
             if (!(renderer is MeshRenderer || renderer is SkinnedMeshRenderer)) continue;
             bool firstPerson = arms && renderer.transform.IsChildOf(arms.transform);
-            if (firstPerson && renderer.name != "Arm1" && renderer.name != "Arm2") continue;
-            int atlasHero = firstPerson ? 1 : id;
+            if (firstPerson && id != 2 && renderer.name != "Arm1" && renderer.name != "Arm2") continue;
+            int atlasHero = firstPerson && id != 2 ? 1 : id;
             var materials = renderer.sharedMaterials;
             for (int i=0;i<materials.Length;i++)
             {

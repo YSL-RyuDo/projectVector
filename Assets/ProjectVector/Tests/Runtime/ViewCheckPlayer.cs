@@ -1760,8 +1760,10 @@ public sealed class ViewCheckPlayer : MonoBehaviour
         {
             var arm=identity.GetComponent<PlayerMovement>().FirstPersonOutfitRoot;
             Require(arm,"Arm rig "+identity.CharacterId);
-            var sleeves=arm.GetComponentsInChildren<SkinnedMeshRenderer>(true).Where(x=>x.name=="Arm1"||x.name=="Arm2").ToArray();
-            Require(sleeves.Length>=2,"Sleeve count "+identity.CharacterId);
+            var sentinel = identity.CharacterId == 2;
+            var sleeves = arm.GetComponentsInChildren<SkinnedMeshRenderer>(true)
+                .Where(x => sentinel ? x.name == "SM_Centinel_Arms" : x.name == "Arm1" || x.name == "Arm2").ToArray();
+            Require(sentinel ? sleeves.Length == 1 : sleeves.Length >= 2,"Sleeve count "+identity.CharacterId);
             int equipped = ready[699+(int)identity.PlayerId-1];
             void CheckArms(int style)
             {
@@ -1769,6 +1771,12 @@ public sealed class ViewCheckPlayer : MonoBehaviour
                 foreach(var sleeve in sleeves)
                 {
                     sleeve.GetPropertyBlock(block,0);
+                    if (sentinel)
+                    {
+                        var second = new MaterialPropertyBlock();
+                        sleeve.GetPropertyBlock(second,1);
+                        Require(second.GetTexture("_BaseMap") == block.GetTexture("_BaseMap"), "Sentinel sleeve material mismatch");
+                    }
                     var texture = block.GetTexture("_BaseMap");
                     Require(style == 0 ? texture == sleeve.sharedMaterial.GetTexture("_BaseMap")
                         : texture is RenderTexture rt && rt.name.EndsWith("_"+OutfitPalette.Names[OutfitPalette.Index(identity.CharacterId,style)]),

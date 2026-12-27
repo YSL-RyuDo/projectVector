@@ -11,10 +11,15 @@ public static class SentinelArmMotionAuthoring
     const string Clip="Assets/ProjectVector/Shared/Characters/Effects/Sentinel/Sentinel/Sentinel_Deploy_FP.anim";
     public static void AuthorVerifyAndBuild()
     {
+        Author();
+        SentinelPlacementVerification.VerifyAndBuild();
+    }
+    public static void Author()
+    {
         if(!Application.isBatchMode)throw new Exception("Isolated batch only");
         var root=PrefabUtility.LoadPrefabContents(Prefab);
         try{
-            var model=root.transform.Find("CameraRoot/Controller Model_Riging (1)");
+            var model=root.GetComponent<PlayerMovement>().FirstPersonOutfitRoot.transform;
             if(!model)throw new Exception("Missing existing first-person skeleton");
             var camera=root.GetComponent<PlayerCameraController>().PlayerCamera.transform;
             var bones=model.GetComponentsInChildren<Transform>(true).Where(t=>t==model||t.name=="Armature"||t.name.StartsWith("mixamorig:")).ToArray();
@@ -66,7 +71,6 @@ public static class SentinelArmMotionAuthoring
             Debug.Log("SENTINEL_TWO_ARM_RESTORE_PASS: authored neutral clip; right arm lowered; all bone/camera state restored");
         }finally{PrefabUtility.UnloadPrefabContents(root);}
         AssetDatabase.SaveAssets();
-        SentinelPlacementVerification.VerifyAndBuild();
     }
 }
 #endif

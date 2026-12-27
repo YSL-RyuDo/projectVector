@@ -14,6 +14,14 @@ public sealed class VectorShopSlot
     public TMP_Text label, gradeLabel, acquisition;
 }
 
+[Serializable]
+public sealed class SupplyRow
+{
+    public GameObject root;
+    public Image icon;
+    public TMP_Text itemName, grade, detail, amount;
+}
+
 // Scene-authored UI only. No UI creation, destruction or layout in play mode.
 public sealed class VectorShopPanel : MonoBehaviour
 {
@@ -39,6 +47,9 @@ public sealed class VectorShopPanel : MonoBehaviour
     public Button[] transactionButtons;
     public TMP_Text drawCost, currencyButtonLabel;
     public Button retryButton;
+    [SerializeField] private Button buySelection;
+    [SerializeField] private TMP_Text selectionAction;
+    [SerializeField] private ScrollRect rewardScroll;
     private static VectorShopPanel instance;
     private VectorShopState state;
     private VectorShopItem selected;
@@ -99,6 +110,8 @@ public sealed class VectorShopPanel : MonoBehaviour
         bool transaction = pending != 0 && pending == value.request;
         if (transaction) pending = 0;
         Refresh();
+        if (historyPanel.activeSelf) FillHistory();
+        if (probabilityPanel.activeSelf) FillChances();
         if (value.status != 0)
         {
             status.text = new[] { "", "상점 데이터 오류", "잘못된 요청", "재화가 부족합니다", "이미 상점에서 보유한 스킨입니다", "저장 실패. 재화는 차감되지 않았습니다" }[Mathf.Clamp(value.status,0,5)];
@@ -117,7 +130,7 @@ public sealed class VectorShopPanel : MonoBehaviour
                 });
             else ShowResults(value.rewards);
         }
-        if (historyPanel.activeSelf) FillHistory();
+
     }
     private void Refresh()
     {
@@ -180,7 +193,16 @@ public sealed class VectorShopPanel : MonoBehaviour
         for (int i=0;i<rarityGroups.Length;++i) rarityGroups[i].SetActive(grade < 0 || i == grade);
         if (state == null) { status.text = "상점 데이터를 기다리는 중입니다"; RequestState(); return; }
         var item = state.items.FirstOrDefault(i => (grade < 0 || i.grade == grade) && (initialId < 0 || initialId == i.id));
-        if (item != null) SelectReward(item.id);
+        if (item == null) return;
+        SelectReward(item.id);
+        Canvas.ForceUpdateCanvases();
+        rewardScroll.StopMovement();
+        var slot = rewardSlots.FirstOrDefault(s => s.itemId == item.id);
+        var content = rewardScroll.content;
+        float range = content.rect.height - rewardScroll.viewport.rect.height;
+        float top = slot == null ? 0 : content.rect.yMax - content.InverseTransformPoint(slot.root.transform.position).y;
+        rewardScroll.verticalNormalizedPosition = initialId < 0 || range <= 0 ? 1 :
+            1 - Mathf.Clamp01((top - rewardScroll.viewport.rect.height * .5f) / range);
     }
     public void SelectReward(int id)
     {
@@ -198,30 +220,100 @@ public sealed class VectorShopPanel : MonoBehaviour
     private void UpdateDescription()
     {
         if (selected == null || state == null) return;
-        description.text = $"<size=32>{selected.DisplayName}</size>\n\n{selected.GradeName} · {(selected.kind == 0 ? "의상 색상 스킨" : "무기 스킨")}\n\n개별 확률 {state.Chance(selected):0.###}%\n{(state.owned.Contains(selected.id) ? "보유 중" : "미보유")}\n\n코인 ×{selected.price:N0}";
+        bool owned = state.owned.Contains(selected.id);
+        buySelection.interactable = !owned && pending == 0 && state.status != 1;
+        selectionAction.text = owned ? "보유 중" : "스킨 구매";
+        string gradeColor = ColorUtility.ToHtmlStringRGB(GradeColors[selected.grade]);
+        description.text = $"<color=#{gradeColor}>{selected.GradeName}</color>   /   {(selected.kind == 0 ? "캐릭터 의상" : "무기 스킨")}\n\n<size=31>{selected.DisplayName}</size>\n\n\n<color=#A7BFCE>개별 획득 확률</color>\n<size=28>{state.Chance(selected):0.######}%</size>\n\n<color=#A7BFCE>가격</color>\n<size=28>{selected.price:N0} 코인</size>";
     }
     public void ConfirmPurchase()
     {
-        if (selected == null) return;
+        if (selected == null || state == null || state.owned.Contains(selected.id)) return;
         purchaseItem = selected.id; purchaseText.text = $"{selected.DisplayName}\n코인 ×{selected.price:N0}\n구매하시겠습니까?";
         purchasePanel.SetActive(true);
     }
     public void Purchase() { purchasePanel.SetActive(false); Transact(2,1,purchaseItem); }
+    [SerializeField] private SupplyRow[] historyRows, chanceRows;
+    [SerializeField] private Button historyPrevious, historyNext, chancePrevious, chanceNext;
+    [SerializeField] private TMP_Text chancePage, chanceMessage, historyMessage;
+    private int chanceIndex;
+
+    private void BindSupplyRow(SupplyRow row, VectorShopItem item, string detail, string amount, Color amountColor)
+    {
+        row.root.SetActive(true);
+        row.icon.sprite = item == null ? null : Icon(item);
+        row.icon.enabled = row.icon.sprite != null;
+        row.itemName.text = item?.DisplayName ?? "이전 시즌 상품";
+        row.grade.text = item?.GradeName ?? "-";
+        row.grade.color = item == null ? Color.white : GradeColors[item.grade];
+        row.detail.text = detail;
+        row.amount.text = amount;
+        row.amount.color = amountColor;
+    }
+
     public void ShowProbabilities()
     {
-        CloseDialogs(); probabilityPanel.SetActive(true);
-        if (state == null) return;
-        probabilityText.text = "신화 5% · 희귀 24% · 고급 71%\n등급 내 무기 스킨과 캐릭터별 의상 묶음은 균등 확률입니다. 의상은 4색 중 1색을 균등 추첨합니다.\n매 회 독립 추첨 / 천장 없음\n1회: 코인 300 또는 티켓 1 / 10회: 코인 3,000 또는 티켓 10\n중복 환급(코인): 신화150 · 희귀75 · 고급30\n\n" + string.Join("\n", state.items.OrderBy(i => i.grade).Select(i => $"[{i.GradeName}] {i.DisplayName}   {state.Chance(i):0.######}%"));
+        CloseDialogs();
+        chanceIndex = 0;
+        probabilityPanel.SetActive(true);
+        FillChances();
+        if (state == null || state.status != 0) RequestState();
     }
-    public void ShowHistory() { CloseDialogs(); historyPanel.SetActive(true); FillHistory(); RequestState(); }
+
+    public void PreviousChance() { --chanceIndex; FillChances(); }
+    public void NextChance() { ++chanceIndex; FillChances(); }
+
+    private void FillChances()
+    {
+        var items = state?.items.OrderBy(i => i.grade).ToArray() ?? Array.Empty<VectorShopItem>();
+        int rows = chanceRows.Length;
+        int pages = Mathf.Max(1, (items.Length + rows - 1) / rows);
+        chanceIndex = Mathf.Clamp(chanceIndex, 0, pages - 1);
+        chancePage.text = $"{chanceIndex + 1} / {pages}";
+        chancePrevious.interactable = chanceIndex > 0;
+        chanceNext.interactable = chanceIndex + 1 < pages;
+        chanceMessage.text = state == null ? "보급 정보를 불러오는 중입니다." :
+            items.Length == 0 ? "확률 정보를 불러올 수 없습니다." : "";
+        for (int i = 0; i < rows; ++i)
+        {
+            int index = chanceIndex * rows + i;
+            if (index >= items.Length) { chanceRows[i].root.SetActive(false); continue; }
+            var item = items[index];
+            BindSupplyRow(chanceRows[i], item, item.kind == 0 ? "캐릭터 의상" : "무기 스킨",
+                $"{state.Chance(item):0.000000}%", GradeColors[item.grade]);
+        }
+    }
+
+    public void ShowHistory()
+    {
+        CloseDialogs();
+        historyPanel.SetActive(true);
+        FillHistory();
+        RequestState();
+    }
     public void PreviousHistory() { if (state != null && state.page > 0) RequestState(state.page - 1); }
     public void NextHistory() { if (state != null && state.page + 1 < Mathf.Min(state.pages, VectorShopState.HistoryPageLimit)) RequestState(state.page + 1); }
     private void FillHistory()
     {
-        if (state == null) return;
-        historyPage.text = $"{state.page+1} / {state.pages}";
-        historyText.lineSpacing = 10f;
-        historyText.text = state.history.Count == 0 ? "아직 획득 기록이 없습니다." : string.Join("\n", state.history.Select(r => $"{DateTimeOffset.FromUnixTimeSeconds(r.time).ToLocalTime():yyyy-MM-dd HH:mm:ss}   {state.items.FirstOrDefault(i=>i.id==r.item)?.DisplayName}   {(r.duplicate ? $"중복 · 코인 +{r.refund}" : "NEW ×1")}"));
+        int count = state?.history.Count ?? 0;
+        int page = state?.page ?? 0, pages = state?.pages ?? 1;
+        historyPage.text = $"{page + 1} / {pages}";
+        historyPrevious.interactable = page > 0;
+        historyNext.interactable = page + 1 < pages;
+        historyMessage.text = state == null ? "기록을 불러오는 중입니다." :
+            state.status != 0 ? "기록을 불러올 수 없습니다." : count == 0 ? "아직 획득 기록이 없습니다." : "";
+        int duplicates = 0, refund = 0;
+        for (int i = 0; i < historyRows.Length; ++i)
+        {
+            if (i >= count) { historyRows[i].root.SetActive(false); continue; }
+            var reward = state.history[i];
+            if (reward.duplicate) { ++duplicates; refund += reward.refund; }
+            var time = DateTimeOffset.FromUnixTimeSeconds(reward.time).ToLocalTime();
+            BindSupplyRow(historyRows[i], state.items.FirstOrDefault(item => item.id == reward.item),
+                $"{time:yyyy.MM.dd  HH:mm:ss}", reward.duplicate ? $"중복   +{reward.refund:N0} 코인" : "신규 획득",
+                reward.duplicate ? GradeColors[0] : GradeColors[2]);
+        }
+        historyText.text = $"신규 획득\n<size=38><color=#65DBFF>{count - duplicates}개</color></size>\n\n중복 획득\n<size=38>{duplicates}개</size>\n\n환급 코인\n<size=38><color=#FFCB4E>+{refund:N0}</color></size>";
     }
     private void ShowResults(IReadOnlyList<VectorShopReward> rewards) => PresentResults(rewards, state.items);
 

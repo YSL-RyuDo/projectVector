@@ -546,6 +546,18 @@ public class CharacterPanelController : MonoBehaviour
         if (currentSpawnedModel == null) return;
 
         SetSpinning(false);
+        if (zoomed && previewRawImage && eventData.delta.y != 0f)
+        {
+            var rect = eventData.pointerDrag ? eventData.pointerDrag.GetComponent<RectTransform>() : null;
+            if (!rect) rect = previewRawImage.rectTransform;
+            if (RectTransformUtility.ScreenPointToLocalPointInRectangle(rect, eventData.position, eventData.pressEventCamera, out var now)
+                && RectTransformUtility.ScreenPointToLocalPointInRectangle(rect, eventData.position - eventData.delta, eventData.pressEventCamera, out var before))
+            {
+                var crop = previewRawImage.uvRect;
+                crop.y = Mathf.Clamp(crop.y - (now.y - before.y) * crop.height / Mathf.Max(1f, rect.rect.height), 0, 1f - crop.height);
+                ApplyCrop(crop);
+            }
+        }
         float deltaX = eventData.position.x - lastMouseX;
         currentSpawnedModel.transform.Rotate(
             Vector3.up,
@@ -595,7 +607,11 @@ public class CharacterPanelController : MonoBehaviour
         if (!isView3D) ToggleDimensionView();
         zoomed = !zoomed;
         if (!previewRawImage) return;
-        var crop = zoomed ? new Rect(.18f, .18f, .64f, .64f) : new Rect(0, 0, 1, 1);
+        ApplyCrop(zoomed ? new Rect(.18f, _previewState == PreviewState.skin ? .36f : .18f, .64f, .64f) : new Rect(0, 0, 1, 1));
+    }
+
+    private void ApplyCrop(Rect crop)
+    {
         foreach (var view in characterPanel.GetComponentsInChildren<RawImage>(true))
             if (view.texture == previewRawImage.texture) view.uvRect = crop;
     }
@@ -748,7 +764,10 @@ public class CharacterPanelController : MonoBehaviour
 
         if (weaponPrefab == null || currentSpawnedModel == null) return;
 
-        Transform socket = FindChildRecursive(currentSpawnedModel.transform, weaponSocketName);
+        string socketName = currentPreviewCharacterId == 2 && _previewState == PreviewState.primaryWepon
+            ? "RightHandRifleSocket" : currentPreviewCharacterId == 2 && _previewState == PreviewState.meleeWepon
+            ? "RightHandKnifeSocket" : weaponSocketName;
+        Transform socket = FindChildRecursive(currentSpawnedModel.transform, socketName);
 
         if (socket == null)
         {

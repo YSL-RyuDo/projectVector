@@ -21,7 +21,18 @@ public sealed class VectorShopPreview : MonoBehaviour, IDragHandler, IScrollHand
     private bool presenting, manual, characterPreview, receipt;
     public ShopStageGraphic studio;
     private static readonly int RevealProgress = Shader.PropertyToID("_Reveal");
-    private float yaw, zoom, elapsed;
+    private float yaw, zoom, elapsed, pan, halfHeight;
+    private bool movedVertically;
+
+    // Leave a small margin beyond the top and bottom of the visible model.
+    private float PanLimit => Mathf.Max(0f, halfHeight * zoom - .83f * previewCamera.orthographicSize);
+    private void ApplyPan()
+    {
+        float limit = PanLimit;
+        pan = movedVertically ? Mathf.Clamp(pan, -limit, limit) : characterPreview ? limit : 0f;
+        if (zoom <= 1f) { pan = 0; movedVertically = false; }
+        pivot.transform.localPosition = Vector3.down * pan;
+    }
 
     public void Present(GameObject prefab, Color grade, bool character, int outfit = -1,int style = 0)
     {
@@ -37,6 +48,7 @@ public sealed class VectorShopPreview : MonoBehaviour, IDragHandler, IScrollHand
         previewCamera.orthographic = true;
         // Size the frame from the centered model, leaving room for hair and idle poses.
         var modelBounds = VisibleBounds();
+        halfHeight = modelBounds.extents.y;
         float diameter = Mathf.Max(modelBounds.size.y, new Vector2(modelBounds.size.x,modelBounds.size.z).magnitude);
         previewCamera.orthographicSize = Mathf.Max(.01f,diameter * (character ? .585f : .61f));
         if (studio) studio.Prepare(outfit, previewTint, false);
@@ -75,6 +87,9 @@ public sealed class VectorShopPreview : MonoBehaviour, IDragHandler, IScrollHand
         manual = false;
         elapsed = 0;
         zoom = 1;
+        pan = 0f;
+        movedVertically = false;
+        if (!receipt) pivot.transform.localPosition = Vector3.zero;
         yaw = characterPreview ? 180f : receipt ? 97f : 113f;
         Animate(0);
     }
@@ -123,7 +138,9 @@ public sealed class VectorShopPreview : MonoBehaviour, IDragHandler, IScrollHand
 
     public void OnScroll(PointerEventData data)
     {
-        if (presenting && !receipt) zoom = Mathf.Clamp(zoom + .1f*data.scrollDelta.y,.7f,1.6f);
+        if (!presenting || receipt || !pivot) return;
+        zoom = Mathf.Clamp(zoom + .1f * data.scrollDelta.y, .7f, characterPreview ? 2.6f : 1.6f);
+        ApplyPan();
     }
 
     public void OnPointerClick(PointerEventData data)
@@ -276,6 +293,17 @@ public sealed class VectorShopPreview : MonoBehaviour, IDragHandler, IScrollHand
     {
         if (data.button == PointerEventData.InputButton.Left && pivot != null)
         {
+            if (presenting && !receipt && zoom > 1f && data.delta.y != 0f)
+            {
+                var rect = (RectTransform)transform;
+                if (RectTransformUtility.ScreenPointToLocalPointInRectangle(rect, data.position, data.pressEventCamera, out var now)
+                    && RectTransformUtility.ScreenPointToLocalPointInRectangle(rect, data.position - data.delta, data.pressEventCamera, out var before))
+                {
+                    movedVertically = true;
+                    pan -= (now.y - before.y) * 2f * previewCamera.orthographicSize / Mathf.Max(1f, rect.rect.height);
+                    ApplyPan();
+                }
+            }
             manual = true;
             pivot.transform.Rotate(Vector3.up, -data.delta.x * 0.5f, Space.World);
         }
